@@ -13,7 +13,6 @@
 #include "creatures/npcs/npcs.hpp"
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
-#include "creatures/players/vocations/vocation.hpp"
 #include "injection_fixture.hpp"
 #include "items/item.hpp"
 #include "items/tile.hpp"
@@ -40,7 +39,6 @@ protected:
 		test_items::ensureTestItemTypes();
 		protocol = std::make_shared<ProtocolGame>(nullptr);
 		player = std::make_shared<Player>(protocol);
-		player->vocation = std::make_shared<Vocation>(1);
 		player->setGroup(std::make_shared<Group>());
 		protocol->player = player;
 		use(ProtocolProfileId::Cipsoft860CanaryExtended);

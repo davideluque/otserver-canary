@@ -613,6 +613,7 @@ private:
 
 	friend class Player;
 	friend class SkillAdvanceGameEventTest;
+	friend class Cipsoft860WireTest;
 	friend class PlayerWheel;
 	friend class PlayerVIP;
 	friend class PlayerAttachedEffects;

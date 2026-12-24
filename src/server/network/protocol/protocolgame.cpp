@@ -49,6 +49,7 @@
 #include "lua/modules/modules.hpp"
 #include "server/network/connection/connection.hpp"
 #include "server/network/message/outputmessage.hpp"
+#include "server/network/protocol/cipsoft860.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/transport_codec.hpp"
@@ -92,7 +93,7 @@ namespace {
 		}
 
 		if (localPort != protocol_port_utils::getModernGamePort() && localPort == protocol_port_utils::getLegacy860GamePort()) {
-			return ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
+			return ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860CanaryExtended);
 		}
 
 		return ProtocolProfileRegistry::getProfile(ProtocolProfileId::Current);
@@ -1195,7 +1196,7 @@ void ProtocolGame::onRecvFirstMessage(NetworkMessage &msg) {
 		return;
 	}
 
-	protocolProfile = ProtocolProfileRegistry::getProfile(gameLoginLayout->profileId);
+	protocolProfile = Cipsoft860::servedProfile(ProtocolProfileRegistry::getProfile(gameLoginLayout->profileId));
 	if (!protocolProfile || !ProtocolProfileRegistry::isProfileAllowed(protocolProfile->id)) {
 		disconnectClient("This client protocol is not supported yet.");
 		return;
@@ -1330,7 +1331,7 @@ void ProtocolGame::onRecvFirstMessage(NetworkMessage &msg) {
 				return;
 			}
 
-			protocolProfile = matchedProfile;
+			protocolProfile = Cipsoft860::servedProfile(matchedProfile);
 			gameLoginLayout = matchedLayout;
 			oldProtocol = matchedOldProtocol;
 		} else if (!sessionHintLease->behavior.hasSameWireBehavior(ProtocolProfileRegistry::defaultModernInitialBehavior())) {
@@ -1499,6 +1500,9 @@ void ProtocolGame::disconnectClient(const std::string &message) const {
 void ProtocolGame::writeToOutputBuffer(NetworkMessage &msg) {
 	if (msg.getLength() > 0) {
 		const auto opcode = msg.getBuffer()[NetworkMessage::INITIAL_BUFFER_POSITION];
+		if (isCipsoft860Profile(protocolProfile) && Cipsoft860::isUnknownOpcode(opcode)) {
+			return;
+		}
 		if (shouldBlockOutgoingOpcodeForProfile(protocolProfile, opcode)) {
 			g_logger().info(
 				"[{}] Dropped unsupported packet 0x{:02X} for profile '{}'",
@@ -2713,7 +2717,8 @@ void ProtocolGame::parseSay(NetworkMessage &msg) {
 	std::string receiver;
 	uint16_t channelId {};
 
-	auto type = static_cast<SpeakClasses>(msg.getByte());
+	const uint8_t rawType = msg.getByte();
+	const auto type = isCipsoft860Profile(protocolProfile) ? Cipsoft860::speakClassFromClient(rawType) : static_cast<SpeakClasses>(rawType);
 	switch (type) {
 		case TALKTYPE_PRIVATE_TO:
 		case TALKTYPE_PRIVATE_RED_TO:
@@ -6534,7 +6539,9 @@ void ProtocolGame::sendShop(const std::shared_ptr<Npc> &npc) {
 	Benchmark brenchmark;
 	NetworkMessage msg;
 	msg.addByte(0x7A);
-	msg.addString(npc->getName());
+	if (!isCipsoft860Profile(protocolProfile)) {
+		msg.addString(npc->getName());
+	}
 
 	if (!oldProtocol) {
 		msg.add<uint16_t>(npc->getCurrency());
@@ -8146,7 +8153,7 @@ void ProtocolGame::sendChangeSpeed(const std::shared_ptr<Creature> &creature, ui
 	const auto clientSpeed = usesLegacyDoubledSpeed
 		? static_cast<uint16_t>(std::min<uint32_t>(std::numeric_limits<uint16_t>::max(), static_cast<uint32_t>(speed) * 2))
 		: speed;
-	msg.add<uint16_t>(clientSpeed);
+	msg.add<uint16_t>(isCipsoft860Profile(protocolProfile) ? Cipsoft860::clientSpeed(speed) : clientSpeed);
 	writeToOutputBuffer(msg);
 }
 
@@ -8936,7 +8943,9 @@ void ProtocolGame::sendAddContainerItem(uint8_t cid, uint16_t slot, const std::s
 	NetworkMessage msg;
 	msg.addByte(0x70);
 	msg.addByte(cid);
-	msg.add<uint16_t>(slot);
+	if (!isCipsoft860Profile(protocolProfile)) {
+		msg.add<uint16_t>(slot);
+	}
 	AddItem(msg, item);
 	writeToOutputBuffer(msg);
 }
@@ -8945,7 +8954,11 @@ void ProtocolGame::sendUpdateContainerItem(uint8_t cid, uint16_t slot, const std
 	NetworkMessage msg;
 	msg.addByte(0x71);
 	msg.addByte(cid);
-	msg.add<uint16_t>(slot);
+	if (isCipsoft860Profile(protocolProfile)) {
+		msg.addByte(static_cast<uint8_t>(slot));
+	} else {
+		msg.add<uint16_t>(slot);
+	}
 	AddItem(msg, item);
 	writeToOutputBuffer(msg);
 }
@@ -8954,6 +8967,11 @@ void ProtocolGame::sendRemoveContainerItem(uint8_t cid, uint16_t slot, const std
 	NetworkMessage msg;
 	msg.addByte(0x72);
 	msg.addByte(cid);
+	if (isCipsoft860Profile(protocolProfile)) {
+		msg.addByte(static_cast<uint8_t>(slot));
+		writeToOutputBuffer(msg);
+		return;
+	}
 	msg.add<uint16_t>(slot);
 	if (lastItem) {
 		AddItem(msg, lastItem);
@@ -9717,7 +9735,7 @@ void ProtocolGame::AddCreature(NetworkMessage &msg, const std::shared_ptr<Creatu
 	msg.addByte(player->isAccessPlayer() ? 0xFF : lightInfo.level);
 	msg.addByte(lightInfo.color);
 
-	msg.add<uint16_t>(creature->getStepSpeed());
+	msg.add<uint16_t>(cipsoft860 ? Cipsoft860::clientSpeed(creature->getStepSpeed()) : creature->getStepSpeed());
 
 	if (!cipsoft860) {
 		addCreatureIcon(msg, creature);

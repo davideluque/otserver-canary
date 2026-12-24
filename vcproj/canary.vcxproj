@@ -245,6 +245,7 @@
     <ClInclude Include="..\src\server\network\connection\connection.hpp" />
     <ClInclude Include="..\src\server\network\message\networkmessage.hpp" />
     <ClInclude Include="..\src\server\network\message\outputmessage.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\cipsoft860.hpp" />
     <ClInclude Include="..\src\server\network\protocol\market_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol_profile.hpp" />

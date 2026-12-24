@@ -6096,6 +6096,8 @@ void Game::playerAcceptTrade(uint32_t playerId) {
 		}
 
 		bool isSuccess = false;
+		const auto &offered1 = metrics::itemList(tradeItem1);
+		const auto &offered2 = metrics::itemList(tradeItem2);
 
 		ReturnValue ret1 = internalAddItem(tradePartner, tradeItem1, INDEX_WHEREEVER, 0, true);
 		ReturnValue ret2 = internalAddItem(player, tradeItem2, INDEX_WHEREEVER, 0, true);
@@ -6117,6 +6119,7 @@ void Game::playerAcceptTrade(uint32_t playerId) {
 					tradeItem2->onTradeEvent(ON_TRADE_TRANSFER, player);
 
 					isSuccess = true;
+					g_metrics().addCounter("ardora_trade", 1, { { "one", player->getName() }, { "two", tradePartner->getName() }, { "one_items", offered1 }, { "two_items", offered2 } });
 				}
 			}
 		}

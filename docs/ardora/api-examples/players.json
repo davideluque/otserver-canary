@@ -7,6 +7,17 @@
         "online": true,
         "level": 42,
         "vocation": "Knight",
+        "sex": "female",
+        "outfit": {
+          "type": 131,
+          "colours": [
+            95,
+            113,
+            39,
+            115
+          ],
+          "addons": 0
+        },
         "experience": 3048000,
         "skills": {
           "magic": 4,
@@ -42,6 +53,17 @@
         "online": true,
         "level": 35,
         "vocation": "Druid",
+        "sex": "male",
+        "outfit": {
+          "type": 144,
+          "colours": [
+            95,
+            113,
+            39,
+            115
+          ],
+          "addons": 0
+        },
         "experience": 1102750,
         "skills": {
           "magic": 14,
@@ -77,6 +99,17 @@
         "online": true,
         "level": 15,
         "vocation": "Paladin",
+        "sex": "female",
+        "outfit": {
+          "type": 129,
+          "colours": [
+            95,
+            113,
+            39,
+            115
+          ],
+          "addons": 0
+        },
         "experience": 39125,
         "skills": {
           "magic": 4,
@@ -112,6 +145,17 @@
         "online": false,
         "level": 8,
         "vocation": "Sorcerer",
+        "sex": "female",
+        "outfit": {
+          "type": 131,
+          "colours": [
+            95,
+            113,
+            39,
+            115
+          ],
+          "addons": 0
+        },
         "experience": 4200,
         "skills": {
           "magic": 4,

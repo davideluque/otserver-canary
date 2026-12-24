@@ -27,8 +27,16 @@ It invents four players with six hours of history. Then one new game minute foll
 | `/v1/deaths` | newest first | `by_players=1`, `limit=100` |
 | `/v1/events` | what happened, oldest first | `after`, `limit=100` (at most 1000), `type=a,b`, `player`, `hours` |
 | `/v1/gold` | gold created and spent, by reason and by player | `hours=24`, `player` |
+| `/v1/gold?step=hour` | the same over time, by reason, with all the gold that exists (carried, bank, depot) | `step=hour` or `day`, `hours=24` |
+| `/v1/items` | per item: looted, bought and sold, with value or gold | `hours=24` |
+| `/v1/kills` | kills added up, with bosses marked | `hours=24`, `by=monster` or `area` or `player` |
 | `/v1/rates` | experience, gold and loot per hour | `hours=24`, `by=player,area` or `player` or `area`, `player`, `area` |
+| `/v1/monsters` | the look of every monster (outfit type, colours, addons; `item_type` if it looks like an item) | |
 | `/v1/quests` | finished quests of each player | |
+
+**How far back:** `hours` goes up to 2160 (90 days) for `/v1/events` and for `/v1/gold` without `step`, because they count single events. For `/v1/gold?step=…`, `/v1/items`, `/v1/kills` and `/v1/rates` it goes up to 87,840, and `hours=0` means since the beginning. They count whole hours, so the first hour is complete even if you ask at half past.
+
+`map_file` in `/v1` is the same id as in the bots' API: the map to draw on. It is null for about a minute after a new map. `outfit.colours` are head, body, legs, feet.
 
 Mistakes answer `{"error": "..."}` with 400 (wrong option), 403 (not local), 404 (no such thing), 503 (database not ready). Times are UTC, gold is in gold coins.
 
@@ -58,11 +66,12 @@ A shop sale gives two events: `item_sold` and `gold_created`. Add up gold only f
 - **Players online** report once a minute; `as_of` says when. For others the numbers are from their logout.
 - **Items, depot gold and houses** come from the database, which the server saves every 15 minutes and at each logout.
 - **Events** arrive within a few seconds. Single events stay for 90 days, the totals per hour stay for good.
-- **Everything starts when the API starts.** What happened before is not known, except deaths and quests; a quest finished before has `completed: null`.
+- **Everything starts when the API starts.** What happened before is not known, except deaths and quests; a death before has no position, and a quest finished before has `completed: null`.
 - **An area** is a square of 64 by 64 tiles on one floor, with the nearest town and its most killed monsters, because Canary has no names for hunting areas. Experience belongs to the area of the last known position, at most a minute old.
 - **Rates** use the time a player was online in the area, also when they stood still. Under five minutes the rate is null.
 - **A kill** is counted for everybody who took part, as in Canary's own bestiary. In a group the same monster appears once for each player.
 - **Loot** is what a player takes out of a monster's body. What stays in the body was never created, so it is not counted.
+- **All the gold** (`total_gold`) is noted once an hour and is null for an hour in which the API did not run. Players who are offline count with their last save.
 - **Valuable items** use the best price an NPC pays. Items no NPC buys have value 0 and are left out.
 - `longest_pause_ms` is the longest time in the last minute in which the game did nothing else, for example during a save.
 

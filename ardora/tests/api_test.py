@@ -62,6 +62,21 @@ class ApiTest(unittest.TestCase):
         self.store.ingest(line("ardora_quests", player="A", completed="One|Two"))
         self.assertEqual([e["quest"] for e in self.store.events()], ["Two"])
 
+    def test_the_totals_fit_the_events(self):
+        api, _ = fake_api(lambda: NOW)
+        events = [e for page in range(9) for e in api.get("/v1/events", Query(f"limit=1000&after={page * 1000}"))["events"]]
+        steps = api.get("/v1/gold", Query("hours=0&step=day"))["steps"]
+        for side in ("created", "spent"):
+            total = sum(e["gold"] for e in events if e["type"] == "gold_" + side)
+            self.assertEqual(total, sum(s[side] for s in steps))
+            self.assertEqual(total, api.get("/v1/gold", Query("hours=24"))[side]["total"])
+        kills = sum(e["type"] in ("monster_killed", "boss_killed") for e in events)
+        for by in ("monster", "area", "player"):
+            self.assertEqual(kills, sum(k["kills"] for k in api.get("/v1/kills", Query("hours=0&by=" + by))["kills"]))
+        sold = sum(e["price"] for e in events if e["type"] == "item_sold")
+        self.assertEqual(sold, sum(i["sold"]["gold"] for i in api.get("/v1/items", Query("hours=0"))["items"]))
+        self.assertTrue(all(d["position"] for d in api.get("/v1/deaths", Query(""))["deaths"]))
+
     def test_the_answers_hold_nothing_private(self):
         api, _ = fake_api(lambda: NOW)
         for name in api.get_index(None)["addresses"][1:]:

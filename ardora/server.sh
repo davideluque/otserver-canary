@@ -8,7 +8,7 @@ private=$ARDORA_HOME/private.env
 usage() {
   cat <<'U'
 usage: ardora/server.sh <command>
-  images             build the two container images
+  images             build the three container images
   build              compile the server (long; 2 cores, low priority)
   test [filter]      compile and run the C++ tests, e.g. test '*860*'
   check              quick tests: settings, speed, scripts
@@ -21,8 +21,10 @@ usage: ardora/server.sh <command>
   restore <file>     replace the database with a dump (makes a dump of the current one first)
 U
 }
+secret() { od -An -N18 -tx1 /dev/urandom | tr -d ' \n'; }
 compose() {
   [ -f "$private" ] || { echo "no $private yet: run 'ardora/server.sh init'" >&2; exit 1; }
+  grep -q '^API_DB_PASSWORD=' "$private" || echo "API_DB_PASSWORD=$(secret)" >>"$private" # servers from before the API
   docker compose -f "$repo/ardora/docker/compose.yml" --env-file "$private" "$@"
 }
 sql() { compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb --default-character-set=utf8mb4 -uroot "$@" ardora' -- "$@"; }
@@ -37,6 +39,11 @@ no_default_accounts() {
   local n; n=$(sql -N <"$repo/ardora/sql/count-default-accounts.sql")
   [ "$n" = 0 ] || { echo "The database still has Canary's default account. Not starting." >&2; exit 1; }
 }
+# The API's database user can only read, and only some columns. Set again at every start.
+api_user() {
+  mkdir -p "$ARDORA_HOME"/{events,api}
+  sed "s/@PASSWORD@/$(sed -n 's/^API_DB_PASSWORD=//p' "$private")/" "$repo/ardora/sql/api-user.sql" | sql
+}
 dump() {
   local file=$1
   compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump --single-transaction --routines --triggers -uroot ardora' | gzip >"$file.part"
@@ -46,14 +53,14 @@ cmd=${1:-}; shift || true
 case $cmd in
   images)
     docker build -t ardora-builder:1 -f "$repo/ardora/docker/Dockerfile.builder" "$repo/ardora/docker"
-    docker build -t ardora-runtime:1 -f "$repo/ardora/docker/Dockerfile.runtime" "$repo/ardora/docker" ;;
+    docker build -t ardora-runtime:1 -f "$repo/ardora/docker/Dockerfile.runtime" "$repo/ardora/docker"
+    docker build -t ardora-api:1 -f "$repo/ardora/docker/Dockerfile.api" "$repo/ardora/docker" ;;
   build) in_builder server ;;
   test) in_builder tests ${1:+--gtest_filter="$1"} ;;
   check) exec bash "$repo/ardora/tests/check.sh" ;;
   init)
     umask 077
-    mkdir -p "$ARDORA_HOME"/{run,map,backup,crash,build}
-    secret() { od -An -N18 -tx1 /dev/urandom | tr -d ' \n'; }
+    mkdir -p "$ARDORA_HOME"/{run,map,backup,crash,build,events,api}
     [ -f "$private" ] || for k in DB_ROOT_PASSWORD DB_PASSWORD OWNER_PASSWORD CLIENT_PASSWORD BOT_PASSWORD GM_PASSWORD; do
       echo "$k=$(secret)"; done >"$private"
     compose up -d --wait db
@@ -66,8 +73,8 @@ case $cmd in
     sql <<<"SELECT a.name account, GROUP_CONCAT(CONCAT(p.name,' (',p.level,')') SEPARATOR ', ') characters FROM accounts a JOIN players p ON p.account_id=a.id GROUP BY a.id" ;;
   deploy)
     bash "$repo/ardora/scripts/deploy.sh" ;;
-  start) compose up -d --wait db; no_default_accounts; compose up -d ;;
-  restart) no_default_accounts; compose up -d; compose restart server ;;
+  start) compose up -d --wait db; no_default_accounts; api_user; compose up -d ;;
+  restart) no_default_accounts; api_user; compose up -d; compose restart server ;;
   stop) compose stop ;;
   status) compose ps -a; compose logs --no-log-prefix --tail 5 server ;;
   logs) compose logs --no-log-prefix "$@" server ;;

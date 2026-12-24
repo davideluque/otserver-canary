@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "lib/metrics/event_log.hpp"
+
 #ifdef FEATURE_METRICS
 	#include "game/scheduling/dispatcher.hpp"
 	#include <opentelemetry/exporters/ostream/metric_exporter_factory.h>
@@ -211,7 +213,9 @@ namespace metrics {
 			return inject<Metrics>();
 		};
 
-		void addCounter([[maybe_unused]] std::string_view name, [[maybe_unused]] double value, [[maybe_unused]] const std::map<std::string, std::string> &attrs = {}) const { }
+		void addCounter(std::string_view name, double value, const std::map<std::string, std::string> &attrs = {}) const {
+			EventLog::getInstance().write(name, value, attrs); // Ardora: for the game API
+		}
 
 		void addUpDownCounter([[maybe_unused]] std::string_view name, [[maybe_unused]] int value, [[maybe_unused]] const std::map<std::string, std::string> &attrs = {}) const { }
 

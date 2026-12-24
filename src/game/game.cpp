@@ -980,6 +980,7 @@ void Game::setGameState(GameState_t newState) {
 		return;
 	}
 
+	const bool hasStarted = gameState != GAME_STATE_STARTUP && gameState != GAME_STATE_INIT;
 	gameState = newState;
 	switch (newState) {
 		case GAME_STATE_INIT: {
@@ -1025,8 +1026,11 @@ void Game::setGameState(GameState_t newState) {
 				it = players.begin();
 			}
 
-			saveMotdNum();
-			g_saveManager().saveAll();
+			// After a start that failed, the world in memory is incomplete and must not replace the stored one.
+			if (hasStarted) {
+				saveMotdNum();
+				g_saveManager().saveAll();
+			}
 
 			g_dispatcher().addEvent([this] { shutdown(); }, __FUNCTION__);
 

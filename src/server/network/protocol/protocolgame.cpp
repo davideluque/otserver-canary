@@ -1120,6 +1120,7 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	player->isConnecting = false;
 
 	player->client = getThis();
+	player->receivePing(); // do not blame the new connection for the silence of the old one
 	const bool suppressPreLoginPacketsBeforeConnectBootstrap = isCipsoft860Profile(protocolProfile);
 	const bool previousSuppressPreLoginPackets = suppressPreLoginPackets;
 	if (suppressPreLoginPacketsBeforeConnectBootstrap) {

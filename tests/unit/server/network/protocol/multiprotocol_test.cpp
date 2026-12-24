@@ -138,6 +138,16 @@ protected:
 		}
 	}
 
+	/** The player has this target, and the client has not answered for so long. */
+	std::shared_ptr<Player> attackAfterSilence(int64_t milliseconds) {
+		const auto target = std::make_shared<Player>();
+		player->client = protocol;
+		player->m_attackedCreature = target;
+		player->lastPing = OTSYS_TIME(); // no ping is due, only the answer is late
+		player->lastPong = player->lastPing - milliseconds;
+		return target;
+	}
+
 	std::shared_ptr<ProtocolGame> protocol;
 	std::shared_ptr<Player> player;
 
@@ -173,6 +183,25 @@ TEST_F(SkillAdvanceGameEventTest, SendsClientSkillIdsOnRegularAdvances) {
 
 TEST_F(SkillAdvanceGameEventTest, SendsClientSkillIdsOnOfflineTrainingAdvances) {
 	expectGameplayAdvances(true);
+}
+
+TEST_F(SkillAdvanceGameEventTest, ASilentClientLosesItsTargetAndIsTold) {
+	const auto target = attackAfterSilence(10000);
+	player->sendPing();
+
+	EXPECT_EQ(nullptr, player->getAttackedCreature());
+	const auto &output = protocol->getCurrentBuffer();
+	ASSERT_NE(nullptr, output);
+	output->setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION);
+	EXPECT_EQ(0xA3, output->getByte());
+}
+
+TEST_F(SkillAdvanceGameEventTest, AnAnswerKeepsTheTarget) {
+	const auto target = attackAfterSilence(10000);
+	player->receivePing(); // what a new connection to a character in the game does, too
+	player->sendPing();
+
+	EXPECT_EQ(target, player->getAttackedCreature());
 }
 
 TEST(ProtocolProfileRegistryTest, Version860ProfilesAreDifferentProfiles) {

@@ -12053,6 +12053,16 @@ void Player::registerForgeHistoryDescription(ForgeHistory history) {
 // Quickloot
 
 void Player::openPlayerContainers() {
+	// After a reconnect the character still has them open, but the new client does not know it.
+	if (!openContainers.empty()) {
+		for (const auto &[containerId, containerInfo] : openContainers) {
+			if (containerInfo.container) {
+				sendContainer(containerId, containerInfo.container, containerInfo.container->hasParent(), containerInfo.index);
+			}
+		}
+		return;
+	}
+
 	std::vector<std::pair<uint8_t, std::shared_ptr<Container>>> openContainersList;
 
 	for (int32_t i = CONST_SLOT_FIRST; i <= CONST_SLOT_LAST; i++) {

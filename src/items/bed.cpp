@@ -109,7 +109,8 @@ bool BedItem::canUse(const std::shared_ptr<Player> &player) {
 		return false;
 	}
 
-	if (!isMovable() || !nextBedItem->isMovable() || !isBedComplete(nextBedItem)) {
+	// Not asked: whether the parts are movable. No bed is, by its flags in appearances.dat.
+	if (!isBedComplete(nextBedItem)) {
 		return false;
 	}
 

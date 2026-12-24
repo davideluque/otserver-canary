@@ -1,0 +1,79 @@
+{
+  "request": "GET /v1/players/Fake%20Knight",
+  "answer": {
+    "name": "Fake Knight",
+    "online": true,
+    "level": 42,
+    "vocation": "Knight",
+    "experience": 3048000,
+    "skills": {
+      "magic": 4,
+      "fist": 10,
+      "club": 12,
+      "sword": 70,
+      "axe": 10,
+      "distance": 10,
+      "shielding": 55,
+      "fishing": 10
+    },
+    "health": 390,
+    "health_max": 410,
+    "gold": {
+      "carried": 34656,
+      "bank": 36000,
+      "depot": 0
+    },
+    "skull": "none",
+    "played_seconds": 111540,
+    "last_login": "2026-12-25T06:00:00Z",
+    "position": {
+      "x": 32835,
+      "y": 32157,
+      "z": 10,
+      "area": "513-502-10",
+      "near": "southwest of Venore, underground"
+    },
+    "as_of": "2026-12-25T12:00:00Z",
+    "valuables": [
+      {
+        "item_id": 3392,
+        "item": "royal helmet",
+        "count": 1,
+        "npc_value_each": 30000,
+        "npc_value": 30000,
+        "where": "depot"
+      },
+      {
+        "item_id": 3370,
+        "item": "knight armor",
+        "count": 1,
+        "npc_value_each": 5000,
+        "npc_value": 5000,
+        "where": "carried"
+      }
+    ],
+    "houses": [
+      {
+        "id": 1,
+        "name": "Sorcerer's Avenue 1",
+        "town": "Thais",
+        "owner": "Fake Knight",
+        "rent": 50000,
+        "size": 21,
+        "beds": 2,
+        "paid_until": "2027-01-24T06:00:00Z"
+      }
+    ],
+    "deaths": [],
+    "quests_completed": [
+      {
+        "quest": "The Paradox Tower",
+        "completed": "2026-12-25T09:20:00Z"
+      },
+      {
+        "quest": "The Annihilator",
+        "completed": null
+      }
+    ]
+  }
+}

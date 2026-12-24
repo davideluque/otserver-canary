@@ -1,0 +1,37 @@
+{
+  "request": "GET /v1",
+  "answer": {
+    "name": "Ardora game API",
+    "version": "1.0.0",
+    "mode": "fake",
+    "read_only": true,
+    "docs": "docs/ardora/api.md",
+    "addresses": [
+      "/v1",
+      "/v1/health",
+      "/v1/players",
+      "/v1/players/{name}",
+      "/v1/houses",
+      "/v1/deaths",
+      "/v1/events",
+      "/v1/gold",
+      "/v1/rates",
+      "/v1/quests"
+    ],
+    "event_types": [
+      "gold_created",
+      "gold_spent",
+      "item_looted",
+      "item_bought",
+      "item_sold",
+      "trade",
+      "monster_killed",
+      "boss_killed",
+      "death",
+      "level_up",
+      "quest_completed",
+      "login",
+      "logout"
+    ]
+  }
+}

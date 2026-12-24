@@ -1,0 +1,223 @@
+{
+  "request": "GET /v1/events?after=0&limit=1000 (here: the first of each type)",
+  "answer": {
+    "events": [
+      {
+        "id": 5,
+        "time": "2026-12-25T06:01:00Z",
+        "type": "gold_created",
+        "player": "Fake Knight",
+        "position": {
+          "x": 32839,
+          "y": 32154,
+          "z": 10,
+          "area": "513-502-10",
+          "near": "southwest of Venore, underground"
+        },
+        "gold": 69,
+        "reason": "loot",
+        "source": "Dragon"
+      },
+      {
+        "id": 152,
+        "time": "2026-12-25T06:15:00Z",
+        "type": "gold_spent",
+        "player": "Fake Druid",
+        "position": {
+          "x": 32457,
+          "y": 32106,
+          "z": 9,
+          "area": "507-501-9",
+          "near": "northeast of Thais, underground"
+        },
+        "gold": 112,
+        "reason": "npc_purchase",
+        "npc": "Xodet"
+      },
+      {
+        "id": 66,
+        "time": "2026-12-25T06:06:00Z",
+        "type": "item_looted",
+        "player": "Fake Knight",
+        "position": {
+          "x": 32830,
+          "y": 32162,
+          "z": 10,
+          "area": "512-502-10",
+          "near": "southwest of Venore, underground"
+        },
+        "item_id": 3264,
+        "item": "sword",
+        "count": 1,
+        "value": 25,
+        "source": "Dragon"
+      },
+      {
+        "id": 151,
+        "time": "2026-12-25T06:15:00Z",
+        "type": "item_bought",
+        "player": "Fake Druid",
+        "position": {
+          "x": 32457,
+          "y": 32106,
+          "z": 9,
+          "area": "507-501-9",
+          "near": "northeast of Thais, underground"
+        },
+        "item_id": 268,
+        "item": "mana potion",
+        "count": 2,
+        "npc": "Xodet",
+        "price": 112,
+        "currency": "gold"
+      },
+      {
+        "id": 149,
+        "time": "2026-12-25T06:15:00Z",
+        "type": "item_sold",
+        "player": "Fake Druid",
+        "position": {
+          "x": 32466,
+          "y": 32102,
+          "z": 9,
+          "area": "507-501-9",
+          "near": "northeast of Thais, underground"
+        },
+        "item_id": 3351,
+        "item": "steel helmet",
+        "count": 1,
+        "npc": "Sam",
+        "price": 293,
+        "currency": "gold"
+      },
+      {
+        "id": 658,
+        "time": "2026-12-25T07:10:00Z",
+        "type": "trade",
+        "player": "Fake Knight",
+        "position": {
+          "x": 32835,
+          "y": 32153,
+          "z": 10,
+          "area": "513-502-10",
+          "near": "southwest of Venore, underground"
+        },
+        "trade_id": "1798182600000-Fake Knight",
+        "partner": "Fake Paladin",
+        "gave": [
+          {
+            "item_id": 3297,
+            "item": "serpent sword",
+            "count": 1
+          }
+        ],
+        "gave_gold": 0,
+        "got": [],
+        "got_gold": 200
+      },
+      {
+        "id": 4,
+        "time": "2026-12-25T06:01:00Z",
+        "type": "monster_killed",
+        "player": "Fake Knight",
+        "position": {
+          "x": 32828,
+          "y": 32150,
+          "z": 10,
+          "area": "512-502-10",
+          "near": "southwest of Venore, underground"
+        },
+        "monster": "Dragon"
+      },
+      {
+        "id": 1443,
+        "time": "2026-12-25T08:30:00Z",
+        "type": "boss_killed",
+        "player": "Fake Knight",
+        "position": {
+          "x": 32830,
+          "y": 32153,
+          "z": 10,
+          "area": "512-502-10",
+          "near": "southwest of Venore, underground"
+        },
+        "monster": "Demodras"
+      },
+      {
+        "id": 973,
+        "time": "2026-12-25T07:40:00Z",
+        "type": "death",
+        "player": "Fake Paladin",
+        "position": {
+          "x": 32371,
+          "y": 32293,
+          "z": 8,
+          "area": "505-504-8",
+          "near": "Thais, underground"
+        },
+        "level": 13,
+        "killer": "a cyclops",
+        "killer_is_player": false,
+        "most_damage_by": "a cyclops",
+        "unjustified": false
+      },
+      {
+        "id": 469,
+        "time": "2026-12-25T06:50:00Z",
+        "type": "level_up",
+        "player": "Fake Paladin",
+        "position": {
+          "x": 32382,
+          "y": 32298,
+          "z": 8,
+          "area": "505-504-8",
+          "near": "Thais, underground"
+        },
+        "level_from": 12,
+        "level_to": 13
+      },
+      {
+        "id": 1924,
+        "time": "2026-12-25T09:20:00Z",
+        "type": "quest_completed",
+        "player": "Fake Knight",
+        "position": {
+          "x": 32822,
+          "y": 32164,
+          "z": 10,
+          "area": "512-502-10",
+          "near": "southwest of Venore, underground"
+        },
+        "quest": "The Paradox Tower"
+      },
+      {
+        "id": 1,
+        "time": "2026-12-25T06:00:00Z",
+        "type": "login",
+        "player": "Fake Knight",
+        "position": {
+          "x": 32825,
+          "y": 32150,
+          "z": 10,
+          "area": "512-502-10",
+          "near": "southwest of Venore, underground"
+        }
+      },
+      {
+        "id": 575,
+        "time": "2026-12-25T07:00:00Z",
+        "type": "logout",
+        "player": "Fake Sorcerer",
+        "position": {
+          "x": 32385,
+          "y": 32285,
+          "z": 8,
+          "area": "506-504-8",
+          "near": "Thais, underground"
+        }
+      }
+    ],
+    "next_after": 1000,
+    "more": true
+  }
+}

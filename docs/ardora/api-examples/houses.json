@@ -1,0 +1,28 @@
+{
+  "request": "GET /v1/houses?all=1",
+  "answer": {
+    "houses": [
+      {
+        "id": 1,
+        "name": "Sorcerer's Avenue 1",
+        "town": "Thais",
+        "owner": "Fake Knight",
+        "rent": 50000,
+        "size": 21,
+        "beds": 2,
+        "paid_until": "2027-01-24T06:00:00Z"
+      },
+      {
+        "id": 2,
+        "name": "Lower Swamp Lane 1",
+        "town": "Thais",
+        "owner": null,
+        "rent": 80000,
+        "size": 33,
+        "beds": 1,
+        "paid_until": null
+      }
+    ],
+    "total": 2
+  }
+}

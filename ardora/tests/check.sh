@@ -8,5 +8,7 @@ settings=$!
 bash ardora/tests/database_test.sh &
 database=$!
 python3 -I ardora/tests/messages.py check docs/ardora/messages
+python3 -I ardora/api/examples.py --check
+python3 -I ardora/tests/api_test.py 2>&1 | tail -1
 wait $settings; wait $database
 echo "all quick tests passed"

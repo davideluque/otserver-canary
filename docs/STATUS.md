@@ -27,7 +27,7 @@ Every session starts here. This file is public: no passwords, private paths, pla
 |---|---|---|
 | 8.60 clients get packets they can read | `cipsoft860.hpp`, a few lines in `protocolgame.cpp` | Canary's 8.60 support was young and lost data |
 | Friend list, own private channel, effect removal for 8.60 | `protocolgame.cpp` | Friends online were shown offline, and more |
-| The game thread finishes before the thread pool closes | `thread_pool.cpp` | Crash while stopping (#2) |
+| The game thread finishes before the thread pool closes | `thread_pool.cpp` | Crash while stopping (#2, fixed) |
 | Level 1 walks like a level 100 | `data/XML/vocations.xml` | The owner's wish, as on the 8.60 server |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/stages.lua`.
@@ -46,4 +46,4 @@ Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/
 
 1. The web client's Canary profile, then the bots' (each in its own repository).
 2. The open issues, in this order: bugs, then the tests labelled `later`.
-3. When the web client has its profile: the owner's local copy of the trial client can go (see the private notes).
+3. When the web client has its profile: the owner's local copy of the trial client can go.

@@ -13,6 +13,8 @@ equal(1, rateSpawn, "monster respawn")
 for _, off in ipairs({ "preySystemEnabled", "taskHuntingSystemEnabled", "wheelSystemEnabled", "toggleLearnSpells", "boostedBossSlot", "loyaltyEnabled", "toggleDownloadMap" }) do
 	equal(false, _G[off], off)
 end
+equal(0, boostedBossLootBonus, "extra loot from the boosted boss")
+equal(1, boostedBossKillBonus, "a kill of the boosted boss counts once")
 equal(0, forgeInfluencedLimit, "forge, influenced monsters")
 equal(0, forgeFiendishLimit, "forge, fiendish monsters")
 equal(true, allowOldProtocol, "8.60 clients")

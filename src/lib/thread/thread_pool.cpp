@@ -110,6 +110,13 @@ void ThreadPool::start() const {
 	logger.info("Running with {} threads.", get_thread_count());
 }
 
+void ThreadPool::joinWorkers() {
+	// reset() empties the pointer before the pool's destructor waits for its tasks. The dispatcher
+	// is one of them and may still submit work, so it has to finish while the pointer is valid.
+	pool->wait();
+	pool.reset();
+}
+
 void ThreadPool::shutdown() {
 	if (stopped) {
 		return;
@@ -122,7 +129,7 @@ void ThreadPool::shutdown() {
 	// Trigger graceful shutdown
 	g_game().setGameState(GAME_STATE_SHUTDOWN);
 
-	pool.reset();
+	joinWorkers();
 
 	std::signal(SIGINT, SIG_DFL);
 	std::signal(SIGTERM, SIG_DFL);

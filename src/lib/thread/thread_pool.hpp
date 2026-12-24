@@ -68,6 +68,9 @@ public:
 	}
 
 private:
+	friend class ThreadPoolShutdownTest;
+
+	void joinWorkers();
 	static void setWorkerThreadName(std::size_t index) noexcept;
 
 	std::mutex mutex;

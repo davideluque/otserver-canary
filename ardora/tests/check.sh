@@ -1,0 +1,12 @@
+#!/bin/bash
+# Quick tests, under a minute. The C++ tests are 'ardora/server.sh test'.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+for f in ardora/server.sh ardora/*/*.sh; do bash -n "$f"; done
+docker run --rm --network none --cap-drop=ALL --memory=256m -v "$PWD:/repo:ro" -w /repo ardora-runtime:1 sh -c 'luajit ardora/tests/settings_test.lua && for t in tests/lua/test_ardora_*.lua; do [ ! -e "$t" ] || luajit "$t" || exit 1; done' &
+settings=$!
+bash ardora/tests/database_test.sh &
+database=$!
+python3 -I ardora/tests/messages.py check docs/ardora/messages
+wait $settings; wait $database
+echo "all quick tests passed"

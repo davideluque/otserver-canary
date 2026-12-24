@@ -1,0 +1,83 @@
+# Ardora on Canary. Start it with ardora/server.sh, which fills in the variables.
+# Database and server have no way to the internet. Only the gateway is published, and only on 127.0.0.1.
+name: ${ARDORA_PROJECT:-ardora}
+x-limits: &limits
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+services:
+  db:
+    image: mariadb@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71 # 10.11.20
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
+      MARIADB_DATABASE: ardora
+      MARIADB_USER: ardora
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+    volumes: ["db:/var/lib/mysql"]
+    networks: [inner]
+    cpus: 1.0
+    mem_limit: 1g
+    pids_limit: 512
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 40
+  server:
+    <<: *limits
+    image: ardora-runtime:1
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 2m
+    depends_on: { db: { condition: service_healthy } }
+    command: ["bash", "/ardora/run-server.sh"]
+    environment:
+      ARDORA_DB_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - ${ARDORA_HOME:?}/run:/canary
+      - ${ARDORA_HOME:?}/crash:/crash
+      - .:/ardora:ro
+    networks: [inner]
+    cpus: 2.0
+    mem_limit: 5g
+    memswap_limit: 5g
+    pids_limit: 1024
+  gateway:
+    <<: *limits
+    image: ardora-runtime:1
+    restart: unless-stopped
+    init: true
+    command:
+      - sh
+      - -c
+      - |
+        for p in 7571 7572 7573 7574 7575; do
+          socat TCP-LISTEN:$$p,fork,reuseaddr,nodelay TCP:server:$$p,nodelay &
+        done
+        wait
+    networks: [inner, edge]
+    ports:
+      - "127.0.0.1:${PORT_LOGIN:-7571}:7571"
+      - "127.0.0.1:${PORT_1525:-7572}:7572"
+      - "127.0.0.1:${PORT_860:-7575}:7575"
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 256
+  backup:
+    <<: *limits
+    image: mariadb@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
+    restart: unless-stopped
+    init: true
+    depends_on: { db: { condition: service_healthy } }
+    entrypoint: ["bash", "/ardora/backup-loop.sh"]
+    environment: { MARIADB_PASSWORD: "${DB_PASSWORD:?}" }
+    volumes: ["${ARDORA_HOME:?}/backup:/backup", ".:/ardora:ro"]
+    networks: [inner]
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 64
+networks:
+  inner: { internal: true }
+  edge: {}
+volumes: { db: }

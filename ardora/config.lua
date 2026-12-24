@@ -1,0 +1,52 @@
+-- Ardora's settings. Everything not named here keeps Canary's default from config.lua.dist.
+-- Change a value, then run ardora/scripts/deploy.sh and restart the server.
+-- Rates by level are in ardora/stages.lua.
+dofile("config.lua.dist")
+
+serverName = "Ardora"
+serverMotd = "Welcome to Ardora!"
+
+-- PvP: open, with skulls. Who only fights back gets no skull and no block.
+worldType = "retro-pvp"
+protectionLevel = 1 -- players can be attacked from this level on
+
+-- Rates. The numbers for experience, skills and magic are in stages.lua.
+rateUseStages = true
+rateLoot = 2
+rateSpawn = 1
+
+-- Close to classic Tibia. Their windows need a newer client.
+preySystemEnabled = false
+taskHuntingSystemEnabled = false
+wheelSystemEnabled = false
+forgeInfluencedLimit = 0
+forgeFiendishLimit = 0
+boostedBossSlot = false
+loyaltyEnabled = false
+toggleLearnSpells = false -- spells are known by level
+freePremium = true
+
+-- Clients: 8.60 and 15.25. The containers map these ports to 127.0.0.1 only.
+allowOldProtocol = true
+ip = os.getenv("ARDORA_PUBLIC_IP") or "127.0.0.1"
+loginProtocolPort = 7571
+gameProtocolPort = 7572
+statusProtocolPort = 7573
+legacy1100GameProtocolPort = 7574
+legacy860GameProtocolPort = 7575
+
+-- Save every 15 minutes.
+toggleSaveInterval = true
+saveIntervalType = "minute"
+saveIntervalTime = 15
+
+-- Nothing is fetched from or sent to the internet.
+toggleDownloadMap = false
+generateLuaApiDocs = false
+discordWebhookURL = ""
+
+-- The database login comes from the environment, never from this file.
+mysqlHost = os.getenv("ARDORA_DB_HOST") or "db"
+mysqlUser = os.getenv("ARDORA_DB_USER") or "ardora"
+mysqlPass = os.getenv("ARDORA_DB_PASSWORD") or ""
+mysqlDatabase = os.getenv("ARDORA_DB_NAME") or "ardora"

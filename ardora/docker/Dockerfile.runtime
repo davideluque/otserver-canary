@@ -1,0 +1,6 @@
+# What the server runs in: gdb for crash reports, socat for the port gateway, luajit for the Lua tests.
+FROM ubuntu:24.04
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends gdb luajit procps python3 socat tzdata \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /canary

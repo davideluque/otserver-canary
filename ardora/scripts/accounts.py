@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Prints SQL for the test accounts. Passwords come from the environment. Existing accounts are left alone.
+
+owner     one character per vocation at level 8, and a level 1 beginner
+client1   one character per vocation at level 60, and a level 1 beginner
+client2   a second player at level 60, for parties and trades
+bot1..20  one character each, level 8, vocations in turn
+gm        a game master, for tests
+"""
+import hashlib
+import os
+
+THAIS = 8
+VOCATIONS = {4: "Knight", 3: "Paladin", 1: "Sorcerer", 2: "Druid", 9: "Monk"}
+GAIN = {1: (5, 30, 10), 2: (5, 30, 10), 3: (10, 15, 20), 4: (15, 5, 25), 9: (10, 10, 25)}  # health, mana, capacity per level
+NUMBERS = "One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty".split()
+
+
+def experience(level):
+    level -= 1
+    return (50 * level**3 - 150 * level**2 + 400 * level) // 3
+
+
+def character(name, vocation, level, group=1):
+    health, mana, capacity = 145 + 5 * min(level, 8), 50 + 5 * min(level, 8), 390 + 10 * min(level, 8)
+    if level > 8:
+        more = GAIN[vocation]
+        health, mana, capacity = (base + per * (level - 8) for base, per in zip((health, mana, capacity), more))
+    grown = level > 8
+    magic = {1: 50, 2: 50, 3: 15, 9: 12}.get(vocation, 5) if grown else 0
+    melee, distance, shield = (75, 80, 70) if grown else (10, 10, 10)
+    if vocation in (1, 2):
+        melee, distance, shield = 10, 10, 20 if grown else 10
+    return dict(name=name, group_id=group, level=level, vocation=vocation, health=health, healthmax=health, experience=experience(level),
+                mana=mana, manamax=mana, cap=capacity, maglevel=magic, skill_fist=melee if vocation == 9 else 10, skill_club=melee,
+                skill_sword=melee, skill_axe=melee, skill_dist=distance, skill_shielding=shield, town_id=THAIS, soul=100, sex=1,
+                looktype=75 if group > 1 else 128, lookhead=78, lookbody=69, looklegs=58, lookfeet=76, conditions="")
+
+
+def accounts():
+    team = lambda who, level: [character(f"{who} {job}", vocation, level) for vocation, job in VOCATIONS.items()]
+    yield "owner", "OWNER_PASSWORD", 1, team("Owner", 8) + [character("Owner Beginner", 4, 1)]
+    yield "client1", "CLIENT_PASSWORD", 1, team("Client", 60) + [character("Client Beginner", 4, 1)]
+    yield "client2", "CLIENT_PASSWORD", 1, [character("Client Friend", 2, 60)]
+    for i, number in enumerate(NUMBERS):
+        vocation = list(VOCATIONS)[i % 4]  # no monks: 8.60 bots do not know them
+        yield f"bot{i + 1}", "BOT_PASSWORD", 1, [character(f"Bot {number}", vocation, 8)]
+    yield "gm", "GM_PASSWORD", 6, [character("Ardora Tester", 0, 8, group=6)]
+
+
+def text(value):
+    return str(value) if isinstance(value, int) else "'" + value.replace("'", "''") + "'"
+
+
+print("START TRANSACTION;")
+for account, secret, kind, characters in accounts():
+    password = hashlib.sha1(os.environ[secret].encode()).hexdigest()  # the only form Canary's 8.60 login reads
+    print(f"INSERT IGNORE INTO accounts (name,email,password,type) VALUES ('{account}','{account}@ardora.invalid','{password}',{kind});")
+    for c in characters:
+        print(f"INSERT IGNORE INTO players (account_id,{','.join(c)}) SELECT id,{','.join(map(text, c.values()))} FROM accounts WHERE name='{account}';")
+print("COMMIT;")

@@ -1,0 +1,92 @@
+# The Canary profile
+
+Everything that differs from the 8.60 server, for whoever writes a Canary profile in the web client or the bots.
+Recorded examples of the messages that differ are in [messages](messages); `python3 ardora/tests/messages.py check docs/ardora/messages` reads each one to its last byte.
+It describes **Ardora's branch**, not plain Canary: the server already corrects what it can (see "Corrected by the server").
+Kinds: **protocol**, **data** (files), **rules**.
+
+### Login
+
+| What | Ours | Canary | Kind | Who |
+|---|---|---|---|---|
+| Order | Bots go straight to the game port | Both ways work: straight to the 8.60 game port, or login port first | protocol | no change |
+| Signatures at login | 0, 0, 0 | Any value. The server always uses 16-bit effects | protocol | no change |
+| Ports | Login and game | Login 7571, game for 8.60 7575 (named in the character list), game for 15.25 7572 | protocol | both |
+| Quick logins | No such limit found | Blocked for 3 s after more than 5 quick connections from one address. 700 ms between two connections is enough | rules | both |
+| Packets per second | Own limit | At most 25 from one client, else it is disconnected | rules | both |
+| Account | Name and password | Same | protocol | no change |
+| RSA key | Stock key or own | From `key.pem` | protocol | both (a setting) |
+
+### Messages
+
+| Packet | Ours | Canary | Kind | Who |
+|---|---|---|---|---|
+| 0xA0 stats | Health and mana 32-bit | 16-bit | protocol | both |
+| Outfit, everywhere | Ends with a mount (16-bit) | No mount | protocol | both |
+| 0xC8 outfit window | 16-bit count | 8-bit count, then a list of mounts | protocol | both |
+| 0x7B shop money | 32-bit | 64-bit, with the bank balance | protocol | both |
+| 0x96 text window | Item number only | Whole item | protocol | both |
+| 0xFA choice window | Does not exist | Sent by some scripts, must at least be skipped | protocol | both |
+| 0xF0 quest log | Never sent | Answer to the client's 0xF0: count (16-bit), then per quest number (16-bit), name, completed (8-bit) | protocol | both |
+| 0xF1 quest | Never sent | Answer to the client's 0xF1 with a quest number: quest (16-bit), count (8-bit), then per mission name and description | protocol | both |
+| 0xE7 prey time | Our own extra | Same layout | protocol | no change |
+
+### Item ids
+
+| What | Ours | Canary | Kind | Who |
+|---|---|---|---|---|
+| Numbers | Same numbers as the client | Same modern numbers. All 42,107 Canary ids exist on ours | data | no change |
+| Only on ours | 12,545 ids, 567 of them with a name | Unknown | data | both, and the move of characters |
+| Which items carry an amount | From `items.otb` | From `appearances.dat`. Only one item differs from the web graphics: 51380 | data | both |
+
+### Assets
+
+| What | Ours | Canary | Kind | Who |
+|---|---|---|---|---|
+| Graphics | Converted from 15.24 | Needs 15.25 for 8 items (53162 to 53164, 53168 to 53172), effects 318 to 342 and 347 to 349, missiles 64 to 68 | data | web client |
+| Converter | Reads our `items.otb` and map | Needs a mode that reads `appearances.dat` and Canary's map | data | web client |
+| Item flags for 15.25 | Not needed | 9 flags per item decide how each packet is read. Take them from Canary's own file | data | web client (stage 2) |
+
+### Data files
+
+| What | Ours | Canary | Kind | Who |
+|---|---|---|---|---|
+| Folders | One data folder | `data/`, `data-otservbr-global/` and the map file | data | bots |
+| Items | `items.otb`, `items.xml` | `appearances.dat`, `items.xml` | data | both (web client: converter only) |
+| Map | 4 MB, OTBM 2 | 185 MB, OTBM 4 | data | both (web client: converter only) |
+| Spawns | One file | Two files, for monsters and NPCs, other names inside | data | bots |
+| Monsters | `monsters/`, `monster.name` | `monster/`, `Game.createMonsterType("...")` | data | bots |
+| NPCs | Folder name gives the job | Job and goods are in the script | data | bots |
+| Food, ladders, doors | Three fixed files | Other files; ladders from `items.xml` | data | bots |
+| Locked doors, some teleports | In the map | In JSON files beside the map | data | bots |
+| Spells | Lua | Lua, under `data/scripts/spells` | data | bots |
+
+### Game rules
+
+| What | Ours | Canary | Kind | Who |
+|---|---|---|---|---|
+| Time between attacks | 250 ms | 2000 ms, decided by the owner | rules | bots |
+| Walking | Base 418, +2 per level. Step time = 1000 × ground / speed | Base 209, +1 per level, then `857.36 × ln(speed + 261.29) − 4795.01`. The client is told the result, so its own rule stays right. The server rounds each step **up to the next 50 ms** | rules | both |
+| PvP | Open, no protection | The same: open, with skulls, no protection level | rules | no change |
+| Learning spells | Check the server's setting | Known by level | rules | both |
+| Bank answers | "You have deposited", "You have withdrawn" | Other sentences | rules | bots |
+| Towns | 3 | 30, Thais is number 8 | rules and data | bots |
+| Premium | Check the server's setting | Everybody has premium | rules | both |
+| House rent | Never | Monthly | rules | none |
+| Equipment slots | `classicEquipmentSlots = true` | No such setting | rules | web client |
+| Monk | Off | On | rules | both |
+
+## Corrected by the server
+
+Plain Canary gets these wrong for 8.60. On the branch `ardora` they are as on the 8.60 server, so a profile needs nothing for them:
+
+- Effects and missiles are always 16-bit.
+- Speech numbers from the client are the ones of 8.60 (to an NPC 4, private 6).
+- Shop (0x7A) and bag changes (0x70, 0x71, 0x72) have the 8.60 form.
+- Speeds are the real step speed.
+- Friend list (0xD2): the last byte is "online" again. Plain Canary sends "notify" there, so friends online look offline.
+- Own private channel (0xB2): only number and name.
+- The packet that removes one spell effect (it reuses 0x84, the animated text) is not sent.
+- Packets that 8.60 does not have are not sent: 0x1C, 0x87, 0x89, 0x94, 0x95, 0xE8, 0xEC, 0xED, 0xF3.
+
+A client should still survive an unknown packet: packets carry no length, so it must log the number and the packet before it, drop the rest of that frame and stay connected.

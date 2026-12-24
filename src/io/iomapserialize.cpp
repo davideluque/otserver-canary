@@ -194,10 +194,10 @@ bool IOMapSerialize::loadItem(PropStream &propStream, const std::shared_ptr<Cyli
 		auto item = Item::CreateItem(id);
 		if (item) {
 			if (item->unserializeAttr(propStream)) {
-				// Remove only not movable and not sleeper bed
+				// The map's own bed stays as it is. A bed that a player placed comes back.
 				auto bed = item->getBed();
-				if (isHouseItem && iType.isBed() && bed && bed->getSleeper() == 0 && !iType.movable) {
-					return false;
+				if (isHouseItem && iType.isBed() && bed && bed->getSleeper() == 0 && !iType.movable && tile && tile->getBedItem()) {
+					return true;
 				}
 				std::shared_ptr<Container> container = item->getContainer();
 				if (container && !loadContainer(propStream, container)) {

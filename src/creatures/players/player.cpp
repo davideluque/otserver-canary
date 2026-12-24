@@ -2337,6 +2337,7 @@ void Player::sendPing() {
 	const auto &attackedCreature = getAttackedCreature();
 	if ((hasLostConnection || noPongTime >= 10000) && attackedCreature) {
 		setAttackedCreature(nullptr);
+		sendCancelTarget();
 	}
 
 	if (noPongTime >= 60000 && shouldForceLogout) {

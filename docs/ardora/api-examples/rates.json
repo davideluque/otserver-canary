@@ -1,0 +1,185 @@
+{
+  "request": "GET /v1/rates?hours=24",
+  "answer": {
+    "hours": 24,
+    "by": "player,area",
+    "rates": [
+      {
+        "player": "Fake Knight",
+        "area": {
+          "id": "512-502-10",
+          "from": {
+            "x": 32768,
+            "y": 32128,
+            "z": 10
+          },
+          "to": {
+            "x": 32831,
+            "y": 32191,
+            "z": 10
+          },
+          "near": "southwest of Venore, underground",
+          "monsters": [
+            "Dragon",
+            "Demodras"
+          ]
+        },
+        "played_seconds": 11940,
+        "experience": 1025500,
+        "gold_created": 22338,
+        "gold_spent": 560,
+        "item_loot_value": 21054,
+        "kills": 318,
+        "experience_per_hour": 309196,
+        "gold_per_hour": 6735,
+        "item_loot_value_per_hour": 6348
+      },
+      {
+        "player": "Fake Knight",
+        "area": {
+          "id": "513-502-10",
+          "from": {
+            "x": 32832,
+            "y": 32128,
+            "z": 10
+          },
+          "to": {
+            "x": 32895,
+            "y": 32191,
+            "z": 10
+          },
+          "near": "southwest of Venore, underground",
+          "monsters": [
+            "Dragon"
+          ]
+        },
+        "played_seconds": 9600,
+        "experience": 812000,
+        "gold_created": 12864,
+        "gold_spent": 336,
+        "item_loot_value": 20318,
+        "kills": 211,
+        "experience_per_hour": 304500,
+        "gold_per_hour": 4824,
+        "item_loot_value_per_hour": 7619
+      },
+      {
+        "player": "Fake Druid",
+        "area": {
+          "id": "507-501-9",
+          "from": {
+            "x": 32448,
+            "y": 32064,
+            "z": 9
+          },
+          "to": {
+            "x": 32511,
+            "y": 32127,
+            "z": 9
+          },
+          "near": "northeast of Thais, underground",
+          "monsters": [
+            "Cyclops"
+          ]
+        },
+        "played_seconds": 21540,
+        "experience": 402750,
+        "gold_created": 19321,
+        "gold_spent": 3136,
+        "item_loot_value": 22937,
+        "kills": 537,
+        "experience_per_hour": 67312,
+        "gold_per_hour": 3229,
+        "item_loot_value_per_hour": 3833
+      },
+      {
+        "player": "Fake Knight",
+        "area": {
+          "id": "unknown"
+        },
+        "played_seconds": 0,
+        "experience": 10500,
+        "gold_created": 0,
+        "gold_spent": 0,
+        "item_loot_value": 0,
+        "kills": 0,
+        "experience_per_hour": null,
+        "gold_per_hour": null,
+        "item_loot_value_per_hour": null
+      },
+      {
+        "player": "Fake Paladin",
+        "area": {
+          "id": "505-504-8",
+          "from": {
+            "x": 32320,
+            "y": 32256,
+            "z": 8
+          },
+          "to": {
+            "x": 32383,
+            "y": 32319,
+            "z": 8
+          },
+          "near": "Thais, underground",
+          "monsters": [
+            "Rat"
+          ]
+        },
+        "played_seconds": 13920,
+        "experience": 8925,
+        "gold_created": 5754,
+        "gold_spent": 560,
+        "item_loot_value": 35468,
+        "kills": 405,
+        "experience_per_hour": 2308,
+        "gold_per_hour": 1488,
+        "item_loot_value_per_hour": 9173
+      },
+      {
+        "player": "Fake Paladin",
+        "area": {
+          "id": "506-504-8",
+          "from": {
+            "x": 32384,
+            "y": 32256,
+            "z": 8
+          },
+          "to": {
+            "x": 32447,
+            "y": 32319,
+            "z": 8
+          },
+          "near": "Thais, underground",
+          "monsters": [
+            "Rat"
+          ]
+        },
+        "played_seconds": 7620,
+        "experience": 5125,
+        "gold_created": 2406,
+        "gold_spent": 336,
+        "item_loot_value": 50,
+        "kills": 160,
+        "experience_per_hour": 2421,
+        "gold_per_hour": 1137,
+        "item_loot_value_per_hour": 24
+      },
+      {
+        "player": "Fake Paladin",
+        "area": {
+          "id": "unknown"
+        },
+        "played_seconds": 0,
+        "experience": 75,
+        "gold_created": 0,
+        "gold_spent": 0,
+        "item_loot_value": 0,
+        "kills": 0,
+        "experience_per_hour": null,
+        "gold_per_hour": null,
+        "item_loot_value_per_hour": null
+      }
+    ]
+  }
+}

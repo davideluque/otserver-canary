@@ -1,0 +1,24 @@
+{
+  "request": "GET /v1/health",
+  "answer": {
+    "server_online": true,
+    "last_report": "2026-12-25T12:00:00Z",
+    "started": "2026-12-25T06:00:00Z",
+    "uptime_seconds": 21600,
+    "players_online": 3,
+    "monsters_alive": 38757,
+    "npcs": 1012,
+    "memory_mb": 1507,
+    "cpu_percent": 5,
+    "longest_pause_ms": 380,
+    "database": {
+      "ok": true,
+      "read_at": "2026-12-25T12:00:00Z",
+      "error": null
+    },
+    "events": {
+      "last_id": 3443,
+      "last_time": "2026-12-25T12:00:00Z"
+    }
+  }
+}

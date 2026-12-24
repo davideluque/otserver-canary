@@ -1,0 +1,34 @@
+{
+  "request": "GET /v1/deaths",
+  "answer": {
+    "deaths": [
+      {
+        "time": "2026-12-25T11:40:00Z",
+        "player": "Fake Paladin",
+        "level": 15,
+        "killer": "a cyclops",
+        "killer_is_player": false,
+        "most_damage_by": "a cyclops",
+        "unjustified": false
+      },
+      {
+        "time": "2026-12-25T08:10:00Z",
+        "player": "Fake Druid",
+        "level": 35,
+        "killer": "Fake Knight",
+        "killer_is_player": true,
+        "most_damage_by": "Fake Knight",
+        "unjustified": true
+      },
+      {
+        "time": "2026-12-25T07:40:00Z",
+        "player": "Fake Paladin",
+        "level": 13,
+        "killer": "a cyclops",
+        "killer_is_player": false,
+        "most_damage_by": "a cyclops",
+        "unjustified": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "request": "GET /v1/gold?hours=24",
+  "answer": {
+    "hours": 24,
+    "created": {
+      "total": 62683,
+      "by_reason": [
+        {
+          "reason": "loot",
+          "gold": 55651,
+          "times": 1630
+        },
+        {
+          "reason": "npc_sale",
+          "gold": 7032,
+          "times": 24
+        }
+      ],
+      "by_player": [
+        {
+          "player": "Fake Knight",
+          "gold": 35202
+        },
+        {
+          "player": "Fake Druid",
+          "gold": 19321
+        },
+        {
+          "player": "Fake Paladin",
+          "gold": 8160
+        }
+      ]
+    },
+    "spent": {
+      "total": 4928,
+      "by_reason": [
+        {
+          "reason": "npc_purchase",
+          "gold": 2688,
+          "times": 24
+        },
+        {
+          "reason": "spell",
+          "gold": 1600,
+          "times": 2
+        },
+        {
+          "reason": "travel",
+          "gold": 640,
+          "times": 4
+        }
+      ],
+      "by_player": [
+        {
+          "player": "Fake Druid",
+          "gold": 3136
+        },
+        {
+          "player": "Fake Knight",
+          "gold": 896
+        },
+        {
+          "player": "Fake Paladin",
+          "gold": 896
+        }
+      ]
+    },
+    "net": 57755
+  }
+}

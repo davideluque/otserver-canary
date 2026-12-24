@@ -1,0 +1,147 @@
+{
+  "request": "GET /v1/players",
+  "answer": {
+    "players": [
+      {
+        "name": "Fake Knight",
+        "online": true,
+        "level": 42,
+        "vocation": "Knight",
+        "experience": 3048000,
+        "skills": {
+          "magic": 4,
+          "fist": 10,
+          "club": 12,
+          "sword": 70,
+          "axe": 10,
+          "distance": 10,
+          "shielding": 55,
+          "fishing": 10
+        },
+        "health": 390,
+        "health_max": 410,
+        "gold": {
+          "carried": 34656,
+          "bank": 36000,
+          "depot": 0
+        },
+        "skull": "none",
+        "played_seconds": 111540,
+        "last_login": "2026-12-25T06:00:00Z",
+        "position": {
+          "x": 32835,
+          "y": 32157,
+          "z": 10,
+          "area": "513-502-10",
+          "near": "southwest of Venore, underground"
+        },
+        "as_of": "2026-12-25T12:00:00Z"
+      },
+      {
+        "name": "Fake Druid",
+        "online": true,
+        "level": 35,
+        "vocation": "Druid",
+        "experience": 1102750,
+        "skills": {
+          "magic": 14,
+          "fist": 10,
+          "club": 12,
+          "sword": 10,
+          "axe": 10,
+          "distance": 10,
+          "shielding": 55,
+          "fishing": 10
+        },
+        "health": 355,
+        "health_max": 375,
+        "gold": {
+          "carried": 18775,
+          "bank": 22400,
+          "depot": 100
+        },
+        "skull": "none",
+        "played_seconds": 201540,
+        "last_login": "2026-12-25T06:00:00Z",
+        "position": {
+          "x": 32459,
+          "y": 32098,
+          "z": 9,
+          "area": "507-501-9",
+          "near": "northeast of Thais, underground"
+        },
+        "as_of": "2026-12-25T12:00:00Z"
+      },
+      {
+        "name": "Fake Paladin",
+        "online": true,
+        "level": 15,
+        "vocation": "Paladin",
+        "experience": 39125,
+        "skills": {
+          "magic": 4,
+          "fist": 10,
+          "club": 12,
+          "sword": 10,
+          "axe": 10,
+          "distance": 60,
+          "shielding": 55,
+          "fishing": 10
+        },
+        "health": 255,
+        "health_max": 275,
+        "gold": {
+          "carried": 7614,
+          "bank": 12000,
+          "depot": 0
+        },
+        "skull": "none",
+        "played_seconds": 291540,
+        "last_login": "2026-12-25T06:00:00Z",
+        "position": {
+          "x": 32375,
+          "y": 32290,
+          "z": 8,
+          "area": "505-504-8",
+          "near": "Thais, underground"
+        },
+        "as_of": "2026-12-25T12:00:00Z"
+      },
+      {
+        "name": "Fake Sorcerer",
+        "online": false,
+        "level": 8,
+        "vocation": "Sorcerer",
+        "experience": 4200,
+        "skills": {
+          "magic": 4,
+          "fist": 10,
+          "club": 12,
+          "sword": 10,
+          "axe": 10,
+          "distance": 10,
+          "shielding": 55,
+          "fishing": 10
+        },
+        "health": 200,
+        "health_max": 200,
+        "gold": {
+          "carried": 12,
+          "bank": 55,
+          "depot": 0
+        },
+        "skull": "none",
+        "played_seconds": 4000,
+        "last_login": "2026-12-24T05:00:00Z",
+        "position": {
+          "x": 32369,
+          "y": 32241,
+          "z": 7,
+          "area": "505-503-7",
+          "near": "Thais"
+        },
+        "as_of": "2026-12-24T06:06:40Z"
+      }
+    ]
+  }
+}

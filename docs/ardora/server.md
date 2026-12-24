@@ -8,7 +8,7 @@ One script does everything: `ardora/server.sh`. It needs only Docker and `rsync`
 ardora/server.sh images     # two container images
 ardora/server.sh init       # passwords (private.env, readable only by you) and an empty database
 ardora/server.sh accounts   # test accounts
-ardora/server.sh build      # long: about 30 minutes with 2 cores
+ardora/server.sh build      # long: 10 minutes to an hour with 2 cores, the first time compiles the libraries too
 # put otservbr.otbm from Canary's release v3.6.1 into $ARDORA_HOME/map
 ardora/server.sh deploy
 ardora/server.sh start
@@ -36,11 +36,12 @@ The server saves every 15 minutes. A backup is made at every start and every 6 h
 
 - **Default administrator.** Canary's `schema.sql` brings an account `god` with a known password. `init` deletes it together with the sample characters, `start` and `restore` refuse a database that still has it, and `ardora/tests/database_test.sh` proves both sides.
 - The database and the server have no way to the internet. A small gateway publishes the ports.
+- The containers were tested with rootless Docker, where "root" inside is an ordinary user outside. With ordinary Docker, give the server its own user first.
 - Passwords are stored by Canary as plain SHA-1, because its 8.60 login reads nothing else. Use long random passwords, never one used elsewhere.
 
 ## After a crash
 
-The server runs under gdb. A crash writes a full report into `$ARDORA_HOME/crash` with the exact version. Put the crashed thread's lines into an issue. `ardora/tests/force-stop-order.gdb` shows how #2 was provoked.
+The server runs under gdb. A crash writes a full report into `$ARDORA_HOME/crash` with the exact version. Put the crashed thread's lines into an issue. `ardora/tests/force-stop-order.gdb` shows how #2 was provoked. The server comes back by itself; in the test that took 35 seconds.
 
 ## Test accounts
 
@@ -52,6 +53,19 @@ The server runs under gdb. A crash writes a full report into `$ARDORA_HOME/crash
 | `gm` | a game master for tests |
 
 The passwords are in `$ARDORA_HOME/private.env`.
+
+## Seen on the running server (2026-12-24)
+
+| Check | Result |
+|---|---|
+| Step time, level 1 and level 100 | 316 and 226 ms on the same ground |
+| Attacks | every 2.0 seconds |
+| One player attacks, the other fights back | The attacker gets a white skull and the block. The other gets neither |
+| Experience at level 60 | 3x, and 1.5 times on top while well rested (Tibia's stamina rule, `staminaSystem`) |
+| Deposit, withdraw, balance | work |
+| Default account | refused at login, and the server does not start with it |
+| Damaged database | restored from a backup, everything back |
+| Stop with players among monsters, in the order of #2 | clean, 2 of 2 |
 
 ## Taking an update from Canary
 

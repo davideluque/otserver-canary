@@ -6206,9 +6206,11 @@ void ProtocolGame::sendCreatePrivateChannel(uint16_t channelId, const std::strin
 	msg.addByte(0xB2);
 	msg.add<uint16_t>(channelId);
 	msg.addString(channelName);
-	msg.add<uint16_t>(0x01);
-	msg.addString(player->getName());
-	msg.add<uint16_t>(0x00);
+	if (!isCipsoft860Profile(protocolProfile)) {
+		msg.add<uint16_t>(0x01);
+		msg.addString(player->getName());
+		msg.add<uint16_t>(0x00);
+	}
 	writeToOutputBuffer(msg);
 }
 
@@ -8302,6 +8304,9 @@ void ProtocolGame::sendMagicEffect(const Position &pos, uint16_t type) {
 }
 
 void ProtocolGame::removeMagicEffect(const Position &pos, uint16_t type) {
+	if (isCipsoft860Profile(protocolProfile)) {
+		return; // 0x84 is animated text there
+	}
 	const bool useLegacyU16Effect = oldProtocol && hasProtocolFeature(protocolProfile, ProtocolFeature::MagicEffectU16);
 	if (oldProtocol && !useLegacyU16Effect && type > 0xFF) {
 		return;
@@ -9401,7 +9406,7 @@ void ProtocolGame::sendVIP(uint32_t guid, const std::string &name, const std::st
 	msg.addString(name);
 
 	if (oldProtocol && version <= 860) {
-		msg.addByte(notify ? 0x01 : 0x00);
+		msg.addByte(status == VipStatus_t::Online ? 0x01 : 0x00); // 8.60 has no notify flag here, only online
 		writeToOutputBuffer(msg);
 		return;
 	}

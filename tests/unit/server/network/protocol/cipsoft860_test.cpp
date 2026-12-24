@@ -92,6 +92,15 @@ protected:
 	void changeSpeed(uint16_t speed) {
 		protocol->sendChangeSpeed(player, speed);
 	}
+	void addFriend(VipStatus_t status, bool notify) {
+		protocol->sendVIP(9, "Al", "", 0, notify, status);
+	}
+	void createPrivateChannel() {
+		protocol->sendCreatePrivateChannel(100, "Al");
+	}
+	void removeEffect() {
+		protocol->removeMagicEffect(Position(1, 2, 7), 5);
+	}
 	void openShop(const std::shared_ptr<Npc> &npc) {
 		protocol->sendShop(npc);
 	}
@@ -186,4 +195,21 @@ TEST_F(Cipsoft860WireTest, ShopStartsWithTheItemCount) {
 	const auto bytes = sent();
 	ASSERT_GE(bytes.size(), 4U);
 	EXPECT_EQ(Bytes({ 0x7A, 1, itemId, 0 }), Bytes(bytes.begin(), bytes.begin() + 4));
+}
+
+TEST_F(Cipsoft860WireTest, AFriendOnTheListIsShownOnlineOrOffline) {
+	addFriend(VipStatus_t::Online, false);
+	EXPECT_EQ(Bytes({ 0xD2, 9, 0, 0, 0, 2, 0, 'A', 'l', 1 }), sent());
+	addFriend(VipStatus_t::Offline, true);
+	EXPECT_EQ(Bytes({ 0xD2, 9, 0, 0, 0, 2, 0, 'A', 'l', 0 }), sent());
+}
+
+TEST_F(Cipsoft860WireTest, APrivateChannelIsOnlyNumberAndName) {
+	createPrivateChannel();
+	EXPECT_EQ(Bytes({ 0xB2, 100, 0, 2, 0, 'A', 'l' }), sent());
+}
+
+TEST_F(Cipsoft860WireTest, RemovingAnEffectIsNotSentAsText) {
+	removeEffect();
+	EXPECT_TRUE(sent().empty());
 }

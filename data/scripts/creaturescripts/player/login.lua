@@ -35,7 +35,9 @@ function playerLoginGlobal.onLogin(player)
 
 	-- Boosted
 	player:sendTextMessage(MESSAGE_BOOSTED_CREATURE, string.format("Today's boosted creature: %s.", Game.getBoostedCreature()))
-	player:sendTextMessage(MESSAGE_BOOSTED_CREATURE, string.format("Today's boosted boss: %s.", Game.getBoostedBoss()))
+	if configManager.getBoolean(configKeys.BOOSTED_BOSS_SLOT) then
+		player:sendTextMessage(MESSAGE_BOOSTED_CREATURE, string.format("Today's boosted boss: %s.", Game.getBoostedBoss()))
+	end
 
 	-- Rewards
 	local rewards = #player:getRewardList()

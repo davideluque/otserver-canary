@@ -7,8 +7,8 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | Stage | What | State |
 |---|---|---|
 | 1, server | 8.60 patch, walking speed, settings, lasting trial server | done |
-| 1, web client | Canary profile for 8.60 | not started, has a prompt |
-| 1, bots | Canary profile for 8.60 | not started, has a prompt |
+| 1, web client | Canary profile for 8.60 | in work, in its own repository |
+| 1, bots | Canary profile for 8.60 | in work, in its own repository |
 | 2 | 15.25 in the web client | not started. **Do not begin without the owner** |
 | 3 | Modern windows, one by one | later |
 
@@ -28,6 +28,10 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | 8.60 clients get packets they can read | `cipsoft860.hpp`, a few lines in `protocolgame.cpp` | Canary's 8.60 support was young and lost data |
 | Friend list, own private channel, effect removal for 8.60 | `protocolgame.cpp` | Friends online were shown offline, and more |
 | The game thread finishes before the thread pool closes | `thread_pool.cpp` | Crash while stopping (#2, fixed) |
+| A bed can be used | `bed.cpp` | Canary asked for movable beds, and there are none (#15) |
+| A new connection keeps its target; a client that loses it is told | `player.cpp`, `protocolgame.cpp` | The first attack after a reconnect stopped (#14) |
+| Things in houses survive a restart, and a start that failed saves nothing | `iomapserialize.cpp`, `game.cpp` | Everything in all houses could be lost (#19) |
+| The login text names the boosted boss only when there is one | `login.lua` | They are off here (#12) |
 | Level 1 walks like a level 100 | `data/XML/vocations.xml` | The owner's wish, as on the 8.60 server |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/stages.lua`.

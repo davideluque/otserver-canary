@@ -30,7 +30,7 @@ ardora/server.sh start
 | Back up now | `ardora/server.sh backup` |
 | Go back to a backup | `ardora/server.sh restore <file>`, then `start`. The current data is saved first |
 
-The server saves every 15 minutes. A backup is made at every start and every 6 hours, and kept for 30 days in `$ARDORA_HOME/backup`. It starts again by itself after a crash or a reboot.
+The server saves every 15 minutes. A backup is made at every start and every 6 hours, and kept for 30 days in `$ARDORA_HOME/backup`. It starts again by itself after a crash or a reboot (see below).
 
 ## Safety
 
@@ -67,12 +67,33 @@ The passwords are in `$ARDORA_HOME/private.env`.
 | Damaged database | restored from a backup, everything back |
 | Stop with players among monsters, in the order of #2 | clean, 2 of 2 |
 
+## 20 players for two hours (2026-12-24)
+
+20 simulated players at level 60 walked, fought and talked for 125 minutes on a separate copy with 2 cores and 5 GB, at low priority on a machine shared with other work.
+
+| Measured | Result |
+|---|---|
+| Kicks, failed logins, unreadable packets | 0, 0, 0 |
+| Memory of the server | 1.50 GB at the start, 1.56 GB at the end, rising more and more slowly |
+| Memory of the database | about 94 MB |
+| Answer time | usually 31 ms. In 15 of 122 minutes the slowest answer took over 0.1 s, twice about 2 s |
+| Saves, every 15 minutes | 0.20 to 0.52 s |
+| Processor | about 3% of one core, at most 7% |
+
+One 2-second answer came while another test server started on the same machine, the other in a minute with a save of 0.52 s. The cause of the second is not proven.
+
+## After a reboot of the machine
+
+Rootless Docker must start without a login: `systemctl --user is-enabled docker` says `enabled`, and `loginctl show-user "$USER" -p Linger` says `Linger=yes`. If not: `systemctl --user enable docker` and `sudo loginctl enable-linger "$USER"`. All containers have `restart: unless-stopped`, so they come back unless someone stopped them.
+
+Checked without a reboot: these settings, and a server that starts before its database. It waits, and was online 26 seconds after the database started. A real reboot has not been tried.
+
 ## Taking an update from Canary
 
 1. Bring `main` up to Canary's `main`. It must be a plain fast-forward.
 2. Make a branch from `ardora` and merge the commit you want.
 3. Read what changed in `protocolgame.cpp` and `schema.sql`. If Canary fixed one of our changes itself, drop ours.
-4. `ardora/server.sh check`, `ardora/server.sh test`, then build, and log in with 8.60 and 15.25.
+4. `ardora/server.sh check`, `ardora/server.sh test`, then build, `ardora/tests/house_items_test.sh`, and log in with 8.60 and 15.25.
 5. Back up. Then merge, deploy and restart. Canary updates the database itself, so going back needs the backup.
 
 82 of Canary's 330 commits in the last 12 months touched only data files. A new Tibia version locks out the older 15.x client: then the web client goes first.

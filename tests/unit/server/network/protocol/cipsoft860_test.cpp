@@ -14,6 +14,7 @@
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "injection_fixture.hpp"
+#include "items/containers/container.hpp"
 #include "items/item.hpp"
 #include "items/tile.hpp"
 #include "server/network/message/networkmessage.hpp"
@@ -101,6 +102,10 @@ protected:
 	void removeEffect() {
 		protocol->removeMagicEffect(Position(1, 2, 7), 5);
 	}
+	/** The client has the map, so other messages may follow. */
+	void afterTheMap() {
+		protocol->loggedIn = true;
+	}
 	void openShop(const std::shared_ptr<Npc> &npc) {
 		protocol->sendShop(npc);
 	}
@@ -165,6 +170,17 @@ TEST_F(Cipsoft860WireTest, ChangeSpeedCarriesTheRealStepSpeed) {
 	ASSERT_EQ(7U, bytes.size());
 	EXPECT_EQ(0x8F, bytes[0]);
 	EXPECT_EQ(481, bytes[5] | bytes[6] << 8);
+}
+
+TEST_F(Cipsoft860WireTest, AReconnectShowsWhatIsStillOpen) {
+	afterTheMap();
+	player->addContainer(3, std::make_shared<Container>(ITEM_REWARD_CONTAINER));
+	player->openPlayerContainers();
+	const auto bytes = sent();
+	ASSERT_LE(2U, bytes.size()) << "nothing was sent";
+	EXPECT_EQ(0x6E, bytes[0]);
+	EXPECT_EQ(3, bytes[1]);
+	EXPECT_NE(nullptr, player->getContainerByID(3));
 }
 
 TEST_F(Cipsoft860WireTest, BagChangesUseThe860Layout) {

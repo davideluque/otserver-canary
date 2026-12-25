@@ -27,7 +27,7 @@ sets.fast = {
 	walkPerLevel = 0.5,
 
 	-- Experience from monsters, by level: 20 means twenty times Tibia.
-	experience = { { 1, 25 }, { 8, 35 }, { 20, 35 }, { 30, 24 }, { 50, 15 }, { 80, 9 }, { 100, 6 }, { 150, 3 }, { 200, 2 } },
+	experience = { { 1, 25 }, { 8, 45 }, { 20, 42 }, { 30, 25 }, { 50, 15 }, { 80, 9 }, { 100, 6 }, { 150, 3 }, { 200, 2 } },
 	restBonus = false, -- true: half as much again while well rested, less when tired (Tibia's stamina)
 	lowLevelBonus = 0, -- extra percent of experience up to level 50
 

@@ -214,11 +214,11 @@ end
 death:register()
 
 -- The longest time in which this did not run although it should have: the game was busy with something else.
-local lastRun, longestPause = systemTime(), 0
+local lastRun, longestPause = nil, 0 -- counts from the first run: the start itself is no pause
 local pause = GlobalEvent("ArdoraEventsPause")
 function pause.onThink()
 	local now = systemTime()
-	longestPause = math.max(longestPause, now - lastRun - PAUSE_INTERVAL)
+	longestPause = math.max(longestPause, now - (lastRun or now) - PAUSE_INTERVAL)
 	lastRun = now
 	return true
 end

@@ -93,6 +93,7 @@ callbacks.ArdoraEventsMinute.onThink()
 assert(seen[#seen - 1].a.completed == "One|Two" and seen[#seen - 1].a.first == 0)
 
 -- The longest pause of the last minute.
+clock = clock + 11000; callbacks.ArdoraEventsPause.onThink() -- the start of the server
 clock = clock + 1000; callbacks.ArdoraEventsPause.onThink()
 clock = clock + 1400; callbacks.ArdoraEventsPause.onThink()
 callbacks.ArdoraEventsMinute.onThink()

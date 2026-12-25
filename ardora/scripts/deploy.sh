@@ -14,6 +14,7 @@ rsync -a "$map" "$run/data-otservbr-global/world/"
 cp "$repo/config.lua.dist" "$repo/key.pem" "$repo/schema.sql" "$run/"
 cp "$repo/ardora/config.lua" "$run/config.lua"
 cp "$repo/ardora/stages.lua" "$run/data/stages.lua"
+cp "$repo/ardora/pace.lua" "$run/pace.lua"
 cp "$built" "$run/canary.new" && mv "$run/canary.new" "$run/canary" # a running server keeps its old file
 git -C "$repo" log -1 --format='%H %cs %s' >"$run/version.txt"
 echo "deployed $(cut -c1-60 "$run/version.txt")"

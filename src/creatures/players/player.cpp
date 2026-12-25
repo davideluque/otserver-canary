@@ -7365,7 +7365,7 @@ bool Player::isPromoted() const {
 
 uint32_t Player::getAttackSpeed() const {
 	const auto &weapon = getWeapon(true);
-	const PlayerSpeeds::AttackSettings settings { g_configManager().getNumber(ATTACK_SPEED_MAGIC), g_configManager().getNumber(ATTACK_SPEED_DISTANCE), g_configManager().getNumber(ATTACK_SPEED_MELEE) };
+	const PlayerSpeeds::AttackSettings settings { g_configManager().getNumber(ATTACK_SPEED_MAGIC), g_configManager().getNumber(ATTACK_SPEED_DISTANCE), g_configManager().getNumber(ATTACK_SPEED_MELEE), g_configManager().getNumber(ATTACK_SPEED_FIST) };
 	return PlayerSpeeds::attackInterval(weapon ? weapon->getWeaponType() : WEAPON_NONE, settings, vocation->getAttackSpeed());
 }
 

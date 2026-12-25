@@ -5,11 +5,26 @@ local function equal(expected, actual, what)
 	end
 end
 
+-- The pace: both sets are complete, and "fast" is the one in use.
+local file = io.open("ardora/pace.lua"):read("*a")
+local function set(name) return assert(loadstring((file:gsub('local use = "%w+"', 'local use = "' .. name .. '"', 1))))() end
+local fast, classic = set("fast"), set("classic")
+for _, pair in ipairs({ { fast, classic }, { classic, fast } }) do
+	for key in pairs(pair[1]) do assert(pair[2][key] ~= nil, "missing in one set: " .. key) end
+end
+equal("fast", dofile("ardora/pace.lua").name, "the set in use")
+for level = 1, 300 do
+	assert(fast.at(fast.damageTimes, level) >= 1 and fast.at(fast.damagePlus, level) >= 0, "players never get weaker")
+	assert(level == 1 or fast.at(fast.experience, level) <= fast.at(fast.experience, level - 1), "it only slows down")
+	equal(level <= 50 and 5 or level <= 100 and 3 or 2, classic.at(classic.experience, level), "classic experience at " .. level)
+end
+equal(22, fast.at({ { 10, 20 }, { 20, 30 } }, 12), "between two pairs")
+equal(9, classic.oracleUpTo, "classic: the Oracle as in Tibia")
+
+local open_file, getenv = dofile, os.getenv
+dofile = function(path) return open_file(path == "pace.lua" and "ardora/pace.lua" or path) end
 dofile("ardora/config.lua")
 equal("expert-pvp", worldType, "open PvP as in today's Tibia")
-equal(true, rateUseStages, "rates by level")
-equal(2, rateLoot, "loot")
-equal(1, rateSpawn, "monster respawn")
 for _, off in ipairs({ "preySystemEnabled", "taskHuntingSystemEnabled", "wheelSystemEnabled", "toggleLearnSpells", "boostedBossSlot", "loyaltyEnabled", "toggleDownloadMap" }) do
 	equal(false, _G[off], off)
 end
@@ -24,15 +39,12 @@ dofile("ardora/stages.lua")
 -- Only this one function of Canary's library; the rest needs a running server.
 local library = io.open("data/libs/functions/functions.lua"):read("*a")
 assert(loadstring(assert(library:match("\nfunction getRateFromTable.-\nend\n"))))()
-for level, rate in pairs({ [1] = 5, [50] = 5, [51] = 3, [100] = 3, [101] = 2, [1000] = 2 }) do
-	equal(rate, getRateFromTable(experienceStages, level, -1), "experience at level " .. level)
+for level = 1, 300 do -- through Canary's own function: the stages have no gap
+	equal(fast.at(fast.experience, level), getRateFromTable(experienceStages, level, -1), "experience at level " .. level)
+	equal(fast.at(fast.skills, level), getRateFromTable(skillsStages, level, -1), "skill rate at " .. level)
+	equal(fast.at(fast.magic, level), getRateFromTable(magicLevelStages, level, -1), "magic rate at " .. level)
 end
-for _, level in ipairs({ 0, 10, 60, 130 }) do
-	equal(3, getRateFromTable(skillsStages, level, -1), "skill rate at " .. level)
-	equal(3, getRateFromTable(magicLevelStages, level, -1), "magic rate at " .. level)
+for setting, key in pairs({ attackSpeedFist = "attackFist", attackSpeedMelee = "attackMelee", attackSpeedDistance = "attackDistance", attackSpeedMagic = "attackMagic", walkSpeedBase = "walkBase", rateLoot = "lootChance" }) do
+	equal(fast[key], _G[setting], setting)
 end
-
-equal(1500, attackSpeedMagic, "wands and rods")
-equal(2000, attackSpeedDistance, "bows")
-equal(2000, attackSpeedMelee, "melee")
 print("settings: ok")

@@ -47,6 +47,8 @@ npcType.onCloseChannel = function(npc, creature)
 	npcHandler:onCloseChannel(npc, creature)
 end
 
+local pace = dofile(os.getenv("ARDORA_PACE") or "pace.lua") -- Ardora: levels come fast, so nobody may be locked in
+
 local vocation = {}
 local town = {}
 local config = {
@@ -87,9 +89,9 @@ local function greetCallback(npc, creature)
 		npcHandler:say("CHILD! COME BACK WHEN YOU HAVE GROWN UP!", npc, creature)
 		npcHandler:resetNpc(npc, creature)
 		return false
-	elseif level >= 10 then
+	elseif pace.oracleUpTo > 0 and level > pace.oracleUpTo then
 		npcHandler:say(player:getName() .. ", I CAN'T LET YOU LEAVE - YOU ARE TOO STRONG ALREADY! \z
-		YOU CAN ONLY LEAVE WITH LEVEL 9 OR LOWER.", npc, creature)
+		YOU CAN ONLY LEAVE WITH LEVEL " .. pace.oracleUpTo .. " OR LOWER.", npc, creature)
 		npcHandler:resetNpc(npc, creature)
 		return false
 	elseif player:getVocation():getId() > VOCATION.ID.NONE then
@@ -138,6 +140,13 @@ local function creatureSayCallback(npc, creature, type, message)
 		if MsgContains(message, "yes") then
 			npcHandler:say("SO BE IT!", npc, creature)
 			player:setVocation(Vocation(vocation[playerId]))
+			-- Ardora: levels above 8 that were gained without a vocation count as levels of the new one
+			local chosen, none, levels = Vocation(vocation[playerId]), Vocation(VOCATION.ID.NONE), math.max(player:getLevel() - 8, 0)
+			player:setMaxHealth(player:getMaxHealth() + levels * (chosen:getHealthGain() - none:getHealthGain()))
+			player:setMaxMana(player:getMaxMana() + levels * (chosen:getManaGain() - none:getManaGain()))
+			player:setCapacity(player:getCapacity() + levels * (chosen:getCapacityGain() - none:getCapacityGain()))
+			player:addHealth(player:getMaxHealth())
+			player:addMana(player:getMaxMana())
 			player:setTown(Town(town[playerId]))
 			player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 			player:teleportTo(Town(town[playerId]):getTemplePosition())

@@ -307,6 +307,7 @@ bool ConfigManager::load() {
 	loadIntConfig(L, ATTACK_SPEED_DISTANCE, "attackSpeedDistance", 0);
 	loadIntConfig(L, ATTACK_SPEED_MAGIC, "attackSpeedMagic", 0);
 	loadIntConfig(L, ATTACK_SPEED_MELEE, "attackSpeedMelee", 0);
+	loadIntConfig(L, ATTACK_SPEED_FIST, "attackSpeedFist", 0);
 	loadIntConfig(L, WALK_SPEED_BASE, "walkSpeedBase", 0);
 	loadIntConfig(L, KICK_AFTER_MINUTES, "kickIdlePlayerAfterMinutes", 15);
 	loadIntConfig(L, LIVESTREAM_CASTER_MIN_LEVEL, "livestreamCasterMinLevel", 200);

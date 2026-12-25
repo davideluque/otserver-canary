@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Makes accounts and characters. Used by server.sh: people.py <command> [arguments] -- <program that runs SQL from its input>
+
+new-account <account>                                   asks for the password (or reads it from its input)
+new-character <account> "<Name>" <male|female>          level 1, no vocation, in Rookgaard: to the Oracle at level 8
+new-bots <list> <output>                                level 8 or more, with new random passwords, written only to <output>
+  list: account, character, sex, vocation, town, level, with tabs between them
+"""
+import getpass
+import hashlib
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from accounts import VOCATIONS, character, text  # noqa: E402
+
+ROOKGAARD = 3
+JOBS = {name.lower(): number for number, name in VOCATIONS.items()}
+SEXES = {"female": 0, "male": 1}
+
+
+def stop(message):
+    sys.exit(f"Nothing was made: {message}")
+
+
+def check_account(name):
+    if not re.fullmatch(r"[a-z0-9]{3,20}", name):
+        stop(f"the account name '{name}' must be 3 to 20 small letters or digits.")
+    return name
+
+
+def check_name(name):
+    if not re.fullmatch(r"[A-Z][a-z']+( [A-Za-z][a-z']*){0,3}", name) or not 3 <= len(name) <= 25:
+        stop(f"the character name '{name}' must be 3 to 25 letters, start with a capital, and have at most 4 words.")
+    return name
+
+
+def choice(value, choices, what):
+    if value.lower() not in choices:
+        stop(f"{what} '{value}' is unknown. Choose from: {', '.join(choices)}.")
+    return choices[value.lower()]
+
+
+def person(name, sex, vocation=0, level=1, town=ROOKGAARD):
+    made = character(check_name(name), vocation, level)
+    made.update(sex=sex, looktype=128 if sex else 136, town_id=town)
+    return made
+
+
+def new_password():
+    first = getpass.getpass("Password for the new account (you will not see it): ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
+    if sys.stdin.isatty() and getpass.getpass("Again: ") != first:
+        stop("the two passwords are different.")
+    if not re.fullmatch(r"[\x21-\x7e]{8,29}", first):  # the 8.60 login window takes 29 characters
+        stop("the password must have 8 to 29 letters, digits or signs, without spaces.")
+    return first
+
+
+def account_sql(name, password):
+    digest = hashlib.sha1(password.encode()).hexdigest()  # the only form Canary's 8.60 login reads
+    return f"INSERT INTO accounts (name,email,password,type,creation) VALUES ('{name}','{name}@ardora.invalid','{digest}',1,UNIX_TIMESTAMP());"
+
+
+def character_sql(account, made):
+    return f"INSERT INTO players (account_id,{','.join(made)}) SELECT id,{','.join(map(text, made.values()))} FROM accounts WHERE name='{account}';"
+
+
+def main():
+    if "--" not in sys.argv:
+        sys.exit(__doc__)
+    split = sys.argv.index("--")
+    arguments, client = sys.argv[1:split], sys.argv[split + 1:]
+
+    def run(sql):
+        done = subprocess.run([*client, "-N"], input=sql, capture_output=True, text=True)
+        if done.returncode:
+            stop("the database answered: " + done.stderr.strip())
+        return done.stdout.split("\n")[:-1]
+
+    def taken(table, names):
+        return run(f"SELECT name FROM {table} WHERE name IN ({','.join(map(text, names))});")
+
+    def refuse_taken(accounts, names):
+        for table, wanted in (("accounts", accounts), ("players", names)):
+            if wanted and (known := taken(table, wanted)):
+                stop(f"already there: {', '.join(known)}.")
+
+    match arguments:
+        case ["new-account", account]:
+            refuse_taken([check_account(account)], [])
+            run(account_sql(account, new_password()))
+            print(f"Account '{account}' is ready. Now make a character for it.")
+        case ["new-character", account, name, sex]:
+            made = person(name, choice(sex, SEXES, "sex"))
+            if not taken("accounts", [check_account(account)]):
+                stop(f"there is no account '{account}'.")
+            refuse_taken([], [name])
+            run(character_sql(account, made))
+            print(f"'{name}' starts in Rookgaard at level 1. Log in with the account '{account}'.")
+        case ["new-bots", source, output]:
+            towns = {name.lower(): int(number) for number, name in (line.split("\t") for line in run("SELECT id,name FROM towns;"))}
+            rows, sql = [], ["START TRANSACTION;"]
+            with open(source, encoding="utf-8") as lines:
+                for line in filter(str.strip, lines):
+                    fields = [field.strip() for field in line.split("\t")]
+                    if len(fields) != 6 or not fields[5].isdigit() or not 8 <= int(fields[5]) <= 200:
+                        stop(f"this line needs 6 fields, the last one a level from 8 to 200: {line.strip()}")
+                    account, name, sex, job, town, level = fields
+                    made = person(name, choice(sex, SEXES, "sex"), choice(job, JOBS, "vocation"), int(level), choice(town, towns, "town"))
+                    rows.append({"account": check_account(account), "password": secrets.token_urlsafe(18), "character": name})
+                    sql += [account_sql(account, rows[-1]["password"]), character_sql(account, made)]
+            if not rows:
+                stop("the list is empty.")
+            refuse_taken([row["account"] for row in rows], [row["character"] for row in rows])
+            try:  # the file first: accounts nobody knows the password of would be useless
+                with open(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
+                    json.dump(rows, file, indent=1)
+            except FileExistsError:
+                stop(f"{output} is already there.")
+            try:
+                run("\n".join([*sql, "COMMIT;"]))
+            except SystemExit:
+                os.unlink(output)
+                raise
+            print(f"{len(rows)} bots are ready. Their passwords are only in {output}.")
+        case _:
+            sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

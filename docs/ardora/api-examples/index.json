@@ -15,9 +15,13 @@
       "/v1/deaths",
       "/v1/events",
       "/v1/gold",
+      "/v1/items",
+      "/v1/kills",
       "/v1/rates",
-      "/v1/quests"
+      "/v1/quests",
+      "/v1/monsters"
     ],
+    "map_file": "invented",
     "event_types": [
       "gold_created",
       "gold_spent",

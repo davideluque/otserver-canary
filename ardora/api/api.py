@@ -41,10 +41,23 @@ def num(value, default=0):
         return default
 
 
+def outfit(kind, colours, addons):
+    return {"type": kind, "colours": colours, "addons": addons}
+
+
 class Catalogue:
     """Item names and NPC prices, read once from the server's data files."""
 
-    def __init__(self, items_xml=None, npc_dir=None, items=None):
+    def __init__(self, items_xml=None, npc_dir=None, monster_dir=None, items=None, monsters=None):
+        self.monsters = monsters or {}
+        for path in glob(os.path.join(monster_dir, "**", "*.lua"), recursive=True) if monster_dir else []:
+            text = open(path, encoding="utf-8", errors="replace").read()
+            name = re.search(r'createMonsterType\("([^"]+)"\)', text)
+            look = re.search(r"monster\.outfit\s*=\s*\{(.*?)\}", text, re.S)
+            if name and look:
+                v = {k: int(n) for k, n in re.findall(r"look(\w+)\s*=\s*(\d+)", look[1])}
+                self.monsters[name[1]] = {**outfit(v.get("Type", 0), [v.get(k, 0) for k in ("Head", "Body", "Legs", "Feet")], v.get("Addons", 0)),
+                                          "item_type": v.get("TypeEx", 0)}
         self.names, self.sell, self.buy, self.single = {}, {}, {}, set()
         for item_id, name, sell, buy in items or []:
             self.names[item_id], self.sell[item_id], self.buy[item_id] = name, sell, buy
@@ -94,7 +107,13 @@ class Store:
             CREATE TABLE IF NOT EXISTS hourly(hour INTEGER, player TEXT, area TEXT, seconds INTEGER DEFAULT 0,
                 xp INTEGER DEFAULT 0, created INTEGER DEFAULT 0, spent INTEGER DEFAULT 0, loot_value INTEGER DEFAULT 0,
                 kills INTEGER DEFAULT 0, PRIMARY KEY(hour, player, area));
-            CREATE TABLE IF NOT EXISTS area_kills(area TEXT, monster TEXT, kills INTEGER, PRIMARY KEY(area, monster));
+            CREATE TABLE IF NOT EXISTS kills(hour INTEGER, player TEXT, area TEXT, monster TEXT, boss INTEGER, kills INTEGER,
+                PRIMARY KEY(hour, player, area, monster));
+            CREATE TABLE IF NOT EXISTS gold(hour INTEGER, type TEXT, reason TEXT, gold INTEGER, times INTEGER, PRIMARY KEY(hour, type, reason));
+            CREATE TABLE IF NOT EXISTS items(hour INTEGER, item INTEGER, looted INTEGER DEFAULT 0, looted_value INTEGER DEFAULT 0,
+                bought INTEGER DEFAULT 0, bought_gold INTEGER DEFAULT 0, sold INTEGER DEFAULT 0, sold_gold INTEGER DEFAULT 0, PRIMARY KEY(hour, item));
+            CREATE TABLE IF NOT EXISTS wealth(hour INTEGER PRIMARY KEY, carried INTEGER, bank INTEGER, depot INTEGER);
+            CREATE TABLE IF NOT EXISTS facts(name TEXT PRIMARY KEY, value TEXT);
             CREATE TABLE IF NOT EXISTS quests(player TEXT, quest TEXT, time REAL, PRIMARY KEY(player, quest));
             CREATE TABLE IF NOT EXISTS files(name TEXT PRIMARY KEY, offset INTEGER);
             CREATE TABLE IF NOT EXISTS last(player TEXT PRIMARY KEY, data TEXT);""")
@@ -109,6 +128,13 @@ class Store:
                         (ts, kind, player, reason, gold, x, y, z, json.dumps(data)))
         if kind in ("gold_created", "gold_spent") and player:
             self.total(ts, player, pos, created=gold if kind == "gold_created" else 0, spent=gold if kind == "gold_spent" else 0)
+            self.db.execute("INSERT INTO gold VALUES(?,?,?,?,1) ON CONFLICT DO UPDATE SET gold=gold+excluded.gold, times=times+1",
+                            (int(ts // 3600), kind, reason, gold))
+
+    def count_item(self, ts, item, what, count, gold):
+        value = "looted_value" if what == "looted" else what + "_gold"
+        self.db.execute("INSERT OR IGNORE INTO items(hour,item) VALUES(?,?)", (int(ts // 3600), item))
+        self.db.execute(f"UPDATE items SET {what}={what}+?, {value}={value}+? WHERE hour=? AND item=?", (count, gold, int(ts // 3600), item))
 
     def total(self, ts, player, pos=None, **add):
         area = area_id(pos or self.position(player))
@@ -145,7 +171,8 @@ class Store:
             boss = a.get("boss") == "1"
             self.add(ts, "boss_killed" if boss else "monster_killed", player, pos=pos, monster=a["monster"])
             self.total(ts, player, pos, kills=1)
-            self.db.execute("INSERT INTO area_kills VALUES(?,?,1) ON CONFLICT DO UPDATE SET kills=kills+1", (area_id(pos), a["monster"]))
+            self.db.execute("INSERT INTO kills VALUES(?,?,?,?,?,1) ON CONFLICT DO UPDATE SET kills=kills+1",
+                            (int(ts // 3600), player, area_id(pos), a["monster"], int(boss)))
         elif name == "ardora_loot":
             item, count = num(a["item"]), num(value)
             if item in COINS:
@@ -154,11 +181,14 @@ class Store:
                 worth = self.cat.value(item) * count
                 self.add(ts, "item_looted", player, pos=pos, **self.item(item, count), value=worth, source=a.get("source"))
                 self.total(ts, player, pos, loot_value=worth)
+                self.count_item(ts, item, "looted", count, worth)
         elif name in ("ardora_npc_sale", "ardora_npc_purchase"):
             sale, item, count, gold = name.endswith("sale"), num(a["item"]), num(a["count"]), num(value)
             in_gold = a.get("currency", "3031") == "3031"
             extra = {**self.item(item, count), "npc": a.get("npc"), "price": gold, "currency": "gold" if in_gold else self.cat.name(num(a["currency"]))}
             self.add(ts, "item_sold" if sale else "item_bought", player, pos=pos, **extra)
+            if in_gold:
+                self.count_item(ts, item, "sold" if sale else "bought", count, gold)
             if in_gold and gold:
                 self.add(ts, "gold_created" if sale else "gold_spent", player, "npc_sale" if sale else "npc_purchase", gold, pos, npc=a.get("npc"))
         elif name in ("ardora_gold_spent", "ardora_gold_created"):
@@ -198,7 +228,7 @@ class Store:
     def follow(self, folder):
         """Reads what is new in the event files. Returns the number of lines."""
         lines = 0
-        for path in sorted(glob(os.path.join(folder, "events-*.jsonl"))):
+        for path in sorted(glob(os.path.join(folder, "events-*.jsonl"))):  # sorted by day
             name = os.path.basename(path)
             with self.lock:
                 row = self.db.execute("SELECT offset FROM files WHERE name=?", (name,)).fetchone()
@@ -211,7 +241,7 @@ class Store:
                 end = chunk.rfind(b"\n") + 1  # a half-written last line waits for its end
                 for line in chunk[:end].splitlines():
                     try:
-                        self.ingest(line)
+                        self.ingest(line.decode("utf-8", "replace"))
                     except (ValueError, KeyError, TypeError, AttributeError) as e:
                         print(f"skipped a line of {name}: {type(e).__name__} {e}", file=sys.stderr)
                     lines += 1
@@ -276,8 +306,7 @@ class Database:
     SQL = {
         "players": "SELECT id,name,level,vocation,experience,balance,onlinetime,skull,lastlogin,lastlogout,maglevel,skill_fist,"
                    "skill_club,skill_sword,skill_axe,skill_dist,skill_shielding,skill_fishing,health,healthmax,posx,posy,posz,"
-                   "town_id FROM players WHERE group_id<4 AND deletion=0",
-        "online": "SELECT player_id FROM players_online",
+                   "town_id,sex,looktype,lookhead,lookbody,looklegs,lookfeet,lookaddons FROM players WHERE group_id<4 AND deletion=0",
         "towns": "SELECT id,name,posx x,posy y,posz z FROM towns WHERE posx>0",
         "houses": "SELECT id,name,owner,rent,paid,town_id,size,beds FROM houses",
         "deaths": "SELECT player_id,time,level,killed_by,is_player,mostdamage_by,unjustified FROM player_deaths ORDER BY time DESC LIMIT 1000",
@@ -342,6 +371,8 @@ class Api:
         return {
             "name": p["name"], "online": online, "level": fresh["level"] if fresh else p["level"],
             "vocation": VOCATIONS[p["vocation"]] if p["vocation"] < len(VOCATIONS) else str(p["vocation"]),
+            "sex": "male" if p["sex"] == 1 else "female",
+            "outfit": outfit(p["looktype"], [p["lookhead"], p["lookbody"], p["looklegs"], p["lookfeet"]], p["lookaddons"]),
             "experience": fresh["experience"] if fresh else p["experience"], "skills": dict(zip(SKILLS, skills)),
             "health": fresh["health"] if fresh else p["health"], "health_max": fresh["health_max"] if fresh else p["healthmax"],
             "gold": {"carried": fresh["gold"] if fresh else sum(COINS[i] * n for i, n in carried.items() if i in COINS),
@@ -372,7 +403,11 @@ class Api:
                 "size": h["size"], "beds": h["beds"], "paid_until": iso(h["paid"]) if h["owner"] and h["paid"] else None}
 
     def death(self, d, names):
-        return {"time": iso(d["time"]), "player": names.get(d["player_id"]), "level": d["level"], "killer": d["killed_by"],
+        name = names.get(d["player_id"])
+        # Canary's table has no place; our own event of the same moment does.
+        seen = self.store.query("SELECT x,y,z FROM events WHERE type='death' AND player=? AND time BETWEEN ? AND ? LIMIT 1",
+                                (name, d["time"] - 5, d["time"] + 5))
+        return {"position": self.store.place(tuple(seen[0].values())) if seen else None, "time": iso(d["time"]), "player": name, "level": d["level"], "killer": d["killed_by"],
                 "killer_is_player": bool(d["is_player"]), "most_damage_by": d["mostdamage_by"], "unjustified": bool(d["unjustified"])}
 
     # --- the addresses
@@ -392,8 +427,13 @@ class Api:
     def get_index(self, q):
         return {"name": "Ardora game API", "version": VERSION, "mode": self.mode, "read_only": True, "docs": "docs/ardora/api.md",
                 "addresses": ["/v1", "/v1/health", "/v1/players", "/v1/players/{name}", "/v1/houses", "/v1/deaths", "/v1/events",
-                              "/v1/gold", "/v1/rates", "/v1/quests"],
+                              "/v1/gold", "/v1/items", "/v1/kills", "/v1/rates", "/v1/quests", "/v1/monsters"],
+                "map_file": self.map_file(),
                 "event_types": EVENT_TYPES}
+
+    def map_file(self):
+        found = self.store.query("SELECT value FROM facts WHERE name='map_file'")
+        return found[0]["value"].split()[0] if found else None
 
     def get_health(self, q):
         s, now = self.store.server, self.now()
@@ -425,7 +465,7 @@ class Api:
         names = {p["id"]: p["name"] for p in t["players"]}
         return {**self.player(row, t), "valuables": self.valuables(t, row["id"], q.number("min_value", 1000, 0, 10**9)),
                 "houses": [self.house(h, t) for h in t["houses"] if h["owner"] == row["id"]],
-                "deaths": [self.death(d, names) for d in t["deaths"] if d["player_id"] == row["id"]][:20],
+                "deaths": [self.death(d, names) for d in [d for d in t["deaths"] if d["player_id"] == row["id"]][:20]],
                 "quests_completed": self.quests(row["name"])}
 
     def get_houses(self, q):
@@ -435,8 +475,8 @@ class Api:
     def get_deaths(self, q):
         t = self.tables()
         names = {p["id"]: p["name"] for p in t["players"]}
-        deaths = [self.death(d, names) for d in t["deaths"] if d["player_id"] in names and (d["is_player"] or not q.flag("by_players"))]
-        return {"deaths": deaths[:q.number("limit", 100, 1, 1000)]}
+        rows = [d for d in t["deaths"] if d["player_id"] in names and (d["is_player"] or not q.flag("by_players"))]
+        return {"deaths": [self.death(d, names) for d in rows[:q.number("limit", 100, 1, 1000)]]}
 
     def get_events(self, q):
         types = [x for x in q.text("type", "").split(",") if x]
@@ -449,7 +489,68 @@ class Api:
         found = self.store.events(after, limit + 1, types, q.text("player"), self.now() - hours * 3600 if hours else None)
         return {"events": found[:limit], "next_after": found[:limit][-1]["id"] if found else after, "more": len(found) > limit}
 
+    def hours(self, q):
+        """From which hour on. hours=0 is everything since the beginning."""
+        hours = q.number("hours", 24, 0, 24 * 3660)
+        return hours, int((self.now() - hours * 3600) // 3600) if hours else 0
+
+    def wealth(self):
+        t = self.tables()
+        players = [self.player(p, t)["gold"] for p in t["players"]]
+        return {k: sum(p[k] for p in players) for k in ("carried", "bank", "depot")}
+
+    def note_wealth(self):
+        """Once an hour, so that the history does not depend on anybody asking."""
+        hour = int(self.now() // 3600)
+        if not self.store.query("SELECT 1 FROM wealth WHERE hour=?", (hour,)):
+            w = self.wealth()
+            with self.store.lock:
+                self.store.db.execute("INSERT INTO wealth VALUES(?,?,?,?)", (hour, *w.values()))
+                self.store.db.commit()
+
+    def gold_history(self, q, step):
+        if step not in ("hour", "day"):
+            raise Problem(400, "step is hour or day")
+        if q.text("player"):
+            raise Problem(400, "step works for everybody together, not with player")
+        hours, first = self.hours(q)
+        size, steps = 24 if step == "day" else 1, {}
+        def at(hour):
+            start = hour // size * size
+            return steps.setdefault(start, {"from": iso(start * 3600), "created": 0, "spent": 0, "created_by_reason": {}, "spent_by_reason": {}, "total_gold": None})
+        for r in self.store.query("SELECT hour,type,reason,gold FROM gold WHERE hour>=? ORDER BY hour,gold DESC", (first,)):
+            s, side = at(r["hour"]), r["type"][5:]
+            s[side] += r["gold"]
+            s[side + "_by_reason"][r["reason"]] = s[side + "_by_reason"].get(r["reason"], 0) + r["gold"]
+        for r in self.store.query("SELECT * FROM wealth WHERE hour>=? ORDER BY hour", (first,)):
+            at(r["hour"])["total_gold"] = {k: r[k] for k in ("carried", "bank", "depot")} | {"all": r["carried"] + r["bank"] + r["depot"]}
+        return {"hours": hours, "step": step, "steps": [steps[k] for k in sorted(steps)]}
+
+    def get_items(self, q):
+        hours, first = self.hours(q)
+        rows = self.store.query("SELECT item,SUM(looted) looted,SUM(looted_value) lv,SUM(bought) bought,SUM(bought_gold) bg,SUM(sold) sold,"
+                                "SUM(sold_gold) sg FROM items WHERE hour>=? GROUP BY item ORDER BY lv+bg+sg DESC, item", (first,))
+        return {"hours": hours, "items": [{"item_id": r["item"], "item": self.store.cat.name(r["item"]), "looted": {"count": r["looted"], "value": r["lv"]},
+                                           "bought": {"count": r["bought"], "gold": r["bg"]}, "sold": {"count": r["sold"], "gold": r["sg"]}} for r in rows]}
+
+    def get_kills(self, q):
+        hours, first = self.hours(q)
+        by = q.text("by", "monster")
+        if by not in ("monster", "area", "player"):
+            raise Problem(400, "by is monster, area or player")
+        columns = "monster,MAX(boss) boss" if by == "monster" else by
+        rows = self.store.query(f"SELECT {columns},SUM(kills) kills,SUM(kills*boss) bosses FROM kills WHERE hour>=? GROUP BY {by} ORDER BY kills DESC,{by}", (first,))
+        self.tables()
+        name = {"monster": lambda r: {"monster": r["monster"], "boss": bool(r["boss"])}, "area": lambda r: {"area": self.area(r["area"])},
+                "player": lambda r: {"player": r["player"]}}[by]
+        return {"hours": hours, "by": by, "kills": [{**name(r), "kills": r["kills"], **({} if by == "monster" else {"boss_kills": r["bosses"]})} for r in rows]}
+
+    def get_monsters(self, q):
+        return {"monsters": [{"monster": n, "outfit": o} for n, o in sorted(self.store.cat.monsters.items())]}
+
     def get_gold(self, q):
+        if q.text("step"):
+            return self.gold_history(q, q.text("step"))
         hours = q.number("hours", 24, 1, 24 * KEEP_DAYS)
         args, extra = [self.now() - hours * 3600], ""
         if q.text("player"):
@@ -471,11 +572,11 @@ class Api:
         return {"hours": hours, "created": created, "spent": spent, "net": created["total"] - spent["total"]}
 
     def get_rates(self, q):
-        hours = q.number("hours", 24, 1, 24 * 365)
+        hours, first = self.hours(q)
         by = q.text("by", "player,area")
         if by not in ("player", "area", "player,area"):
             raise Problem(400, "by is player, area or player,area")
-        args, extra = [int((self.now() - hours * 3600) // 3600)], ""
+        args, extra = [first], ""
         for key in ("player", "area"):
             if q.text(key):
                 extra += f" AND {key}=? COLLATE NOCASE"
@@ -500,7 +601,7 @@ class Api:
             return {"id": area}
         ax, ay, z = map(int, area.split("-"))
         x, y = ax * AREA, ay * AREA
-        top = self.store.query("SELECT monster FROM area_kills WHERE area=? ORDER BY kills DESC, monster LIMIT 3", (area,))
+        top = self.store.query("SELECT monster FROM kills WHERE area=? GROUP BY 1 ORDER BY SUM(kills) DESC, monster LIMIT 3", (area,))
         return {"id": area, "from": {"x": x, "y": y, "z": z}, "to": {"x": x + AREA - 1, "y": y + AREA - 1, "z": z},
                 "near": self.store.near(x + AREA // 2, y + AREA // 2, z), "monsters": [r["monster"] for r in top]}
 
@@ -577,6 +678,7 @@ class Fake:
     """Three invented players hunting, shopping and dying. The same seed gives the same world."""
     ITEMS = [(3031, "gold coin", 0, 0), (3264, "sword", 25, 85), (3351, "steel helmet", 293, 580), (3370, "knight armor", 5000, 0),
              (3392, "royal helmet", 30000, 0), (3447, "arrow", 0, 3), (3582, "ham", 0, 6), (268, "mana potion", 0, 56), (3297, "serpent sword", 900, 6000)]
+    LOOKS = [("Rat", 21), ("Cyclops", 22), ("Dragon", 34), ("Demodras", 204)]
     TOWNS = [("Thais", 32369, 32241, 7), ("Carlin", 32360, 31782, 7), ("Venore", 32957, 32076, 7)]
     HUNTS = [("Rat", 5, (32380, 32290, 8), 20), ("Cyclops", 150, (32460, 32100, 9), 60), ("Dragon", 700, (32830, 32155, 10), 120)]
 
@@ -659,14 +761,14 @@ class Fake:
         players = [{"id": i + 1, "name": p["player"], "level": p["level"], "vocation": p["vocation"], "experience": p["experience"], "balance": p["bank"],
                     "onlinetime": 90000 * (i + 1), "skull": p["skull"], "lastlogin": start, "lastlogout": start - 9000, "maglevel": 4, "skill_fist": 10,
                     "skill_club": 12, "skill_sword": 10, "skill_axe": 10, "skill_dist": 10, "skill_shielding": 55, "skill_fishing": 10, "health": 200,
-                    "healthmax": 200, "posx": 32369, "posy": 32241, "posz": 7, "town_id": 1} for i, p in enumerate(self.people)]
+                    "sex": i % 2, "looktype": [131, 144, 129][i], "lookhead": 95, "lookbody": 113, "looklegs": 39, "lookfeet": 115, "lookaddons": 0, "healthmax": 200, "posx": 32369, "posy": 32241, "posz": 7, "town_id": 1} for i, p in enumerate(self.people)]
         players.append({**players[0], "id": 4, "name": "Fake Sorcerer", "level": 8, "vocation": 1, "experience": 4200, "balance": 55, "onlinetime": 4000,
                         "lastlogin": start - 90000, "lastlogout": start - 86000})
         deaths = self.store.query("SELECT player,time,data FROM events WHERE type='death' ORDER BY id DESC")
         ids = {p["name"]: p["id"] for p in players}
         def item(player, itemtype, total):
             return {"player_id": player, "itemtype": itemtype, "total": total, "pieces": 1}
-        return {"players": players, "online": [], "towns": [{"id": i + 1, "name": n, "x": x, "y": y, "z": z} for i, (n, x, y, z) in enumerate(self.TOWNS)],
+        return {"players": players, "towns": [{"id": i + 1, "name": n, "x": x, "y": y, "z": z} for i, (n, x, y, z) in enumerate(self.TOWNS)],
                 "houses": [{"id": 1, "name": "Sorcerer's Avenue 1", "owner": 1, "rent": 50000, "paid": start + 2592000, "town_id": 1, "size": 21, "beds": 2},
                            {"id": 2, "name": "Lower Swamp Lane 1", "owner": 0, "rent": 80000, "paid": 0, "town_id": 1, "size": 33, "beds": 1}],
                 "deaths": [{"player_id": ids[d["player"]], "time": d["time"], "level": e["level"], "killed_by": e["killer"], "is_player": e["killer_is_player"],
@@ -674,11 +776,35 @@ class Fake:
                 "carried": [item(1, 3370, 1), item(1, 3031, 80), item(4, 3031, 12)], "depot": [item(1, 3392, 1), item(2, 3031, 100)], "inbox": [], "stash": []}
 
 
+def note_map(store, path):
+    """The bots' API calls the map by the same id: FNV-1a over the whole file. Slow here, so only for a new map."""
+    stat = os.stat(path)
+    mark = f"{stat.st_size}-{int(stat.st_mtime)}"
+    found = store.query("SELECT value FROM facts WHERE name='map_file'")
+    if found and found[0]["value"].endswith(" " + mark):
+        return
+    h = 0xCBF29CE484222325
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 16):
+            for byte in chunk:
+                h = (h ^ byte) * 0x100000001B3 & 0xFFFFFFFFFFFFFFFF
+            time.sleep(0.005)  # answers go first
+    with store.lock:
+        store.db.execute("REPLACE INTO facts VALUES('map_file',?)", (f"{h:016x} {mark}",))
+        store.db.commit()
+
+
 def fake_api(now=time.time, path=":memory:"):
-    store = Store(path, Catalogue(items=Fake.ITEMS), now)
+    store = Store(path, Catalogue(items=Fake.ITEMS, monsters={n: {**outfit(k, [0, 0, 0, 0], 0), "item_type": 0} for n, k in Fake.LOOKS}), now)
     store.towns = [{"id": i + 1, "name": n, "x": x, "y": y, "z": z} for i, (n, x, y, z) in enumerate(Fake.TOWNS)]
+    store.db.execute("REPLACE INTO facts VALUES('map_file','invented 0')")
     fake = Fake(store, now())
-    return Api(store, fake, "fake", now), fake
+    api = Api(store, fake, "fake", now)
+    first = int(fake.start // 3600)
+    for hour in range(first, int(now() // 3600)):
+        store.db.execute("INSERT INTO wealth VALUES(?,?,?,?)", (hour, 9000 + 14000 * (hour - first), 73000 - 800 * ((hour - first) // 3), 10000))
+    api.note_wealth()
+    return api, fake
 
 
 def main():
@@ -692,9 +818,10 @@ def main():
         work = lambda: fake.run(time.time())
     else:
         data = os.environ.get("ARDORA_DATA", "/canary")
-        store = Store("/state/api.sqlite", Catalogue(f"{data}/data/items/items.xml", f"{data}/data-otservbr-global/npc"))
+        store = Store("/state/api.sqlite", Catalogue(f"{data}/data/items/items.xml", f"{data}/data-otservbr-global/npc", f"{data}/data-otservbr-global/monster"))
         api = Api(store, Database("db", os.environ["ARDORA_API_DB_PASSWORD"]), "live")
         work = lambda: store.follow("/events")
+        threading.Thread(target=note_map, args=(store, f"{data}/data-otservbr-global/world/otservbr.otbm"), daemon=True).start()
 
     def loop():
         n = 0
@@ -702,6 +829,8 @@ def main():
             try:
                 while work():
                     pass
+                if n % 60 == 0:
+                    api.note_wealth()
                 if n % 3600 == 0:
                     api.store.clean()
             except Exception as e:

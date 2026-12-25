@@ -1,6 +1,13 @@
 local config = {
 	[VOCATION.ID.NONE] = {
+		items = {
+			{ 3561, 1 }, -- jacket
+			{ 3270, 1 }, -- club
+		},
+
 		container = {
+			{ 2920, 1 }, -- torch
+			{ 3585, 2 }, -- red apple
 			{ 3003, 1 }, -- rope
 			{ 3457, 1 }, -- shovel
 		},

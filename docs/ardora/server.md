@@ -33,6 +33,17 @@ ardora/server.sh start
 
 The server saves every 15 minutes. A backup is made at every start and every 6 hours, and kept for 30 days in `$ARDORA_HOME/backup`. It starts again by itself after a crash or a reboot (see below).
 
+## A new player
+
+```bash
+ardora/server.sh new-account anna                          # asks for a password, 8 to 29 signs
+ardora/server.sh new-character anna "Anna Bell" female     # or male
+```
+
+The character starts in Rookgaard at level 1 without a vocation, with a club, a jacket, a torch and apples. At level 8 it goes to the Oracle above the academy, chooses a town and a vocation, and lands in that town. As in Tibia, the Oracle sends nobody away **from level 10 on**, and with our 5x experience that comes quickly: the game says so at level 8. The first wand or rod is a gift of the magic shops.
+
+Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ardora/scripts/people.py`.
+
 ## Safety
 
 - **Default administrator.** Canary's `schema.sql` brings an account `god` with a known password. `init` deletes it together with the sample characters, `start` and `restore` refuse a database that still has it, and `ardora/tests/database_test.sh` proves both sides.

@@ -13,6 +13,9 @@ usage: ardora/server.sh <command>
   test [filter]      compile and run the C++ tests, e.g. test '*860*'
   check              quick tests: settings, speed, scripts
   init               make the private password file, the folders and an empty database without default accounts
+  new-account <account>                            an account for a person; asks for the password
+  new-character <account> "<Name>" <male|female>   a level 1 character in Rookgaard, without a vocation
+  new-bots <list> <output>                         accounts for bots (ardora/scripts/people.py says how)
   accounts           make the test accounts that do not exist yet
   deploy             copy the built server, data, settings and map into $ARDORA_HOME/run
   start|stop|restart|status|logs
@@ -68,6 +71,7 @@ case $cmd in
       cat "$repo/schema.sql" "$repo/ardora/sql/remove-default-accounts.sql" | sql
     fi
     no_default_accounts; echo "database ready, no default accounts" ;;
+  new-account|new-character|new-bots) python3 -I "$repo/ardora/scripts/people.py" "$cmd" "$@" -- bash "$repo/ardora/server.sh" sql ;;
   accounts)
     (set -a; . "$private"; python3 -I "$repo/ardora/scripts/accounts.py") | sql
     sql <<<"SELECT a.name account, GROUP_CONCAT(CONCAT(p.name,' (',p.level,')') SEPARATOR ', ') characters FROM accounts a JOIN players p ON p.account_id=a.id GROUP BY a.id" ;;

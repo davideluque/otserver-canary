@@ -316,12 +316,12 @@ class Database:
         "stash": "SELECT player_id,item_id itemtype,item_count total,1 pieces FROM player_stash",
     }
 
-    def __init__(self, host, password):
-        self.host, self.password = host, password
+    def __init__(self, host, password, socket=None):  # with a socket, the system user is the login and there is no password
+        self.host, self.password, self.socket = host, password, socket
 
     def read(self):
         import pymysql
-        con = pymysql.connect(host=self.host, user="ardora_api", password=self.password, database="ardora", connect_timeout=5,
+        con = pymysql.connect(host=self.host, unix_socket=self.socket, user="ardora_api", password=self.password, database="ardora", connect_timeout=5,
                               read_timeout=10, charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor)
         try:
             with con.cursor() as cur:
@@ -818,9 +818,9 @@ def main():
         work = lambda: fake.run(time.time())
     else:
         data = os.environ.get("ARDORA_DATA", "/canary")
-        store = Store("/state/api.sqlite", Catalogue(f"{data}/data/items/items.xml", f"{data}/data-otservbr-global/npc", f"{data}/data-otservbr-global/monster"))
-        api = Api(store, Database("db", os.environ["ARDORA_API_DB_PASSWORD"]), "live")
-        work = lambda: store.follow("/events")
+        store = Store(os.environ.get("ARDORA_API_STATE", "/state") + "/api.sqlite", Catalogue(f"{data}/data/items/items.xml", f"{data}/data-otservbr-global/npc", f"{data}/data-otservbr-global/monster"))
+        api = Api(store, Database("db", os.environ.get("ARDORA_API_DB_PASSWORD", ""), os.environ.get("ARDORA_API_DB_SOCKET")), "live")
+        work = lambda: store.follow(os.environ.get("ARDORA_API_EVENTS", "/events"))
         threading.Thread(target=note_map, args=(store, f"{data}/data-otservbr-global/world/otservbr.otbm"), daemon=True).start()
 
     def loop():

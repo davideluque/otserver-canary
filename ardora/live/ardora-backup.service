@@ -1,0 +1,8 @@
+[Unit]
+Description=Ardora backup
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ardora backup daily
+Nice=15

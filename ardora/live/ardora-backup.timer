@@ -1,0 +1,9 @@
+[Unit]
+Description=Ardora backup every day, after the game's own save
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,51 @@
+[Unit]
+Description=Ardora game server
+Requires=mariadb.service
+After=mariadb.service
+StartLimitIntervalSec=10min
+StartLimitBurst=10
+
+[Service]
+User=tibia
+Group=tibia
+WorkingDirectory=/srv/ardora/current
+# The game keeps its daily restart by the clock of its own time zone.
+Environment=TZ=UTC
+Environment=ARDORA_CONFIG=/etc/ardora/server.lua ARDORA_PACE=/etc/ardora/pace.lua ARDORA_EVENTS=/var/lib/ardora/events
+# A database with Canary's known administrator does not start.
+ExecStartPre=/bin/bash ardora/live/no-default-accounts.sh
+ExecStart=/srv/ardora/current/canary
+# The game restarts itself every day at 06:05 UTC: it saves, ends, and is started again here.
+Restart=always
+RestartSec=3
+TimeoutStopSec=120
+UMask=0027
+MemoryMax=5G
+TasksMax=512
+LimitNOFILE=8192
+
+# What the game may do: read its program, write in /var/lib/ardora, talk to this machine. Nothing else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ardora
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

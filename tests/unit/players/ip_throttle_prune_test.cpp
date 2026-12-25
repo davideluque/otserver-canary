@@ -56,6 +56,19 @@ namespace {
 	constexpr size_t MAX_ENTRIES_PER_CALL = 64;
 }
 
+TEST_F(IpThrottlePruneTest, ThisMachineIsNeverBlocked) {
+	Ban ban;
+	OTSYSTIME = T;
+	uint32_t local = 0;
+	uint32_t other = 0;
+	for (int i = 0; i < 20; ++i) {
+		local += ban.acceptConnection(htonl(0x7F000001)) ? 1 : 0;
+		other += ban.acceptConnection(htonl(0x0A000001)) ? 1 : 0;
+	}
+	EXPECT_EQ(20U, local);
+	EXPECT_LT(other, 20U);
+}
+
 TEST_F(IpThrottlePruneTest, BanDropsEntriesThatCanNoLongerAffectADecision) {
 	Ban ban;
 	OTSYSTIME = static_cast<int64_t>(T);

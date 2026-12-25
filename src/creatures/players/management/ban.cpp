@@ -44,6 +44,11 @@ void Ban::pruneStaleEntries(uint64_t currentTime) {
 }
 
 bool Ban::acceptConnection(uint32_t clientIP) {
+	// Ardora: 127.x is the web client's proxy on this machine, so all players at once. The proxy limits each real address itself.
+	if ((clientIP & 0xFF) == 127) {
+		return true;
+	}
+
 	std::scoped_lock<std::recursive_mutex> lockClass(lock);
 
 	const uint64_t currentTime = OTSYS_TIME();

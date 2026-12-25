@@ -10,24 +10,18 @@ end
 
 local header = "src/creatures/creature.hpp"
 local a, b, c = read(header, "speedA = ([%d%.%-]+)"), read(header, "speedB = ([%d%.%-]+)"), read(header, "speedC = ([%d%.%-]+)")
-local function canaryStep(base, level, ground)
-	local speed = math.floor(a * math.log(base + level - 1 + b) + c + 0.5)
+local function canaryStep(base, perLevel, level, ground)
+	local speed = math.floor(a * math.log(base + perLevel * (level - 1) + b) + c + 0.5)
 	return math.ceil(math.floor(1000 * ground / speed) / 50) * 50
 end
 
-local vocations = 0
-for line in io.lines("data/XML/vocations.xml") do
-	local name, base = line:match('<vocation id.- name="(.-)".- basespeed="(%d+)"')
-	if name then
-		vocations = vocations + 1
-		assert(base == "209", name .. ": level 1 must have the speed of level 100 (110 + 99), got " .. base)
-	end
-end
-assert(vocations == 11, "expected 11 vocations, found " .. vocations)
+local config = "ardora/config.lua"
+local base, perLevel = read(config, "\nwalkSpeedBase = (%d+)"), read(config, "\nwalkSpeedPerLevel = ([%d%.]+)")
+assert(base == 209 and perLevel == 1, "level 1 must have the speed of level 100 (110 + 99)")
 
 for _, ground in ipairs({ 100, 150, 200 }) do
 	for _, level in ipairs({ 1, 8, 20, 50, 100, 200 }) do
-		local ours, theirs = canaryStep(209, level, ground), 1000 * ground / (418 + 2 * (level - 1))
+		local ours, theirs = canaryStep(base, perLevel, level, ground), 1000 * ground / (418 + 2 * (level - 1))
 		-- The server rounds up to the next 50 ms, so one such unit is as close as it can promise.
 		assert(math.abs(ours - theirs) <= 60, ("level %d on ground %d: %d ms, the 8.60 server %d ms"):format(level, ground, ours, theirs))
 	end

@@ -201,6 +201,7 @@ bool ConfigManager::load() {
 	loadFloatConfig(L, PARTY_SHARE_LOOT_BOOSTS_DIMINISHING_FACTOR, "partyShareLootBoostsDimishingFactor", 0.7f);
 	loadFloatConfig(L, PVP_RATE_DAMAGE_REDUCTION_PER_LEVEL, "pvpRateDamageReductionPerLevel", 0.0);
 	loadFloatConfig(L, PVP_RATE_DAMAGE_TAKEN_PER_LEVEL, "pvpRateDamageTakenPerLevel", 0.0);
+	loadFloatConfig(L, WALK_SPEED_PER_LEVEL, "walkSpeedPerLevel", 1.0);
 	loadFloatConfig(L, RATE_ATTACK_SPEED, "rateAttackSpeed", 1.0);
 	loadFloatConfig(L, RATE_BOSS_ATTACK, "rateBossAttack", 1.0);
 	loadFloatConfig(L, RATE_BOSS_DEFENSE, "rateBossDefense", 1.0);
@@ -303,6 +304,10 @@ bool ConfigManager::load() {
 	loadIntConfig(L, HOUSE_BUY_LEVEL, "houseBuyLevel", 0);
 	loadIntConfig(L, HOUSE_LOSE_AFTER_INACTIVITY, "houseLoseAfterInactivity", 0);
 	loadIntConfig(L, HOUSE_PRICE_PER_SQM, "housePriceEachSQM", 1000);
+	loadIntConfig(L, ATTACK_SPEED_DISTANCE, "attackSpeedDistance", 0);
+	loadIntConfig(L, ATTACK_SPEED_MAGIC, "attackSpeedMagic", 0);
+	loadIntConfig(L, ATTACK_SPEED_MELEE, "attackSpeedMelee", 0);
+	loadIntConfig(L, WALK_SPEED_BASE, "walkSpeedBase", 0);
 	loadIntConfig(L, KICK_AFTER_MINUTES, "kickIdlePlayerAfterMinutes", 15);
 	loadIntConfig(L, LIVESTREAM_CASTER_MIN_LEVEL, "livestreamCasterMinLevel", 200);
 	loadFloatConfig(L, LIVESTREAM_EXPERIENCE_MULTIPLIER, "livestreamExperienceMultiplier", 1.15f);

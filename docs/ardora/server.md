@@ -38,7 +38,7 @@ The server saves every 15 minutes. A backup is made at every start and every 6 h
 - **Default administrator.** Canary's `schema.sql` brings an account `god` with a known password. `init` deletes it together with the sample characters, `start` and `restore` refuse a database that still has it, and `ardora/tests/database_test.sh` proves both sides.
 - The database and the server have no way to the internet. A small gateway publishes the ports.
 - The containers were tested with rootless Docker, where "root" inside is an ordinary user outside. With ordinary Docker, give the server its own user first.
-- Passwords are stored by Canary as plain SHA-1, because its 8.60 login reads nothing else. Use long random passwords, never one used elsewhere.
+- Passwords are stored by Canary as plain SHA-1, because its 8.60 login reads nothing else. Use long random passwords, never one used elsewhere. **The password of `owner` is short on purpose, to type it with a controller. It must change before the server goes online.**
 
 ## The game API
 

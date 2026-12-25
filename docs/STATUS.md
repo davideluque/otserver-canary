@@ -7,7 +7,7 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | Stage | What | State |
 |---|---|---|
 | 1, server | 8.60 patch, walking speed, settings, lasting trial server | done |
-| 1, web client | Canary profile for 8.60 | in work, in its own repository |
+| 1, web client | Canary profile for 8.60 | on its `main`; the quiver follows, in its own repository |
 | 1, bots | Canary profile for 8.60 | in work, in its own repository |
 | 2 | 15.25 in the web client | not started. **Do not begin without the owner** |
 | 3 | Modern windows, one by one | later |
@@ -51,8 +51,18 @@ Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/
 | Read-only game API for the dashboard | [ardora/api.md](ardora/api.md), `ardora/api/` |
 | Rates and settings | `ardora/config.lua`, `ardora/stages.lua` |
 
+## Where we stopped (2026-12-25, 01:30 UTC)
+
+The lasting server runs, and nothing is half done. It runs the version of pull request #27: quivers, the house fix, open containers after a reconnect, and the game API on port 7580. The bots and the dashboard use it.
+
+Merged but not live yet: #28 (the API's `longest_pause_ms` counted the server's start). It needs only `deploy` and `restart`; do it together with the next change. Before a restart: tell the web client and bot sessions, wait until their characters are out, make a backup.
+
 ## Next
 
-1. The web client's Canary profile, then the bots' (each in its own repository).
-2. The open issues, in this order: bugs, then the tests labelled `later`.
-3. When the web client has its profile: the owner's local copy of the trial client can go.
+1. **#29**: two beds on the same tiles lose half of each at a restart. First find out how two beds got onto one place. Small.
+2. A new level 1 character cannot carry all its first items; one is dropped with an error in the log. Seen with Owner Beginner. Small.
+3. **#3**, shop and fighting with the controller, together with the web client session and the owner. Medium.
+4. **#5**, the bots on the big map, together with the bots session. First results: five bots for three hours, no deaths, no lost connection. Open: shooting from the quiver. Medium.
+5. Not tested: blue and red quivers.
+6. **Before the server ever goes online:** new long passwords for all accounts. The one of `owner` is short on purpose while the server is private.
+7. When nobody needs the trial copy of the web client any more, it can go.

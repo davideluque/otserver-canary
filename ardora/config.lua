@@ -6,8 +6,10 @@ dofile("config.lua.dist")
 serverName = "Ardora"
 serverMotd = "Welcome to Ardora!"
 
--- PvP: open, with skulls. Who only fights back gets no skull and no block.
-worldType = "retro-pvp"
+-- PvP: open, with skulls, as in today's Tibia. Who only fights back gets no skull.
+-- 8.60 clients choose with secure mode. On: spells, area spells and fields touch only players who attacked you.
+-- Off: they touch everybody except your party and guild, and attacking gives a skull.
+worldType = "expert-pvp"
 protectionLevel = 1 -- players can be attacked from this level on
 
 -- Rates. The numbers for experience, skills and magic are in stages.lua.

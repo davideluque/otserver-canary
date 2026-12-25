@@ -106,6 +106,18 @@ protected:
 	void afterTheMap() {
 		protocol->loggedIn = true;
 	}
+	/** The item ids of a tile in the order the client gets them. */
+	std::vector<uint8_t> describe(const std::shared_ptr<Tile> &tile) {
+		NetworkMessage msg;
+		protocol->GetTileDescription(tile, msg);
+		protocol->writeToOutputBuffer(msg);
+		std::vector<uint8_t> ids;
+		const auto bytes = sent();
+		for (size_t i = 0; i + 1 < bytes.size(); i += 2) {
+			ids.push_back(bytes[i]);
+		}
+		return ids;
+	}
 	void openShop(const std::shared_ptr<Npc> &npc) {
 		protocol->sendShop(npc);
 	}
@@ -228,6 +240,31 @@ TEST_F(Cipsoft860WireTest, APrivateChannelIsOnlyNumberAndName) {
 TEST_F(Cipsoft860WireTest, RemovingAnEffectIsNotSentAsText) {
 	removeEffect();
 	EXPECT_TRUE(sent().empty());
+}
+
+TEST_F(Cipsoft860WireTest, ItemsOfATileComeInTheOrderTheServerCounts) {
+	const auto tile = std::make_shared<DynamicTile>(20, 20, 7);
+	for (const uint16_t id : { 100, 101, 102 }) {
+		tile->internalAddThing(std::make_shared<Item>(id, 1));
+	}
+	const auto shown = describe(tile);
+	EXPECT_EQ(Bytes({ 102, 101, 100 }), shown) << "newest first";
+	for (size_t position = 0; position < shown.size(); ++position) {
+		const auto &thing = tile->getThing(position);
+		ASSERT_TRUE(thing && thing->getItem());
+		EXPECT_EQ(shown[position], thing->getItem()->getID()) << "position " << position;
+		EXPECT_EQ(static_cast<int32_t>(position), tile->getStackposOfItem(player, thing->getItem()));
+	}
+}
+
+TEST_F(Cipsoft860WireTest, AFullTileShowsTheNewestItems) {
+	const auto tile = std::make_shared<DynamicTile>(20, 20, 7);
+	for (int i = 0; i < 12; ++i) {
+		tile->internalAddThing(std::make_shared<Item>(i == 11 ? 105 : 100, 1));
+	}
+	const auto shown = describe(tile);
+	ASSERT_EQ(10U, shown.size());
+	EXPECT_EQ(105, shown.front());
 }
 
 TEST(Cipsoft860PvpTest, SecureModeChoosesThePvpMode) {

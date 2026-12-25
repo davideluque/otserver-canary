@@ -2208,7 +2208,8 @@ void ProtocolGame::GetCipsoft860TileDescription(const std::shared_ptr<Tile> &til
 		return;
 	}
 
-	for (auto it = ItemVector::const_reverse_iterator(items->getEndDownItem()), end = ItemVector::const_reverse_iterator(items->getBeginDownItem()); it != end; ++it) {
+	// Ardora: newest first, the order in which Tile::getThing and Tile::getStackposOfItem count.
+	for (auto it = items->getBeginDownItem(), end = items->getEndDownItem(); it != end; ++it) {
 		AddItem(msg, *it);
 		if (++count == maxStackCount) {
 			return;

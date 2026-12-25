@@ -994,7 +994,7 @@ void Npc::onPlayerSellItem(const std::shared_ptr<Player> &player, uint16_t itemI
 		}
 	}
 
-	g_metrics().addCounter("ardora_npc_sale", totalCost, { { "player", player->getName() }, { "npc", getName() }, { "item", std::to_string(itemId) }, { "count", std::to_string(soldAmount) }, { "currency", std::to_string(currency) } });
+	g_metrics().addCounter("ardora_npc_sale", totalCost, { { "player", player->getName() }, { "x", std::to_string(player->getPosition().x) }, { "y", std::to_string(player->getPosition().y) }, { "z", std::to_string(player->getPosition().z) }, { "npc", getName() }, { "item", std::to_string(itemId) }, { "count", std::to_string(soldAmount) }, { "currency", std::to_string(currency) } });
 
 	if (context.lootPouch) {
 		return;

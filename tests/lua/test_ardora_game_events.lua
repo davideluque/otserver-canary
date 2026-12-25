@@ -28,6 +28,8 @@ for _, method in ipairs({ "travel", "learnSpell", "promotePlayer", "bless" }) do
 	StdModule[method] = function(_, who, _, _, parameters) if parameters.fail then error("broken") end return who:removeMoneyBank(parameters.cost) end
 end
 TravelModule.onConfirm, TravelModule.bringMeTo = StdModule.travel, StdModule.travel
+local access = false
+Player.getGroup = function() return { getAccess = function() return access end } end
 Player.getVocation = function() return { getId = function() return 3 end } end
 Game = { getPlayers = function() return { player } end, getPlayerCount = function() return 1 end, getMonsterCount = function() return 38000 end, getNpcCount = function() return 9 end }
 dofile("data-otservbr-global/scripts/ardora/game_events.lua")
@@ -50,6 +52,10 @@ assert(file(player) == true and #seen == 2)
 assert(last("gold_spent").a.reason == "npc_service" and last("gold_spent").a.npc == "queen eloise")
 local ok, added, code = player:addMoney(50)
 assert(ok == true and added == 50 and code == 0 and last("gold_created").value == 50, "all three answers of addMoney stay")
+
+access = true
+assert(StdModule.travel(npc, player, "", {}, { cost = 1 }) == true and last("gold_created").value == 50, "nothing about game masters")
+access = false
 
 -- Loot: only out of a monster's body, also from a bag in it.
 local function thing(id, name, parent)

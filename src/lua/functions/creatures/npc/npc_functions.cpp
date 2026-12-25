@@ -681,7 +681,7 @@ int NpcFunctions::luaNpcSellItem(lua_State* L) {
 	}
 
 	if (const auto currency = npc->getCurrency(); itemsPurchased > 0 && !ss.str().empty()) {
-		g_metrics().addCounter("ardora_npc_purchase", itemCost + (currency == ITEM_GOLD_COIN ? backpackCost : 0), { { "player", player->getName() }, { "npc", npc->getName() }, { "item", std::to_string(itemId) }, { "count", std::to_string(itemsPurchased) }, { "currency", std::to_string(currency) } });
+		g_metrics().addCounter("ardora_npc_purchase", itemCost + (currency == ITEM_GOLD_COIN ? backpackCost : 0), { { "player", player->getName() }, { "x", std::to_string(player->getPosition().x) }, { "y", std::to_string(player->getPosition().y) }, { "z", std::to_string(player->getPosition().z) }, { "npc", npc->getName() }, { "item", std::to_string(itemId) }, { "count", std::to_string(itemsPurchased) }, { "currency", std::to_string(currency) } });
 	}
 
 	player->sendTextMessage(MESSAGE_TRADE, ss.str());

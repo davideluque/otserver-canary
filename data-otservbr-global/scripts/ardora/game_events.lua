@@ -6,6 +6,9 @@ local PAUSE_INTERVAL = 1000
 local function report(name, value, player, attributes)
 	attributes = attributes or {}
 	if player then
+		if player:getGroup():getAccess() then -- game masters are not part of the game's economy
+			return
+		end
 		local position = player:getPosition()
 		attributes.player = player:getName()
 		attributes.x, attributes.y, attributes.z = position.x, position.y, position.z
@@ -92,6 +95,9 @@ loot:register()
 
 local kills = EventCallback("ArdoraEventsKill")
 function kills.playerOnKill(player, monster)
+	if player:getGroup():getAccess() then
+		return
+	end
 	local monsterType = monster:getType()
 	local boss = monsterType and (monsterType:isRewardBoss() or monsterType:bossRaceId() > 0)
 	local position = monster:getPosition()

@@ -6119,7 +6119,7 @@ void Game::playerAcceptTrade(uint32_t playerId) {
 					tradeItem2->onTradeEvent(ON_TRADE_TRANSFER, player);
 
 					isSuccess = true;
-					g_metrics().addCounter("ardora_trade", 1, { { "one", player->getName() }, { "two", tradePartner->getName() }, { "one_items", offered1 }, { "two_items", offered2 } });
+					g_metrics().addCounter("ardora_trade", 1, { { "x", std::to_string(player->getPosition().x) }, { "y", std::to_string(player->getPosition().y) }, { "z", std::to_string(player->getPosition().z) }, { "one", player->getName() }, { "two", tradePartner->getName() }, { "one_items", offered1 }, { "two_items", offered2 } });
 				}
 			}
 		}

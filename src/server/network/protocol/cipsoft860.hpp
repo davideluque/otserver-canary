@@ -59,6 +59,11 @@ namespace Cipsoft860 {
 		}
 	}
 
+	// 8.60 has no PvP modes, only the secure mode switch. On: only fight back. Off: everybody except party and guild.
+	[[nodiscard]] constexpr PvpMode_t pvpMode(bool secureMode) {
+		return secureMode ? PVP_MODE_DOVE : PVP_MODE_RED_FIST;
+	}
+
 	// 8.60 clients take 1000 * ground / speed as the step time, so they need the speed after the formula.
 	[[nodiscard]] inline uint16_t clientSpeed(uint16_t speed) {
 		const auto step = std::floor(Creature::speedA * std::log(speed + Creature::speedB) + Creature::speedC + .5);

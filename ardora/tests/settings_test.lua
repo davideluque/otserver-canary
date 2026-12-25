@@ -6,7 +6,7 @@ local function equal(expected, actual, what)
 end
 
 dofile("ardora/config.lua")
-equal("retro-pvp", worldType, "open PvP")
+equal("expert-pvp", worldType, "open PvP as in today's Tibia")
 equal(true, rateUseStages, "rates by level")
 equal(2, rateLoot, "loot")
 equal(1, rateSpawn, "monster respawn")

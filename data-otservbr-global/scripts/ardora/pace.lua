@@ -1,4 +1,4 @@
--- The parts of ardora/pace.lua that Canary has no setting for: damage against monsters, and gold.
+-- The parts of ardora/pace.lua that Canary has no setting for: damage against monsters, and tiredness.
 local pace = dofile(os.getenv("ARDORA_PACE") or "pace.lua")
 
 local function stronger(value, times, plus)
@@ -17,7 +17,7 @@ function damage.creatureOnCombat(caster, target, hit)
 	end
 	local level = player:getLevel()
 	local times, plus = pace.at(pace.damageTimes, level), pace.at(pace.damagePlus, level)
-	if hit.primary.value == 0 and hit.origin == ORIGIN_MELEE then
+	if hit.primary.value == 0 and (hit.origin == ORIGIN_MELEE or hit.origin == ORIGIN_FIST) then
 		hit.primary.value = -1 -- a swing with no force still lands
 	end
 	hit.primary.value = stronger(hit.primary.value, times, plus)
@@ -27,12 +27,12 @@ if pace.name ~= "classic" then
 	damage:register()
 end
 
-local generateLootRoll = MonsterType.generateLootRoll
-function MonsterType.generateLootRoll(...)
-	local loot = generateLootRoll(...)
-	local coins = loot[ITEM_GOLD_COIN]
-	if coins and coins.count then
-		coins.count = math.floor(coins.count * pace.gold)
+-- Without the rest bonus tiredness means nothing, but Canary still gives no experience at 0 and no loot below 14 hours.
+if not pace.restBonus then
+	local rested = CreatureEvent("ArdoraRested")
+	function rested.onLogin(player)
+		player:setStamina(42 * 60)
+		return true
 	end
-	return loot
+	rested:register()
 end

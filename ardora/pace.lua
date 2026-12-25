@@ -17,7 +17,7 @@ sets.fast = {
 	attackDistance = 800, -- bows, crossbows, spears
 	attackMagic = 800, -- wands and rods
 
-	-- Extra damage of players against monsters, by level. Never against players.
+	-- Extra damage of players against monsters, by level. Never against players. Poison or fire that keeps burning stays as in Tibia.
 	-- "Times" multiplies every hit; "plus" is added to it, which is what makes the first levels feel strong.
 	damageTimes = { { 1, 2.5 }, { 20, 2.2 }, { 50, 1.8 }, { 100, 1.5 }, { 200, 1.2 } },
 	damagePlus = { { 1, 9 }, { 20, 15 }, { 50, 20 }, { 100, 20 } },

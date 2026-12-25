@@ -3,3 +3,4 @@ local pace = dofile(os.getenv("ARDORA_PACE") or "pace.lua")
 experienceStages = pace.stages(pace.experience)
 skillsStages = pace.stages(pace.skills)
 magicLevelStages = pace.stages(pace.magic)
+goldRate = pace.gold

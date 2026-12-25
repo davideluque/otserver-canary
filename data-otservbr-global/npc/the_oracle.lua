@@ -138,12 +138,17 @@ local function creatureSayCallback(npc, creature, type, message)
 		end
 	elseif npcHandler:getTopic(playerId) == 3 then
 		if MsgContains(message, "yes") then
+			-- Ardora: a refused greeting still opens the talk, so ask again before anything changes
+			if not greetCallback(npc, creature) then
+				npcHandler:removeInteraction(npc, creature)
+				return true
+			end
 			npcHandler:say("SO BE IT!", npc, creature)
 			player:setVocation(Vocation(vocation[playerId]))
 			-- Ardora: levels above 8 that were gained without a vocation count as levels of the new one
 			local chosen, none, levels = Vocation(vocation[playerId]), Vocation(VOCATION.ID.NONE), math.max(player:getLevel() - 8, 0)
-			player:setMaxHealth(player:getMaxHealth() + levels * (chosen:getHealthGain() - none:getHealthGain()))
-			player:setMaxMana(player:getMaxMana() + levels * (chosen:getManaGain() - none:getManaGain()))
+			player:setMaxHealth(player:getBaseMaxHealth() + levels * (chosen:getHealthGain() - none:getHealthGain()))
+			player:setMaxMana(player:getBaseMaxMana() + levels * (chosen:getManaGain() - none:getManaGain()))
 			player:setCapacity(player:getCapacity() + levels * (chosen:getCapacityGain() - none:getCapacityGain()))
 			player:addHealth(player:getMaxHealth())
 			player:addMana(player:getMaxMana())

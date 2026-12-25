@@ -1,7 +1,7 @@
 local pace = dofile(os.getenv("ARDORA_PACE") or "pace.lua")
 local rookgaardAdvance = CreatureEvent("RookgaardAdvance")
 function rookgaardAdvance.onAdvance(player, skill, oldLevel, newLevel)
-	if skill ~= SKILL_LEVEL or newLevel ~= 8 or player:getVocation():getId() ~= 0 then
+	if skill ~= SKILL_LEVEL or oldLevel >= 8 or newLevel < 8 or player:getVocation():getId() ~= 0 then
 		return true
 	end
 

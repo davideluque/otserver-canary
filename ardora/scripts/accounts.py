@@ -13,7 +13,10 @@ import os
 THAIS = 8
 VOCATIONS = {4: "Knight", 3: "Paladin", 1: "Sorcerer", 2: "Druid", 9: "Monk"}
 GAIN = {1: (5, 30, 10), 2: (5, 30, 10), 3: (10, 15, 20), 4: (15, 5, 25), 9: (10, 10, 25)}  # health, mana, capacity per level
-NUMBERS = "One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty".split()
+BOTS = ("Thorvik Grim", "Kelvar Swift", "Zephiron", "Old Brannoc", "Brugmar Ironfist", "Lyra Moonbow", "Morvath", "Ysella Fern", "Sir Haldrek",
+        "Renzik Arrow", "Nyxara", "Tobrin Moss", "Freyda Shield", "Kaelia Windshot", "Vexmir Flame", "Lady Orwenna", "Astrild Thorn",
+        "Dario Kestrel", "Selmira Ash", "Maevis Rain")  # bot1 to bot20
+WOMEN = {"Lyra Moonbow", "Ysella Fern", "Nyxara", "Freyda Shield", "Kaelia Windshot", "Lady Orwenna", "Astrild Thorn", "Selmira Ash", "Maevis Rain"}
 
 
 def experience(level):
@@ -33,8 +36,8 @@ def character(name, vocation, level, group=1):
         melee, distance, shield = 10, 10, 20 if grown else 10
     return dict(name=name, group_id=group, level=level, vocation=vocation, health=health, healthmax=health, experience=experience(level),
                 mana=mana, manamax=mana, cap=capacity, maglevel=magic, skill_fist=melee if vocation == 9 else 10, skill_club=melee,
-                skill_sword=melee, skill_axe=melee, skill_dist=distance, skill_shielding=shield, town_id=THAIS, soul=100, sex=1,
-                looktype=75 if group > 1 else 128, lookhead=78, lookbody=69, looklegs=58, lookfeet=76, conditions="")
+                skill_sword=melee, skill_axe=melee, skill_dist=distance, skill_shielding=shield, town_id=THAIS, soul=100, sex=0 if name in WOMEN else 1,
+                looktype=75 if group > 1 else 136 if name in WOMEN else 128, lookhead=78, lookbody=69, looklegs=58, lookfeet=76, conditions="")
 
 
 def accounts():
@@ -42,9 +45,9 @@ def accounts():
     yield "owner", "OWNER_PASSWORD", 1, team("Owner", 8) + [character("Owner Beginner", 4, 1)]
     yield "client1", "CLIENT_PASSWORD", 1, team("Client", 60) + [character("Client Beginner", 4, 1)]
     yield "client2", "CLIENT_PASSWORD", 1, [character("Client Friend", 2, 60)]
-    for i, number in enumerate(NUMBERS):
+    for i, name in enumerate(BOTS):
         vocation = list(VOCATIONS)[i % 4]  # no monks: 8.60 bots do not know them
-        yield f"bot{i + 1}", "BOT_PASSWORD", 1, [character(f"Bot {number}", vocation, 8)]
+        yield f"bot{i + 1}", "BOT_PASSWORD", 1, [character(name, vocation, 8)]
     yield "gm", "GM_PASSWORD", 6, [character("Ardora Tester", 0, 8, group=6)]
 
 

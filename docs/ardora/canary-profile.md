@@ -29,6 +29,7 @@ Kinds: **protocol**, **data** (files), **rules**.
 | 0xFA choice window | Does not exist | Sent by some scripts, must at least be skipped | protocol | both |
 | 0xF0 quest log | Never sent | Answer to the client's 0xF0: count (16-bit), then per quest number (16-bit), name, completed (8-bit) | protocol | both |
 | 0xF1 quest | Never sent | Answer to the client's 0xF1 with a quest number: quest (16-bit), count (8-bit), then per mission name and description | protocol | both |
+| 0x8F loot nearby (from the client) | Does not exist | One byte, 2: takes everything the player may take out of the bodies on the 9 tiles around, into the backpack | protocol | web client |
 | 0xE7 prey time | Our own extra | Same layout | protocol | no change |
 
 ### Item ids

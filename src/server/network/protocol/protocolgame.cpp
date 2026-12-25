@@ -2632,11 +2632,14 @@ void ProtocolGame::parseLookInBattleList(NetworkMessage &msg) {
 }
 
 void ProtocolGame::parseQuickLoot(NetworkMessage &msg) {
-	if (oldProtocol) {
-		return;
-	}
-
 	uint8_t variant = msg.getByte();
+	if (oldProtocol) {
+		if (variant != 2 || !isCipsoft860Profile(protocolProfile)) {
+			return;
+		}
+		// Ardora: our 8.60 client may ask for "loot nearby". It cannot choose loot containers, so everything goes to the backpack.
+		player->quickLootFallbackToMainContainer = true;
+	}
 
 	if (variant == 2) {
 		g_game().playerLootNearby(player->getID());

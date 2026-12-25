@@ -72,7 +72,7 @@ A shop sale gives two events: `item_sold` and `gold_created`. Add up gold only f
 - **Game masters** are left out of players and events.
 - **A finished quest** is noticed within a minute. `position` is exact for all events except fees such as house rent, where it is the last known one.
 - **A kill** is counted for everybody who took part, as in Canary's own bestiary. In a group the same monster appears once for each player.
-- **Loot** is what a player takes out of a monster's body. What stays in the body was never created, so it is not counted.
+- **Loot** is what a player takes out of a monster's body. By hand or with "loot nearby". What stays in the body was never created, so it is not counted.
 - **All the gold** (`total_gold`) is noted once an hour and is null for an hour in which the API did not run. Players who are offline count with their last save.
 - **Valuable items** use the best price an NPC pays. Items no NPC buys have value 0 and are left out.
 - `longest_pause_ms` is the longest time in the last minute in which the game did nothing else, for example during a save.

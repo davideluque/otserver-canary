@@ -3646,6 +3646,17 @@ ReturnValue Game::internalTeleport(const std::shared_ptr<Thing> &thing, const Po
 	return RETURNVALUE_NOTPOSSIBLE;
 }
 
+namespace {
+	// Ardora: the game API counts this loot too, with the same rules as for items moved by hand (game_events.lua).
+	void reportLoot(const std::shared_ptr<Player> &player, const std::shared_ptr<Container> &corpse, uint16_t itemId, int32_t count) {
+		if (count <= 0 || player->isAccessPlayer() || !corpse->isCorpse() || corpse->getName().find("human") != std::string::npos) {
+			return;
+		}
+		const auto &pos = player->getPosition();
+		g_metrics().addCounter("ardora_loot", count, { { "player", player->getName() }, { "x", std::to_string(pos.x) }, { "y", std::to_string(pos.y) }, { "z", std::to_string(pos.z) }, { "item", std::to_string(itemId) }, { "source", corpse->getName() } });
+	}
+}
+
 void Game::playerQuickLootCorpse(const std::shared_ptr<Player> &player, const std::shared_ptr<Container> &corpse, const Position &position) {
 	if (!player || !corpse) {
 		return;
@@ -3682,6 +3693,8 @@ void Game::playerQuickLootCorpse(const std::shared_ptr<Player> &player, const st
 		uint16_t baseCount = item->getItemCount();
 		ObjectCategory_t category = getObjectCategory(item);
 
+		const uint16_t itemId = item->getID();
+
 		ReturnValue ret = internalCollectManagedItems(player, item, category);
 		if (ret == RETURNVALUE_NOTENOUGHCAPACITY) {
 			shouldNotifyCapacity = true;
@@ -3690,6 +3703,7 @@ void Game::playerQuickLootCorpse(const std::shared_ptr<Player> &player, const st
 		}
 
 		bool success = ret == RETURNVALUE_NOERROR;
+		reportLoot(player, corpse, itemId, success ? baseCount : baseCount - item->getItemCount());
 		if (worth != 0) {
 			missedAnyGold = missedAnyGold || !success;
 			if (success) {

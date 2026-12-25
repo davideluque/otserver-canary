@@ -1,0 +1,55 @@
+#!/bin/bash
+# Installs the real server. Run once, as root, from the unpacked package: sudo bash install.sh
+# It stops at the first problem. Running it again continues; it never touches an existing database.
+set -euo pipefail
+umask 022 # whatever the shell had: MariaDB ignores a settings file that everybody may write
+here=$(cd "$(dirname "$0")/../.." && pwd)
+say() { printf '\n== %s\n' "$*"; }
+stop() { echo "STOPPED: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || stop "run this with sudo"
+. /etc/os-release; [ "$ID $VERSION_ID" = "ubuntu 24.04" ] || stop "this package is for Ubuntu 24.04, here is $PRETTY_NAME"
+[ "$(uname -m)" = aarch64 ] || stop "this package is for ARM (aarch64)"
+[ "$(df --output=avail -k / | tail -1)" -gt 5000000 ] || stop "less than 5 GB free"
+
+say "1/6 Database program and Python"
+if command -v mariadb >/dev/null && [ ! -e /etc/ardora/server.lua ]; then
+  others=$(mariadb -N -e "SHOW DATABASES" 2>/dev/null | grep -vxE 'mysql|sys|information_schema|performance_schema|ardora' || true)
+  [ -z "$others" ] || stop "MariaDB already holds other databases ($(echo $others)); step 1 would close its network door for them"
+fi
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q mariadb-server python3 python3-pymysql curl >/dev/null
+printf '# Ardora: only programs on this machine, through a file, never through the network.\n[mariadbd]\nskip-networking\n' >/etc/mysql/mariadb.conf.d/90-ardora.cnf
+systemctl enable -q mariadb; systemctl restart mariadb
+[ "$(mariadb -N -e 'SELECT @@skip_networking')" = 1 ] || stop "the database still listens on the network"
+
+say "2/6 Users without a login and without rights"
+id tibia >/dev/null 2>&1 || useradd --system --home-dir /srv/tibia --shell /usr/sbin/nologin tibia
+id ardora_api >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ardora_api
+install -d -m 755 /srv/ardora /srv/ardora/releases /srv/ardora/map /etc/ardora
+install -d -o tibia -g ardora_api -m 750 /var/lib/ardora; install -d -o tibia -g ardora_api -m 2750 /var/lib/ardora/events
+install -d -o tibia -g tibia -m 750 /var/lib/ardora/logs /var/lib/ardora/cache
+install -d -m 700 /var/backups/ardora
+
+say "3/6 Settings: /etc/ardora/server.lua (this server) and /etc/ardora/pace.lua (how fast the game is)"
+[ -e /etc/ardora/server.lua ] || install -m 644 "$here/ardora/live/server.lua" /etc/ardora/server.lua
+[ -e /etc/ardora/pace.lua ] || install -m 644 "$here/ardora/pace.lua" /etc/ardora/pace.lua
+
+say "4/6 Program, data and map"
+bash "$here/ardora/live/ardora" unpack "$here"
+version=$(cut -d' ' -f1 "$here/version.txt")
+[ -e /srv/ardora/current ] || ln -s "releases/$version" /srv/ardora/current
+ln -sfn /srv/ardora/current/ardora/live/ardora /usr/local/sbin/ardora
+
+say "5/6 Empty database, without Canary's default administrator"
+mariadb <"$here/ardora/live/database.sql"
+if [ "$(mariadb -N ardora -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ardora'")" = 0 ]; then
+  cat "$here/schema.sql" "$here/ardora/sql/remove-default-accounts.sql" | mariadb ardora || { mariadb -e "DROP DATABASE ardora"; stop "the database could not be filled"; }
+fi
+
+say "6/6 Start, now and after every reboot"
+install -m 644 "$here"/ardora/live/*.service "$here"/ardora/live/*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable -q ardora ardora-api ardora-backup.timer
+systemctl start ardora ardora-api ardora-backup.timer
+/usr/local/sbin/ardora wait
+/usr/local/sbin/ardora backup first
+/usr/local/sbin/ardora status

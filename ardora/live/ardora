@@ -1,0 +1,138 @@
+#!/bin/bash
+# One command for the real server. Installed as /usr/local/sbin/ardora, run with sudo.
+set -euo pipefail
+umask 022
+root=/srv/ardora backups=/var/backups/ardora
+map_url=https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
+map_sha=a80de1dda6a9aca3956a9d5b7fb2e0caebb451570d26853fc21beb40d5f31da2
+packages=https://github.com/davideluque/otserver-canary/releases/download
+usage() {
+  cat <<'U'
+usage: sudo ardora <command>
+  status                                           is everything running, who plays, is there a fresh backup
+  start | stop | restart                           the game (players are saved first)
+  logs                                             the last lines of the game's log
+  new-account <account>                            an account; asks for the password
+  new-character <account> "<Name>" <male|female>   a level 1 character in Rookgaard
+  new-bots <list> <output>                         accounts for the bots, see their guide
+  backup                                           a backup now
+  backups                                          the backups that are there
+  newest-backup                                    writes the newest one out, to keep it on another computer
+  restore <file>                                   put a backup back (saves the current state first)
+  update <version> <sha256>                        download, check and start a new version; goes back by itself if it does not start
+  go-back                                          return to the version before the last update
+U
+}
+stop() { echo "STOPPED: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || stop "use sudo"
+api() { curl -s -m 5 "http://127.0.0.1:7180$1"; }
+port_open() { bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null; }
+game_ready() { port_open 7171 && port_open 7172; } # login and world
+wait_online() {
+  echo -n "waiting for the game (loading the world takes a minute)"
+  for _ in $(seq 90); do game_ready && { echo " - online"; return 0; }; echo -n .; sleep 2; done
+  echo " - NOT online"; return 1
+}
+start_game() { systemctl reset-failed ardora 2>/dev/null || true; systemctl start ardora && wait_online; }
+alone() { exec 9>/run/ardora.lock; flock -w 900 9 || stop "another backup, restore or update is still running"; }
+db_version() { local v; v=$(mariadb -N ardora -e "SELECT value FROM server_config WHERE config='db_version'") && [ -n "$v" ] && echo "$v"; }
+whole() { gzip -t "$1" 2>/dev/null && gunzip -c "$1" | tail -n 1 | grep -q '^-- Dump completed'; } # the last line of a finished backup
+dump() { # the file's name is in $saved. Never inside $( ): there, a failure would go unseen
+  umask 077; saved=$backups/$1-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
+  mariadb-dump --single-transaction --routines --triggers ardora | gzip >"$saved.part" || stop "the backup failed. Nothing was changed"
+  whole "$saved.part" || stop "the backup is not complete. Nothing was changed"
+  mv "$saved.part" "$saved"; umask 022
+}
+unpack() { # a release from an unpacked package, with the map
+  local from=$1 version; version=$(cut -d' ' -f1 "$from/version.txt")
+  if ! echo "$map_sha  $root/map/otservbr.otbm" | sha256sum -c --status 2>/dev/null; then
+    echo "downloading the map (185 MB) from Canary's release"
+    curl -fL --retry 3 -sS -o "$root/map/otservbr.otbm.part" "$map_url"
+    echo "$map_sha  $root/map/otservbr.otbm.part" | sha256sum -c --quiet || stop "the map is not the expected file"
+    mv "$root/map/otservbr.otbm.part" "$root/map/otservbr.otbm"
+  fi
+  if [ "$(readlink $root/current 2>/dev/null)" = "releases/$version" ]; then echo "version $version is already in use"; return 0; fi
+  rm -rf "$root/releases/.new" "${root:?}/releases/$version"; cp -r --no-preserve=ownership "$from" "$root/releases/.new"
+  ln -f "$root/map/otservbr.otbm" "$root/releases/.new/data-otservbr-global/world/otservbr.otbm"
+  chmod -R u=rwX,go=rX "$root/releases/.new"; mv "$root/releases/.new" "$root/releases/$version"
+  echo "version $version is in $root/releases"
+}
+switch() { ln -sfn "releases/$1" $root/current.next && mv -Tf $root/current.next $root/current; }
+units() { install -m 644 $root/current/ardora/live/*.service $root/current/ardora/live/*.timer /etc/systemd/system/; systemctl daemon-reload; }
+put_back() { # tries the backup in a database of its own first; the caller has saved the current one
+  whole "$1" || stop "$1 is not a complete backup. Nothing was changed"
+  mariadb -e "DROP DATABASE IF EXISTS ardora_try; CREATE DATABASE ardora_try CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+  gunzip -c "$1" | mariadb ardora_try && mariadb ardora_try -e "SELECT COUNT(*) FROM players, server_config" >/dev/null || { mariadb -e "DROP DATABASE ardora_try"; stop "$1 cannot be read back. Nothing was changed"; }
+  mariadb -e "DROP DATABASE ardora_try; DROP DATABASE ardora" && mariadb <$root/current/ardora/live/database.sql && gunzip -c "$1" | mariadb ardora || stop "putting the backup back failed half way. The state from before is in $saved: sudo ardora restore $saved"
+}
+pace() { # /etc/ardora/pace.lua belongs to you: an update replaces it only if you never changed it
+  local mine=/etc/ardora/pace.lua new=$root/releases/$1/ardora/pace.lua old=$root/current/ardora/pace.lua lacks
+  if cmp -s "$mine" "$old"; then cmp -s "$mine" "$new" || { [ "${2:-}" = check ] || { cp "$mine" "$mine.before-update"; install -m 644 "$new" "$mine"; }; }; return 0; fi
+  lacks=$(comm -13 <(grep -oE $'^\t[a-zA-Z]+ =' "$mine" | sort -u) <(grep -oE $'^\t[a-zA-Z]+ =' "$new" | sort -u) | tr -d '\t=' | xargs)
+  [ -z "$lacks" ] || stop "your /etc/ardora/pace.lua does not have these new settings yet: $lacks. Copy their lines from $new into both sets, then update again. Nothing was changed"
+}
+people() { python3 -I $root/current/ardora/scripts/people.py "$@" -- mariadb ardora; }
+cmd=${1:-}; shift || true
+case $cmd in
+  status)
+    for unit in mariadb ardora ardora-api ardora-backup.timer; do printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" || true)"; done
+    echo "version              $(cut -d' ' -f1 $root/current/version.txt)"
+    printf 'game login port      %s\n' "$(port_open 7171 && echo open || echo CLOSED)"
+    printf 'game world port      %s\n' "$(port_open 7172 && echo open || echo CLOSED)"
+    api /v1/health | python3 -I -c 'import json,sys
+try: h=json.load(sys.stdin)
+except ValueError: sys.exit("API                  no answer")
+print("players in the game ", h["players_online"]); print("memory of the game  ", h["memory_mb"], "MB")' || true
+    newest=$(ls -t $backups/*.sql.gz 2>/dev/null | head -1 || true)
+    if [ -z "$newest" ]; then echo "backup               NONE YET"
+    else age=$(( ($(date +%s) - $(stat -c %Y "$newest")) / 3600 )); echo "newest backup        $age hours old$([ $age -lt 26 ] || echo '  <-- TOO OLD')"; fi ;;
+  start) systemctl start mariadb ardora ardora-api; wait_online ;;
+  stop) systemctl stop ardora; echo "the game is stopped" ;;
+  restart) systemctl restart ardora; wait_online ;;
+  wait) wait_online ;;
+  logs) journalctl -u ardora -n "${1:-40}" --no-pager -o cat ;;
+  new-account | new-character) people "$cmd" "$@" ;;
+  new-bots) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$2"; fi ;;
+  backup)
+    alone; dump "${1:-manual}"; echo "$saved"
+    find $backups -name 'daily-*.sql.gz' -mtime +14 -delete; rm -f $backups/*.part ;;
+  backups) ls -lht $backups ;;
+  newest-backup) cat "$(ls -t $backups/*.sql.gz | head -1)" ;;
+  restore)
+    file=$(realpath -e -- "${1:?which backup? See: sudo ardora backups}"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
+    alone; systemctl stop ardora; dump before-restore; echo "saved the current state: $saved"
+    put_back "$file"; systemctl restart ardora-api; start_game ;;
+  unpack) unpack "$1" ;;
+  update)
+    version=${1:?version} sha=${2:?sha256 of the package}
+    [[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || stop "a version looks like 2026.12.25-1"
+    [ "$(cut -d' ' -f1 $root/current/version.txt)" != "$version" ] || stop "version $version is already running"
+    work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+    curl -fL --retry 3 -sS -o "$work/package.tar.gz" "${ARDORA_PACKAGES:-$packages}/live-$version/ardora-$version.tar.gz"
+    echo "$sha  $work/package.tar.gz" | sha256sum -c --quiet || stop "the package is not the expected file. Nothing was changed"
+    tar -xzf "$work/package.tar.gz" -C "$work" --no-same-owner; unpack "$work/ardora-$version"
+    alone; pace "$version" check
+    old=$(basename "$(readlink $root/current)"); db=$(db_version) || stop "the database does not answer. Nothing was changed"
+    systemctl stop ardora; dump before-update; file=$saved; echo "backup: $file"
+    rm -f /etc/ardora/pace.lua.before-update; printf 'old=%s\nfile=%s\ndb=%s\n' "$old" "$file" "$db" >$root/before-update
+    if pace "$version" && switch "$version" && units && systemctl restart ardora-api && start_game; then
+      echo "version $version is running. If something is wrong: sudo ardora go-back"
+    else # nobody has played in it: take everything back, also the database, which the new version may have changed
+      echo "it does not start, going back to $old"; exec 9>&-; bash "$root/releases/$version/ardora/live/ardora" go-back --lose-new-data; exit 1
+    fi
+    # keep the running version and the one before
+    find $root/releases -mindepth 1 -maxdepth 1 ! -name "$version" ! -name "$old" -exec rm -rf {} + ;;
+  go-back)
+    [ -e $root/before-update ] || stop "there was no update yet"
+    old='' file='' db=''; while IFS='=' read -r key value; do case $key in old) old=$value ;; file) file=$value ;; db) db=$value ;; esac; done <$root/before-update
+    [ -d "$root/releases/$old" ] || stop "version $old is no longer here"
+    alone; now=$(db_version) || now=unknown
+    if [ "$now" != "$db" ] && [ "${1:-}" != --lose-new-data ]; then
+      stop "the update also changed the database. Going back needs the backup from before it, and loses what was played since. If you want that: sudo ardora go-back --lose-new-data"
+    fi
+    systemctl stop ardora; dump before-go-back; echo "saved the current state: $saved"
+    [ "${1:-}" != --lose-new-data ] || put_back "$file"
+    [ ! -e /etc/ardora/pace.lua.before-update ] || cp /etc/ardora/pace.lua.before-update /etc/ardora/pace.lua
+    switch "$old"; units; systemctl restart ardora-api; start_game; rm -f $root/before-update; echo "version $old is running" ;;
+  *) usage; exit 2 ;;
+esac

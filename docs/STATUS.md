@@ -54,6 +54,7 @@ Settings are not changes to Canary: they are in `ardora/config.lua`. **How fast 
 | What a client or bot must do differently here | [ardora/canary-profile.md](ardora/canary-profile.md) |
 | Recorded example messages | [ardora/messages](ardora/messages) |
 | Build, start, backups, accounts, updates | [ardora/server.md](ardora/server.md) |
+| Kit and guide for the real server (the owner installs it) | `ardora/live/`, [ardora/go-live.md](ardora/go-live.md) |
 | Read-only game API for the dashboard | [ardora/api.md](ardora/api.md), `ardora/api/` |
 | Settings | `ardora/config.lua`; the pace of the game in `ardora/pace.lua` |
 

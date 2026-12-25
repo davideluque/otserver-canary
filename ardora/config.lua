@@ -66,3 +66,8 @@ mysqlHost = os.getenv("ARDORA_DB_HOST") or "db"
 mysqlUser = os.getenv("ARDORA_DB_USER") or "ardora"
 mysqlPass = os.getenv("ARDORA_DB_PASSWORD") or ""
 mysqlDatabase = os.getenv("ARDORA_DB_NAME") or "ardora"
+
+-- The real server keeps its own settings (ports, protection level) in a file that updates never touch: ardora/live/server.lua
+if os.getenv("ARDORA_CONFIG") then
+	dofile(os.getenv("ARDORA_CONFIG"))
+end

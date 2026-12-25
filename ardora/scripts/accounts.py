@@ -55,10 +55,11 @@ def text(value):
     return str(value) if isinstance(value, int) else "'" + value.replace("'", "''") + "'"
 
 
-print("START TRANSACTION;")
-for account, secret, kind, characters in accounts():
-    password = hashlib.sha1(os.environ[secret].encode()).hexdigest()  # the only form Canary's 8.60 login reads
-    print(f"INSERT IGNORE INTO accounts (name,email,password,type) VALUES ('{account}','{account}@ardora.invalid','{password}',{kind});")
-    for c in characters:
-        print(f"INSERT IGNORE INTO players (account_id,{','.join(c)}) SELECT id,{','.join(map(text, c.values()))} FROM accounts WHERE name='{account}';")
-print("COMMIT;")
+if __name__ == "__main__":
+    print("START TRANSACTION;")
+    for account, secret, kind, characters in accounts():
+        password = hashlib.sha1(os.environ[secret].encode()).hexdigest()  # the only form Canary's 8.60 login reads
+        print(f"INSERT IGNORE INTO accounts (name,email,password,type) VALUES ('{account}','{account}@ardora.invalid','{password}',{kind});")
+        for c in characters:
+            print(f"INSERT IGNORE INTO players (account_id,{','.join(c)}) SELECT id,{','.join(map(text, c.values()))} FROM accounts WHERE name='{account}';")
+    print("COMMIT;")

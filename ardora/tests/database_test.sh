@@ -22,4 +22,24 @@ expect "test accounts" 24 "$(sql <<<'SELECT COUNT(*) FROM accounts')"
 expect "test characters" 34 "$(sql <<<'SELECT COUNT(*) FROM players')"
 expect "administrators" gm "$(sql <<<'SELECT GROUP_CONCAT(name) FROM accounts WHERE type > 1')"
 expect "default accounts after that" 0 "$(count)"
+
+# Accounts for people and bots, made with the same commands as on the real server.
+sql <<<"INSERT INTO towns (id,name) VALUES (3,'Rookgaard'),(8,'Thais') ON DUPLICATE KEY UPDATE name=VALUES(name)"
+people() { python3 -I "$repo/ardora/scripts/people.py" "$@" -- docker exec -i "$name" mariadb -uroot ardora; }
+refused() { ! people "$@" <<<"long-enough-1" >/dev/null 2>&1 || { echo "FAILED: accepted: $*" >&2; exit 1; }; }
+people new-account friend <<<"long-enough-1" >/dev/null
+expect "password of the new account" "$(printf long-enough-1 | sha1sum | cut -d' ' -f1) 1" "$(sql <<<"SELECT CONCAT(password,' ',type) FROM accounts WHERE name='friend'")"
+people new-character friend "Anna Bell" female >/dev/null
+expect "new character" "1 0 3 0 0 150" "$(sql <<<"SELECT CONCAT_WS(' ',level,vocation,town_id,experience,sex,health) FROM players WHERE name='Anna Bell'")"
+refused new-account friend; refused new-account "x'; --"; refused new-character nobody "Some Name" male
+refused new-character friend "Anna Bell" female; refused new-character friend "gm Bob1" male
+! people new-account short <<<"short" >/dev/null 2>&1 || { echo "FAILED: a short password was accepted" >&2; exit 1; }
+folder=$(mktemp -d); printf 'robot1\tRobo One\tmale\tknight\tThais\t20\nrobot2\tRobo Two\tfemale\tdruid\tRookgaard\t8\n' >"$folder/list"
+people new-bots "$folder/list" "$folder/out" >/dev/null
+expect "bots" "20 4 8,8 2 3" "$(sql <<<"SELECT GROUP_CONCAT(CONCAT_WS(' ',level,vocation,town_id) ORDER BY name) FROM players WHERE name LIKE 'Robo %'")"
+expect "the bots' passwords" 2 "$(python3 -I -c 'import hashlib,json,sys
+for row in json.load(open(sys.argv[1])): print(hashlib.sha1(row["password"].encode()).hexdigest())' "$folder/out" | while read -r p; do sql <<<"SELECT name FROM accounts WHERE password='$p'"; done | wc -l)"
+expect "who can read them" 600 "$(stat -c %a "$folder/out")"
+refused new-bots "$folder/list" "$folder/again"; [ ! -e "$folder/again" ] || { echo "FAILED: a password file without accounts" >&2; exit 1; }
+rm -r "$folder"
 echo "database: ok"

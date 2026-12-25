@@ -5,6 +5,17 @@
     "online": true,
     "level": 42,
     "vocation": "Knight",
+    "sex": "female",
+    "outfit": {
+      "type": 131,
+      "colours": [
+        95,
+        113,
+        39,
+        115
+      ],
+      "addons": 0
+    },
     "experience": 3048000,
     "skills": {
       "magic": 4,

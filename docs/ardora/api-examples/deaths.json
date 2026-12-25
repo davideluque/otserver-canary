@@ -3,6 +3,13 @@
   "answer": {
     "deaths": [
       {
+        "position": {
+          "x": 32377,
+          "y": 32281,
+          "z": 8,
+          "area": "505-504-8",
+          "near": "Thais, underground"
+        },
         "time": "2026-12-25T11:40:00Z",
         "player": "Fake Paladin",
         "level": 15,
@@ -12,6 +19,13 @@
         "unjustified": false
       },
       {
+        "position": {
+          "x": 32458,
+          "y": 32091,
+          "z": 9,
+          "area": "507-501-9",
+          "near": "northeast of Thais, underground"
+        },
         "time": "2026-12-25T08:10:00Z",
         "player": "Fake Druid",
         "level": 35,
@@ -21,6 +35,13 @@
         "unjustified": true
       },
       {
+        "position": {
+          "x": 32371,
+          "y": 32293,
+          "z": 8,
+          "area": "505-504-8",
+          "near": "Thais, underground"
+        },
         "time": "2026-12-25T07:40:00Z",
         "player": "Fake Paladin",
         "level": 13,

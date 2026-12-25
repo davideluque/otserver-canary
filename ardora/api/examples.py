@@ -5,7 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from api import Query, fake_api
 
 CALLS = {"index": "/v1", "health": "/v1/health", "players": "/v1/players", "player": "/v1/players/Fake%20Knight", "houses": "/v1/houses?all=1",
-         "deaths": "/v1/deaths", "gold": "/v1/gold?hours=24", "rates": "/v1/rates?hours=24", "quests": "/v1/quests"}
+         "deaths": "/v1/deaths", "gold": "/v1/gold?hours=24", "gold_by_hour": "/v1/gold?hours=24&step=hour",
+         "items": "/v1/items?hours=24", "kills": "/v1/kills?hours=24&by=monster", "monsters": "/v1/monsters", "rates": "/v1/rates?hours=24", "quests": "/v1/quests"}
 api, _ = fake_api(lambda: 1798200000)
 
 

@@ -1,0 +1,141 @@
+{
+  "request": "GET /v1/gold?hours=24&step=hour",
+  "answer": {
+    "hours": 24,
+    "step": "hour",
+    "steps": [
+      {
+        "from": "2026-12-25T06:00:00Z",
+        "created": 9547,
+        "spent": 1296,
+        "created_by_reason": {
+          "loot": 8668,
+          "npc_sale": 879
+        },
+        "spent_by_reason": {
+          "spell": 800,
+          "npc_purchase": 336,
+          "travel": 160
+        },
+        "total_gold": {
+          "carried": 9000,
+          "bank": 73000,
+          "depot": 10000,
+          "all": 92000
+        }
+      },
+      {
+        "from": "2026-12-25T07:00:00Z",
+        "created": 10053,
+        "spent": 608,
+        "created_by_reason": {
+          "loot": 8881,
+          "npc_sale": 1172
+        },
+        "spent_by_reason": {
+          "npc_purchase": 448,
+          "travel": 160
+        },
+        "total_gold": {
+          "carried": 23000,
+          "bank": 73000,
+          "depot": 10000,
+          "all": 106000
+        }
+      },
+      {
+        "from": "2026-12-25T08:00:00Z",
+        "created": 10425,
+        "spent": 448,
+        "created_by_reason": {
+          "loot": 9253,
+          "npc_sale": 1172
+        },
+        "spent_by_reason": {
+          "npc_purchase": 448
+        },
+        "total_gold": {
+          "carried": 37000,
+          "bank": 73000,
+          "depot": 10000,
+          "all": 120000
+        }
+      },
+      {
+        "from": "2026-12-25T09:00:00Z",
+        "created": 9865,
+        "spent": 1408,
+        "created_by_reason": {
+          "loot": 8693,
+          "npc_sale": 1172
+        },
+        "spent_by_reason": {
+          "spell": 800,
+          "npc_purchase": 448,
+          "travel": 160
+        },
+        "total_gold": {
+          "carried": 51000,
+          "bank": 72200,
+          "depot": 10000,
+          "all": 133200
+        }
+      },
+      {
+        "from": "2026-12-25T10:00:00Z",
+        "created": 10495,
+        "spent": 608,
+        "created_by_reason": {
+          "loot": 9323,
+          "npc_sale": 1172
+        },
+        "spent_by_reason": {
+          "npc_purchase": 448,
+          "travel": 160
+        },
+        "total_gold": {
+          "carried": 65000,
+          "bank": 72200,
+          "depot": 10000,
+          "all": 147200
+        }
+      },
+      {
+        "from": "2026-12-25T11:00:00Z",
+        "created": 11723,
+        "spent": 448,
+        "created_by_reason": {
+          "loot": 10551,
+          "npc_sale": 1172
+        },
+        "spent_by_reason": {
+          "npc_purchase": 448
+        },
+        "total_gold": {
+          "carried": 79000,
+          "bank": 72200,
+          "depot": 10000,
+          "all": 161200
+        }
+      },
+      {
+        "from": "2026-12-25T12:00:00Z",
+        "created": 575,
+        "spent": 112,
+        "created_by_reason": {
+          "npc_sale": 293,
+          "loot": 282
+        },
+        "spent_by_reason": {
+          "npc_purchase": 112
+        },
+        "total_gold": {
+          "carried": 61057,
+          "bank": 70455,
+          "depot": 100,
+          "all": 131612
+        }
+      }
+    ]
+  }
+}

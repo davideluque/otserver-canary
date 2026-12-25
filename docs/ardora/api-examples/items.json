@@ -1,0 +1,72 @@
+{
+  "request": "GET /v1/items?hours=24",
+  "answer": {
+    "hours": 24,
+    "items": [
+      {
+        "item_id": 3370,
+        "item": "knight armor",
+        "looted": {
+          "count": 19,
+          "value": 95000
+        },
+        "bought": {
+          "count": 0,
+          "gold": 0
+        },
+        "sold": {
+          "count": 0,
+          "gold": 0
+        }
+      },
+      {
+        "item_id": 3351,
+        "item": "steel helmet",
+        "looted": {
+          "count": 14,
+          "value": 4102
+        },
+        "bought": {
+          "count": 0,
+          "gold": 0
+        },
+        "sold": {
+          "count": 24,
+          "gold": 7032
+        }
+      },
+      {
+        "item_id": 268,
+        "item": "mana potion",
+        "looted": {
+          "count": 0,
+          "value": 0
+        },
+        "bought": {
+          "count": 48,
+          "gold": 2688
+        },
+        "sold": {
+          "count": 0,
+          "gold": 0
+        }
+      },
+      {
+        "item_id": 3264,
+        "item": "sword",
+        "looted": {
+          "count": 29,
+          "value": 725
+        },
+        "bought": {
+          "count": 0,
+          "gold": 0
+        },
+        "sold": {
+          "count": 0,
+          "gold": 0
+        }
+      }
+    ]
+  }
+}

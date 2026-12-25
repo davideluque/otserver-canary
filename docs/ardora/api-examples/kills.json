@@ -1,0 +1,29 @@
+{
+  "request": "GET /v1/kills?hours=24&by=monster",
+  "answer": {
+    "hours": 24,
+    "by": "monster",
+    "kills": [
+      {
+        "monster": "Rat",
+        "boss": false,
+        "kills": 565
+      },
+      {
+        "monster": "Cyclops",
+        "boss": false,
+        "kills": 537
+      },
+      {
+        "monster": "Dragon",
+        "boss": false,
+        "kills": 528
+      },
+      {
+        "monster": "Demodras",
+        "boss": true,
+        "kills": 1
+      }
+    ]
+  }
+}

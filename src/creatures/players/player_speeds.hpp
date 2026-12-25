@@ -16,13 +16,16 @@ namespace PlayerSpeeds {
 	struct AttackSettings {
 		int32_t magic = 0; // wands and rods
 		int32_t distance = 0; // bows, crossbows and thrown weapons
-		int32_t melee = 0; // everything else, also bare hands
+		int32_t melee = 0; // swords, axes and clubs
+		int32_t fist = 0; // bare hands
 	};
 
 	/** Milliseconds between two attacks. */
 	[[nodiscard]] constexpr uint32_t attackInterval(WeaponType_t weapon, const AttackSettings &settings, uint32_t fromVocation) {
 		int32_t chosen = settings.melee;
-		if (weapon == WEAPON_WAND) {
+		if (weapon == WEAPON_NONE) {
+			chosen = settings.fist;
+		} else if (weapon == WEAPON_WAND) {
 			chosen = settings.magic;
 		} else if (weapon == WEAPON_DISTANCE || weapon == WEAPON_AMMO || weapon == WEAPON_MISSILE) {
 			chosen = settings.distance;

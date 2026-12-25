@@ -36,9 +36,15 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | New paladins start with a bow and a filled quiver | `send_first_items.lua` | Arrows come from a quiver, as in Tibia today |
 | An event log for the game API | `event_log.hpp`, `event_log.cpp`, one line each in `metrics.hpp`, `npc.cpp`, `npc_functions.cpp`, three in `game.cpp`, `scripts/ardora/game_events.lua` | The dashboard shows what happens in the game |
 | The login text names the boosted boss only when there is one | `login.lua` | They are off here (#12) |
-| Attack speed (wands, bows, melee) and walking speed are settings; level 1 walks like a level 100 | `ardora/config.lua`, `player_speeds.hpp` | The owner's wish, as on the 8.60 server |
+| Attack speed for each kind of weapon and walking speed are settings | `player_speeds.hpp`, a few lines in `player.cpp` | The game must feel fast |
+| Extra damage only against monsters; no tiredness | `scripts/ardora/pace.lua` | The same |
+| More coins in a body, counted once; a boss reward gives more than one stack | `monstertype.lua`, `container.lua` | The same |
+| The Oracle takes newcomers above level 9 too, and asks again before it changes anything | `the_oracle.lua`, `rookgaard_advance.lua` | Levels come fast, so nobody may be locked in |
+| The Oracle gives the starting set of the new vocation | `the_oracle.lua`, `send_first_items.lua` | Nobody starts the mainland with a club |
+| Secure mode of 8.60 works as today's PvP modes | `cipsoft860.hpp`, `protocolgame.cpp` | Open PvP as in Tibia today |
+| Connections from this machine are never blocked | `ban.cpp` | Web client, bots and dashboard share one address |
 
-Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/stages.lua`.
+Settings are not changes to Canary: they are in `ardora/config.lua`. **How fast the game is** (attacks, damage, walking, experience, skills, loot, gold) is all in one file, `ardora/pace.lua`, with the sets `fast` and `classic`.
 
 ## Where things are
 
@@ -49,20 +55,10 @@ Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/
 | Recorded example messages | [ardora/messages](ardora/messages) |
 | Build, start, backups, accounts, updates | [ardora/server.md](ardora/server.md) |
 | Read-only game API for the dashboard | [ardora/api.md](ardora/api.md), `ardora/api/` |
-| Rates and settings | `ardora/config.lua`, `ardora/stages.lua` |
+| Settings | `ardora/config.lua`; the pace of the game in `ardora/pace.lua` |
 
-## Where we stopped (2026-12-25, 01:30 UTC)
+## What is next
 
-The lasting server runs, and nothing is half done. It runs the version of pull request #27: quivers, the house fix, open containers after a reconnect, and the game API on port 7580. The bots and the dashboard use it.
+Everything open is an issue. The pinned one, [Order of work](https://github.com/davideluque/otserver-canary/issues/44), lists them in order: take the first, close it with a short result, read the list again. New bugs and wishes become an issue first; ideas outside the current order go into [Later](https://github.com/davideluque/otserver-canary/issues/42).
 
-Merged but not live yet: #28 (the API's `longest_pause_ms` counted the server's start). It needs only `deploy` and `restart`; do it together with the next change. Before a restart: tell the web client and bot sessions, wait until their characters are out, make a backup.
-
-## Next
-
-1. **#29**: two beds on the same tiles lose half of each at a restart. First find out how two beds got onto one place. Small.
-2. A new level 1 character cannot carry all its first items; one is dropped with an error in the log. Seen with Owner Beginner. Small.
-3. **#3**, shop and fighting with the controller, together with the web client session and the owner. Medium.
-4. **#5**, the bots on the big map, together with the bots session. First results: five bots for three hours, no deaths, no lost connection. Open: shooting from the quiver. Medium.
-5. Not tested: blue and red quivers.
-6. **Before the server ever goes online:** new long passwords for all accounts. The one of `owner` is short on purpose while the server is private.
-7. When nobody needs the trial copy of the web client any more, it can go.
+Before a restart of the lasting server: tell the web client, bots and dashboard sessions, wait until nobody plays, make a backup. Tell them again when it is back.

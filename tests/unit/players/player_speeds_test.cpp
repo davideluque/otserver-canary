@@ -12,12 +12,13 @@
 #include "creatures/players/player_speeds.hpp"
 
 TEST(PlayerSpeedsTest, EachKindOfWeaponHasItsOwnInterval) {
-	constexpr PlayerSpeeds::AttackSettings settings { 1500, 1800, 2100 };
+	constexpr PlayerSpeeds::AttackSettings settings { 1500, 1800, 2100, 900 };
 	EXPECT_EQ(1500U, PlayerSpeeds::attackInterval(WEAPON_WAND, settings, 2000));
 	for (const auto weapon : { WEAPON_DISTANCE, WEAPON_AMMO, WEAPON_MISSILE }) {
 		EXPECT_EQ(1800U, PlayerSpeeds::attackInterval(weapon, settings, 2000));
 	}
-	for (const auto weapon : { WEAPON_NONE, WEAPON_SWORD, WEAPON_CLUB, WEAPON_AXE, WEAPON_FIST }) {
+	EXPECT_EQ(900U, PlayerSpeeds::attackInterval(WEAPON_NONE, settings, 2000));
+	for (const auto weapon : { WEAPON_SWORD, WEAPON_CLUB, WEAPON_AXE, WEAPON_FIST }) {
 		EXPECT_EQ(2100U, PlayerSpeeds::attackInterval(weapon, settings, 2000));
 	}
 }

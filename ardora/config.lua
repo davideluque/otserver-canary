@@ -1,6 +1,6 @@
 -- Ardora's settings. Everything not named here keeps Canary's default from config.lua.dist.
 -- Change a value, then run ardora/scripts/deploy.sh and restart the server.
--- Rates by level are in ardora/stages.lua.
+-- The pace of the game (speeds, damage, experience, skills, loot, gold) is in ardora/pace.lua.
 dofile("config.lua.dist")
 
 serverName = "Ardora"
@@ -12,18 +12,22 @@ serverMotd = "Welcome to Ardora!"
 worldType = "expert-pvp"
 protectionLevel = 1 -- players can be attacked from this level on
 
--- Rates. The numbers for experience, skills and magic are in stages.lua.
-rateUseStages = true
-rateLoot = 2
-rateSpawn = 1
-
--- Speeds. Attacks: milliseconds between two attacks. Walking: speed at level 1, and what each level adds.
--- 209 is the speed of a level 100 in Tibia; the owner's 8.60 server feels the same.
-attackSpeedMagic = 1500 -- wands and rods
-attackSpeedDistance = 2000 -- bows, crossbows, spears
-attackSpeedMelee = 2000 -- swords, axes, clubs, fists
-walkSpeedBase = 209
-walkSpeedPerLevel = 1
+-- How fast players attack, walk, grow and earn: change it in ardora/pace.lua, not here.
+local pace = dofile(os.getenv("ARDORA_PACE") or "pace.lua")
+rateUseStages = true -- by level, through stages.lua
+rateLoot = pace.lootChance
+rateSpawn = pace.monstersReturn
+attackSpeedFist = pace.attackFist
+attackSpeedMelee = pace.attackMelee
+attackSpeedDistance = pace.attackDistance
+attackSpeedMagic = pace.attackMagic
+walkSpeedBase = pace.walkBase
+walkSpeedPerLevel = pace.walkPerLevel
+rateSpellCooldown = pace.spellCooldown
+rateManaRegen = pace.manaBack -- the amount: Canary looks only once a second
+rateHealthRegen = pace.healthBack
+staminaSystem = pace.restBonus
+lowLevelBonusExp = pace.lowLevelBonus
 
 -- Close to classic Tibia. Their windows need a newer client.
 preySystemEnabled = false

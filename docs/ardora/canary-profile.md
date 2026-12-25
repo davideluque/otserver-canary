@@ -65,8 +65,8 @@ Kinds: **protocol**, **data** (files), **rules**.
 
 | What | Ours | Canary | Kind | Who |
 |---|---|---|---|---|
-| Time between attacks | 250 ms | Wands and rods 1500 ms, bows and melee 2000 ms; settings in `ardora/config.lua` | rules | bots |
-| Walking | Base 418, +2 per level. Step time = 1000 × ground / speed | Base 209, +1 per level, then `857.36 × ln(speed + 261.29) − 4795.01`. The client is told the result, so its own rule stays right. The server rounds each step **up to the next 50 ms** | rules | both |
+| Time between attacks | 250 ms | Set `fast`: fists 700 ms, every weapon 800 ms. Set `classic`: 2000 ms, wands and rods 1500 ms. In `ardora/pace.lua` | rules | bots |
+| Walking | Base 418, +2 per level. Step time = 1000 × ground / speed | Set `fast`: base 400, +0.5 per level (`classic`: 209, +1), then `857.36 × ln(speed + 261.29) − 4795.01`. The client is told the result, so its own rule stays right. The server rounds each step **up to the next 50 ms**: 200 ms on grass at level 1 (`classic`: 350) | rules | both |
 | Arrows and bolts | From the belt slot 10 | **From a quiver** (item 35562) in the right hand, slot 5, with the bow in slot 6. See "Quiver" | rules | both |
 | PvP | Open, no protection | Open PvP as in today's Tibia, with skulls, no protection level. **Secure mode on:** attacks, area spells, runes and fields touch only players who attacked you. **Off:** everybody except your party and guild, and it gives a skull. You can walk through players you have no fight with | rules | secure mode must send 1 for on |
 | Learning spells | Check the server's setting | Known by level | rules | both |

@@ -64,6 +64,9 @@ function MonsterType:generateLootRoll(config, resultTable, player)
 		else
 			count = 1
 		end
+		if item.itemId == ITEM_GOLD_COIN then
+			count = math.floor(count * (goldRate or 1)) -- Ardora: set in stages.lua
+		end
 
 		local gutTriggered = randValue < chance and randValue > originalChance
 

@@ -27,7 +27,8 @@ ardora/server.sh start
 |---|---|
 | Is it running? | `ardora/server.sh status` |
 | Stop, start | `ardora/server.sh stop`, `ardora/server.sh start` |
-| Change a setting or rate | Edit `ardora/config.lua` or `ardora/stages.lua`, then `deploy` and `restart` |
+| Change how fast the game is | Edit `ardora/pace.lua`, then `deploy` and `restart`. No build |
+| Change another setting | Edit `ardora/config.lua`, then `deploy` and `restart` |
 | Back up now | `ardora/server.sh backup` |
 | Go back to a backup | `ardora/server.sh restore <file>`, then `start`. The current data is saved first |
 

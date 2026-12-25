@@ -75,7 +75,12 @@ function Container:addRewardBossItems(itemList)
 				itemCount = charges
 				logger.debug("Adding item with 'id' to the reward container, item charges {}", iType:getId(), charges)
 			end
-			if iType:isStackable() or iType:getCharges() ~= 0 then
+			if iType:isStackable() then
+				while itemCount > 0 do -- Ardora: more than one stack, addItem gives one at most
+					self:addItem(itemId, math.min(itemCount, iType:getStackSize()), INDEX_WHEREEVER, FLAG_NOLIMIT)
+					itemCount = itemCount - iType:getStackSize()
+				end
+			elseif iType:getCharges() ~= 0 then
 				self:addItem(itemId, itemCount, INDEX_WHEREEVER, FLAG_NOLIMIT)
 			else
 				for i = 1, itemCount do

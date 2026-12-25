@@ -19,6 +19,7 @@ ardora/server.sh start
 | 7571 | login |
 | 7575 | game, 8.60 |
 | 7572 | game, 15.25 |
+| 7580 | the read-only [game API](api.md) for the dashboard |
 
 ## Every day
 
@@ -38,6 +39,12 @@ The server saves every 15 minutes. A backup is made at every start and every 6 h
 - The database and the server have no way to the internet. A small gateway publishes the ports.
 - The containers were tested with rootless Docker, where "root" inside is an ordinary user outside. With ordinary Docker, give the server its own user first.
 - Passwords are stored by Canary as plain SHA-1, because its 8.60 login reads nothing else. Use long random passwords, never one used elsewhere.
+
+## The game API
+
+The server appends what happens to files in `$ARDORA_HOME/events` (one a day, a week is kept). The container `api` reads them, and the database through the user `ardora_api`, which can only SELECT the columns in `ardora/sql/api-user.sql`; `start` and `restart` set exactly these rights again. Its own memory is `$ARDORA_HOME/api/api.sqlite`; without that file it starts again from the last week of events.
+
+The game never waits for the API: a line that cannot be written is dropped. To switch the events off, remove `ARDORA_EVENTS` from `ardora/docker/compose.yml` and restart. Stopping only the API: `docker stop ardora-api-1`.
 
 ## After a crash
 

@@ -81,7 +81,8 @@ services:
     volumes:
       - ../api:/api:ro
       - ${ARDORA_HOME:?}/events:/events:ro
-      - ${ARDORA_HOME:?}/run:/canary:ro
+      - ${ARDORA_HOME:?}/run/data/items:/canary/data/items:ro
+      - ${ARDORA_HOME:?}/run/data-otservbr-global:/canary/data-otservbr-global:ro
       - ${ARDORA_HOME:?}/api:/state
     networks: [inner]
     cpus: 0.5

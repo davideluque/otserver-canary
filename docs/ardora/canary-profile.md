@@ -67,6 +67,7 @@ Kinds: **protocol**, **data** (files), **rules**.
 |---|---|---|---|---|
 | Time between attacks | 250 ms | 2000 ms, decided by the owner | rules | bots |
 | Walking | Base 418, +2 per level. Step time = 1000 × ground / speed | Base 209, +1 per level, then `857.36 × ln(speed + 261.29) − 4795.01`. The client is told the result, so its own rule stays right. The server rounds each step **up to the next 50 ms** | rules | both |
+| Arrows and bolts | From the belt slot 10 | **From a quiver** (item 35562) in the right hand, slot 5, with the bow in slot 6. See "Quiver" | rules | both |
 | PvP | Open, no protection | The same: open, with skulls, no protection level | rules | no change |
 | Learning spells | Check the server's setting | Known by level | rules | both |
 | Bank answers | "You have deposited", "You have withdrawn" | Other sentences | rules | bots |
@@ -76,7 +77,23 @@ Kinds: **protocol**, **data** (files), **rules**.
 | Equipment slots | `classicEquipmentSlots = true` | No such setting | rules | web client |
 | Monk | Off | On | rules | both |
 
+## Quiver
+
+Tested over 8.60 with item 35562, arrows (3447), bolts (3446) and the bow (3350).
+
+- The quiver is an ordinary container with 6 places. Using it in slot 5 opens it (0x6E), using it again closes it (0x6F).
+- Each shot sends 0x71 with the new count of the stack, and 0x72 when a stack ends, **but only while the quiver is open**. So open it once after login, in the background, to know how many arrows are left.
+- Slot 5 is sent again after each shot (0x78), without a count.
+- Refill it by moving arrows or bolts into the open quiver, or onto slot 5. It takes both kinds, and nothing else.
+- When it is empty the shots just stop. No message comes.
+- The belt refuses arrows: "You cannot dress this object there."
+- Putting a quiver on while a shield is worn puts the shield into the backpack.
+- Shops put bought arrows into the backpack, not into the quiver.
+- New paladins start with 50 arrows in it. 24 shops sell one for 400 gold, for example Galuna.
+
 ## Corrected by the server
+
+After a new connection to a character that is still in the game, every container that is open is announced again (0x6E). Plain Canary keeps it open without a word, and the next press closes it.
 
 Plain Canary gets these wrong for 8.60. On the branch `ardora` they are as on the 8.60 server, so a profile needs nothing for them:
 

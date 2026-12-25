@@ -15,6 +15,14 @@ rateUseStages = true
 rateLoot = 2
 rateSpawn = 1
 
+-- Speeds. Attacks: milliseconds between two attacks. Walking: speed at level 1, and what each level adds.
+-- 209 is the speed of a level 100 in Tibia; the owner's 8.60 server feels the same.
+attackSpeedMagic = 1500 -- wands and rods
+attackSpeedDistance = 2000 -- bows, crossbows, spears
+attackSpeedMelee = 2000 -- swords, axes, clubs, fists
+walkSpeedBase = 209
+walkSpeedPerLevel = 1
+
 -- Close to classic Tibia. Their windows need a newer client.
 preySystemEnabled = false
 taskHuntingSystemEnabled = false

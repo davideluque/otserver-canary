@@ -36,7 +36,7 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | New paladins start with a bow and a filled quiver | `send_first_items.lua` | Arrows come from a quiver, as in Tibia today |
 | An event log for the game API | `event_log.hpp`, `event_log.cpp`, one line each in `metrics.hpp`, `npc.cpp`, `npc_functions.cpp`, three in `game.cpp`, `scripts/ardora/game_events.lua` | The dashboard shows what happens in the game |
 | The login text names the boosted boss only when there is one | `login.lua` | They are off here (#12) |
-| Level 1 walks like a level 100 | `data/XML/vocations.xml` | The owner's wish, as on the 8.60 server |
+| Attack speed (wands, bows, melee) and walking speed are settings; level 1 walks like a level 100 | `ardora/config.lua`, `player_speeds.hpp` | The owner's wish, as on the 8.60 server |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/stages.lua`.
 

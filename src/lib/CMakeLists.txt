@@ -3,6 +3,7 @@ target_sources(
     PRIVATE di/soft_singleton.cpp
             logging/logger.cpp
             logging/log_with_spd_log.cpp
+            metrics/event_log.cpp
             thread/thread_pool.cpp
 )
 

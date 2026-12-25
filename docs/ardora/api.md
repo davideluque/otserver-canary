@@ -69,6 +69,8 @@ A shop sale gives two events: `item_sold` and `gold_created`. Add up gold only f
 - **Everything starts when the API starts.** What happened before is not known, except deaths and quests; a death before has no position, and a quest finished before has `completed: null`.
 - **An area** is a square of 64 by 64 tiles on one floor, with the nearest town and its most killed monsters, because Canary has no names for hunting areas. Experience belongs to the area of the last known position, at most a minute old.
 - **Rates** use the time a player was online in the area, also when they stood still. Under five minutes the rate is null.
+- **Game masters** are left out of players and events.
+- **A finished quest** is noticed within a minute. `position` is exact for all events except fees such as house rent, where it is the last known one.
 - **A kill** is counted for everybody who took part, as in Canary's own bestiary. In a group the same monster appears once for each player.
 - **Loot** is what a player takes out of a monster's body. What stays in the body was never created, so it is not counted.
 - **All the gold** (`total_gold`) is noted once an hour and is null for an hour in which the API did not run. Players who are offline count with their last save.
@@ -83,6 +85,6 @@ A shop sale gives two events: `item_sold` and `gold_created`. Add up gold only f
 | Where a single item came from and went to | Items have no number of their own in Canary |
 | Prices in trades with several items | The two sides are shown, but nobody says which item cost what |
 | Items dropped on the floor for another player | The server sees two unrelated moves, not a trade |
-| Living monsters by kind or area | Would mean walking through all of about 38,000 monsters; only the total is cheap |
+| Living monsters by kind or area | Would mean walking through all of about 83,000 monsters; only the total is cheap |
 | Names of hunting areas | Canary's map has none |
 | Items of online players up to the second | Would mean reading every backpack each time; the last save is used |

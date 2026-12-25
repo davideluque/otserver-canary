@@ -34,7 +34,9 @@ services:
     command: ["bash", "/ardora/run-server.sh"]
     environment:
       ARDORA_DB_PASSWORD: ${DB_PASSWORD:?}
+      ARDORA_EVENTS: /events
     volumes:
+      - ${ARDORA_HOME:?}/events:/events
       - ${ARDORA_HOME:?}/run:/canary
       - ${ARDORA_HOME:?}/crash:/crash
       - .:/ardora:ro
@@ -55,15 +57,37 @@ services:
         for p in 7571 7572 7573 7574 7575; do
           socat TCP-LISTEN:$$p,fork,reuseaddr,nodelay TCP:server:$$p,nodelay &
         done
+        socat TCP-LISTEN:7580,fork,reuseaddr TCP:api:7580 &
         wait
     networks: [inner, edge]
     ports:
       - "127.0.0.1:${PORT_LOGIN:-7571}:7571"
       - "127.0.0.1:${PORT_1525:-7572}:7572"
       - "127.0.0.1:${PORT_860:-7575}:7575"
+      - "127.0.0.1:${PORT_API:-7580}:7580"
     cpus: 0.5
     mem_limit: 128m
     pids_limit: 256
+  # Read-only for everything of the game: the event files, the data files, and a database user that can only SELECT.
+  api:
+    <<: *limits
+    image: ardora-api:1
+    restart: unless-stopped
+    init: true
+    depends_on: { db: { condition: service_healthy } }
+    command: ["nice", "-n", "15", "python3", "-I", "/api/api.py", "--bind", "0.0.0.0"]
+    environment:
+      ARDORA_API_DB_PASSWORD: ${API_DB_PASSWORD:?}
+    volumes:
+      - ../api:/api:ro
+      - ${ARDORA_HOME:?}/events:/events:ro
+      - ${ARDORA_HOME:?}/run/data/items:/canary/data/items:ro
+      - ${ARDORA_HOME:?}/run/data-otservbr-global:/canary/data-otservbr-global:ro
+      - ${ARDORA_HOME:?}/api:/state
+    networks: [inner]
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 64
   backup:
     <<: *limits
     image: mariadb@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71

@@ -753,7 +753,7 @@ class Fake:
         if n == 200:
             self.put("ardora_quests", knight, completed="The Annihilator|The Paradox Tower")
         self.store.ingest(json.dumps({"t": int(self.clock * 1000), "e": "ardora_server", "v": 1, "a": {
-            "started": int(self.start), "players": 3, "monsters": 38000 + self.rng.randint(0, 900), "npcs": 1012, "memory_kb": 1540000 + n * 10,
+            "started": int(self.start), "players": 3, "monsters": 82500 + self.rng.randint(0, 900), "npcs": 1012, "memory_kb": 1540000 + n * 10,
             "cpu_percent": self.rng.randint(2, 5), "pause_ms": 380 if n % 15 == 0 else self.rng.randint(2, 30)}}))
 
     def read(self):

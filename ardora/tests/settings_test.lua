@@ -32,13 +32,7 @@ for _, level in ipairs({ 0, 10, 60, 130 }) do
 	equal(3, getRateFromTable(magicLevelStages, level, -1), "magic rate at " .. level)
 end
 
-local vocations = 0
-for line in io.lines("data/XML/vocations.xml") do
-	local name, attack = line:match('<vocation id.- name="(.-)".- attackspeed="(%d+)"')
-	if name then
-		vocations = vocations + 1
-		equal("2000", attack, name .. " attacks every 2 seconds")
-	end
-end
-equal(11, vocations, "vocations")
+equal(1500, attackSpeedMagic, "wands and rods")
+equal(2000, attackSpeedDistance, "bows")
+equal(2000, attackSpeedMelee, "melee")
 print("settings: ok")

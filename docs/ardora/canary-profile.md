@@ -65,7 +65,7 @@ Kinds: **protocol**, **data** (files), **rules**.
 
 | What | Ours | Canary | Kind | Who |
 |---|---|---|---|---|
-| Time between attacks | 250 ms | 2000 ms, decided by the owner | rules | bots |
+| Time between attacks | 250 ms | Wands and rods 1500 ms, bows and melee 2000 ms; settings in `ardora/config.lua` | rules | bots |
 | Walking | Base 418, +2 per level. Step time = 1000 × ground / speed | Base 209, +1 per level, then `857.36 × ln(speed + 261.29) − 4795.01`. The client is told the result, so its own rule stays right. The server rounds each step **up to the next 50 ms** | rules | both |
 | Arrows and bolts | From the belt slot 10 | **From a quiver** (item 35562) in the right hand, slot 5, with the bow in slot 6. See "Quiver" | rules | both |
 | PvP | Open, no protection | The same: open, with skulls, no protection level | rules | no change |

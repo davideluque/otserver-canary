@@ -8,6 +8,7 @@
  */
 
 #include "creatures/players/player.hpp"
+#include "creatures/players/player_speeds.hpp"
 
 #include "account/account.hpp"
 #include "config/configmanager.hpp"
@@ -7350,7 +7351,7 @@ void Player::checkSkullTicks(int64_t ticks) {
 void Player::updateBaseSpeed() {
 	const uint16_t maxSpeed = hasFlag(PlayerFlags_t::SetMaxSpeed) ? PLAYER_MAX_STAFF_SPEED : PLAYER_MAX_SPEED;
 	if (!hasFlag(PlayerFlags_t::SetMaxSpeed)) {
-		const uint32_t computedSpeed = vocation->getBaseSpeed() + (level - 1);
+		const uint32_t computedSpeed = PlayerSpeeds::walkSpeed(level, g_configManager().getNumber(WALK_SPEED_BASE), g_configManager().getFloat(WALK_SPEED_PER_LEVEL), vocation->getBaseSpeed());
 		baseSpeed = static_cast<uint16_t>(std::min<uint32_t>(computedSpeed, maxSpeed));
 	} else {
 		baseSpeed = maxSpeed;
@@ -7363,7 +7364,9 @@ bool Player::isPromoted() const {
 }
 
 uint32_t Player::getAttackSpeed() const {
-	return vocation->getAttackSpeed();
+	const auto &weapon = getWeapon(true);
+	const PlayerSpeeds::AttackSettings settings { g_configManager().getNumber(ATTACK_SPEED_MAGIC), g_configManager().getNumber(ATTACK_SPEED_DISTANCE), g_configManager().getNumber(ATTACK_SPEED_MELEE) };
+	return PlayerSpeeds::attackInterval(weapon ? weapon->getWeaponType() : WEAPON_NONE, settings, vocation->getAttackSpeed());
 }
 
 double Player::getLostPercent() const {

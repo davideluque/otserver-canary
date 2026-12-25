@@ -40,6 +40,7 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | Extra damage only against monsters; no tiredness | `scripts/ardora/pace.lua` | The same |
 | More coins in a body, counted once; a boss reward gives more than one stack | `monstertype.lua`, `container.lua` | The same |
 | The Oracle takes newcomers above level 9 too, and asks again before it changes anything | `the_oracle.lua`, `rookgaard_advance.lua` | Levels come fast, so nobody may be locked in |
+| The Oracle gives the starting set of the new vocation | `the_oracle.lua`, `send_first_items.lua` | Nobody starts the mainland with a club |
 | Secure mode of 8.60 works as today's PvP modes | `cipsoft860.hpp`, `protocolgame.cpp` | Open PvP as in Tibia today |
 | Connections from this machine are never blocked | `ban.cpp` | Web client, bots and dashboard share one address |
 

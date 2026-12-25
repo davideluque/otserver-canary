@@ -44,8 +44,8 @@ local config = {
 
 	[VOCATION.ID.PALADIN] = {
 		items = {
-			{ 3425, 1 }, -- dwarven shield
-			{ 3277, 1 }, -- spear
+			{ 3350, 1 }, -- bow
+			{ 35562, 1, { 3447, 50 } }, -- quiver with 50 arrows
 			{ 3571, 1 }, -- ranger's cloak
 			{ 8095, 1 }, -- ranger legs
 			{ 3552, 1 }, -- leather boots
@@ -57,8 +57,8 @@ local config = {
 			{ 3003, 1 }, -- rope
 			{ 5710, 1 }, -- light shovel
 			{ 266, 10 }, -- health potion
-			{ 3350, 1 }, -- bow
-			{ 3447, 50 }, -- 50 arrows
+			{ 3425, 1 }, -- dwarven shield
+			{ 3277, 1 }, -- spear
 		},
 	},
 
@@ -111,7 +111,11 @@ function sendFirstItems.onLogin(player)
 
 	if targetVocation.items then
 		for i = 1, #targetVocation.items do
-			player:addItem(targetVocation.items[i][1], targetVocation.items[i][2])
+			local item = player:addItem(targetVocation.items[i][1], targetVocation.items[i][2])
+			local content = targetVocation.items[i][3]
+			if item and content then
+				item:addItem(content[1], content[2])
+			end
 		end
 	end
 

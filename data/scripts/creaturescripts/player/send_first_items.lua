@@ -108,6 +108,37 @@ local config = {
 	},
 }
 
+-- Ardora: the Oracle gives the set and potions of the new vocation to somebody who comes from Rookgaard. A place that is taken stays: the thing goes into the backpack then.
+local places = { { SLOTP_HEAD, CONST_SLOT_HEAD }, { SLOTP_NECKLACE, CONST_SLOT_NECKLACE }, { SLOTP_ARMOR, CONST_SLOT_ARMOR }, { SLOTP_LEGS, CONST_SLOT_LEGS }, { SLOTP_FEET, CONST_SLOT_FEET } }
+local function placeFor(itemType)
+	for _, place in ipairs(places) do
+		if bit.band(itemType:getSlotPosition(), place[1]) ~= 0 then
+			return place[2]
+		end
+	end
+	local kind = itemType:getWeaponType()
+	return (kind == WEAPON_SHIELD or kind == WEAPON_NONE) and CONST_SLOT_RIGHT or CONST_SLOT_LEFT
+end
+
+function Player:giveVocationItems()
+	local set = config[self:getVocation():getId()]
+	for _, starter in ipairs(config[VOCATION.ID.NONE].items) do
+		self:removeItem(starter[1], starter[2], -1, false) -- jacket and club make room
+	end
+	for _, entry in ipairs(set.items) do
+		local slot = placeFor(ItemType(entry[1]))
+		local item = self:addItem(entry[1], entry[2], true, 1, self:getSlotItem(slot) and CONST_SLOT_WHEREEVER or slot)
+		if item and entry[3] then
+			item:addItem(entry[3][1], entry[3][2])
+		end
+	end
+	for _, entry in ipairs(set.container) do
+		if entry[1] == 266 or entry[1] == 268 then -- potions; the rest would be too heavy at level 8
+			self:addItem(entry[1], entry[2])
+		end
+	end
+end
+
 local sendFirstItems = CreatureEvent("SendFirstItems")
 
 function sendFirstItems.onLogin(player)

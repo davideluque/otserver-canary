@@ -27,13 +27,13 @@ sets.fast = {
 	walkPerLevel = 0.5,
 
 	-- Experience from monsters, by level: 20 means twenty times Tibia.
-	experience = { { 1, 25 }, { 8, 25 }, { 20, 18 }, { 30, 14 }, { 50, 9 }, { 80, 6 }, { 100, 4 }, { 150, 3 }, { 200, 2 } },
+	experience = { { 1, 25 }, { 8, 35 }, { 20, 35 }, { 30, 24 }, { 50, 15 }, { 80, 9 }, { 100, 6 }, { 150, 3 }, { 200, 2 } },
 	restBonus = false, -- true: half as much again while well rested, less when tired (Tibia's stamina)
 	lowLevelBonus = 0, -- extra percent of experience up to level 50
 
 	-- Skills and magic level, by the skill itself: how much faster than Tibia.
-	skills = { { 10, 15 }, { 60, 10 }, { 80, 5 }, { 100, 3 } },
-	magic = { { 0, 15 }, { 30, 8 }, { 60, 4 }, { 90, 3 } },
+	skills = { { 10, 40 }, { 40, 40 }, { 60, 20 }, { 80, 8 }, { 100, 3 } },
+	magic = { { 0, 30 }, { 20, 25 }, { 40, 12 }, { 70, 5 }, { 90, 3 } },
 
 	-- Loot. "Chance" is how much more often things drop; "gold" how many more coins are in a body.
 	lootChance = 2,
@@ -45,6 +45,7 @@ sets.fast = {
 	healthBack = 5,
 	monstersReturn = 3, -- killed monsters return this many times faster
 	oracleUpTo = 0, -- up to this level the Oracle lets newcomers leave Rookgaard. 0: at any level from 8 on
+	oracleGifts = true, -- the Oracle gives weapon, clothes and potions of the new vocation
 }
 
 sets.classic = {
@@ -68,6 +69,7 @@ sets.classic = {
 	healthBack = 1,
 	monstersReturn = 1,
 	oracleUpTo = 9,
+	oracleGifts = false,
 }
 
 -- Nothing to change below this line.

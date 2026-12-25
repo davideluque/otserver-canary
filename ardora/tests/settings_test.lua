@@ -15,7 +15,7 @@ end
 equal("fast", dofile("ardora/pace.lua").name, "the set in use")
 for level = 1, 300 do
 	assert(fast.at(fast.damageTimes, level) >= 1 and fast.at(fast.damagePlus, level) >= 0, "players never get weaker")
-	assert(level == 1 or fast.at(fast.experience, level) <= fast.at(fast.experience, level - 1), "it only slows down")
+	assert(level <= 20 or fast.at(fast.experience, level) <= fast.at(fast.experience, level - 1), "after level 20 it only slows down")
 	equal(level <= 50 and 5 or level <= 100 and 3 or 2, classic.at(classic.experience, level), "classic experience at " .. level)
 end
 equal(22, fast.at({ { 10, 20 }, { 20, 30 } }, 12), "between two pairs")

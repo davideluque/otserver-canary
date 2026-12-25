@@ -152,6 +152,9 @@ local function creatureSayCallback(npc, creature, type, message)
 			player:setCapacity(player:getCapacity() + levels * (chosen:getCapacityGain() - none:getCapacityGain()))
 			player:addHealth(player:getMaxHealth())
 			player:addMana(player:getMaxMana())
+			if pace.oracleGifts then
+				player:giveVocationItems()
+			end
 			player:setTown(Town(town[playerId]))
 			player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 			player:teleportTo(Town(town[playerId]):getTemplePosition())

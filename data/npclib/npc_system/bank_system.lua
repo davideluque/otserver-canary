@@ -36,6 +36,12 @@ function Npc:parseBankMessages(message, npc, creature, npcHandler)
 	npcHandler:sendMessages(message, messagesTable, npc, creature, true, 3000)
 end
 
+-- Ardora: a number of coins to change. The other side of the exchange is 100 times as much and must be a valid amount too.
+local function getCoinCount(message)
+	local coins = getMoneyCount(message)
+	return isValidMoney(coins * 100) and coins or -1
+end
+
 function Npc:parseBank(message, npc, creature, npcHandler)
 	local player = Player(creature)
 	local playerId = creature:getId()
@@ -329,7 +335,7 @@ function Npc:parseBank(message, npc, creature, npcHandler)
 		npcHandler:say("How many platinum coins would you like to get?", npc, creature)
 		npcHandler:setTopic(playerId, 14)
 	elseif npcHandler:getTopic(playerId) == 14 then
-		if getMoneyCount(message) < 1 then
+		if getCoinCount(message) < 1 then
 			npcHandler:say("Sorry, you do not have enough gold coins.", npc, creature)
 			npcHandler:setTopic(playerId, 0)
 		else
@@ -364,7 +370,7 @@ function Npc:parseBank(message, npc, creature, npcHandler)
 			npcHandler:setTopic(playerId, 0)
 		end
 	elseif npcHandler:getTopic(playerId) == 17 then
-		if getMoneyCount(message) < 1 then
+		if getCoinCount(message) < 1 then
 			npcHandler:say("Sorry, you do not have enough platinum coins.", npc, creature)
 			npcHandler:setTopic(playerId, 0)
 		else
@@ -385,7 +391,7 @@ function Npc:parseBank(message, npc, creature, npcHandler)
 		end
 		npcHandler:setTopic(playerId, 0)
 	elseif npcHandler:getTopic(playerId) == 19 then
-		if getMoneyCount(message) < 1 then
+		if getCoinCount(message) < 1 then
 			npcHandler:say("Sorry, you do not have enough platinum coins.", npc, creature)
 			npcHandler:setTopic(playerId, 0)
 		else
@@ -409,7 +415,7 @@ function Npc:parseBank(message, npc, creature, npcHandler)
 		npcHandler:say("How many crystal coins would you like to change into platinum?", npc, creature)
 		npcHandler:setTopic(playerId, 21)
 	elseif npcHandler:getTopic(playerId) == 21 then
-		if getMoneyCount(message) < 1 then
+		if getCoinCount(message) < 1 then
 			npcHandler:say("Sorry, you do not have enough crystal coins.", npc, creature)
 			npcHandler:setTopic(playerId, 0)
 		else
@@ -452,7 +458,7 @@ function Npc:parseGuildBank(message, npc, creature, playerId, npcHandler)
 		end
 		if string.match(message, "%d+") then
 			count[playerId] = getMoneyCount(message)
-			if Bank.hasBalance(player, count[playerId]) then
+			if not Bank.hasBalance(player, count[playerId]) then
 				npcHandler:say("You do not have enough gold.", npc, creature)
 				npcHandler:setTopic(playerId, 0)
 				return false
@@ -528,7 +534,7 @@ function Npc:parseGuildBank(message, npc, creature, playerId, npcHandler)
 		if string.match(message, "%d+") then
 			count[playerId] = getMoneyCount(message)
 			if isValidMoney(count[playerId]) then
-				npcHandler:say("Are you sure you wish to withdraw %d gold from your guild account?", npc, creature)
+				npcHandler:say(string.format("Are you sure you wish to withdraw %d gold from your guild account?", count[playerId]), npc, creature)
 				npcHandler:setTopic(playerId, 125)
 			else
 				npcHandler:say("There is not enough gold on your guild account.", npc, creature)

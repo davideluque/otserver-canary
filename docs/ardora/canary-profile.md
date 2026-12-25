@@ -68,7 +68,7 @@ Kinds: **protocol**, **data** (files), **rules**.
 | Time between attacks | 250 ms | Wands and rods 1500 ms, bows and melee 2000 ms; settings in `ardora/config.lua` | rules | bots |
 | Walking | Base 418, +2 per level. Step time = 1000 × ground / speed | Base 209, +1 per level, then `857.36 × ln(speed + 261.29) − 4795.01`. The client is told the result, so its own rule stays right. The server rounds each step **up to the next 50 ms** | rules | both |
 | Arrows and bolts | From the belt slot 10 | **From a quiver** (item 35562) in the right hand, slot 5, with the bow in slot 6. See "Quiver" | rules | both |
-| PvP | Open, no protection | The same: open, with skulls, no protection level | rules | no change |
+| PvP | Open, no protection | Open PvP as in today's Tibia, with skulls, no protection level. **Secure mode on:** attacks, area spells, runes and fields touch only players who attacked you. **Off:** everybody except your party and guild, and it gives a skull. You can walk through players you have no fight with | rules | secure mode must send 1 for on |
 | Learning spells | Check the server's setting | Known by level | rules | both |
 | Bank answers | "You have deposited", "You have withdrawn" | Other sentences | rules | bots |
 | Towns | 3 | 30, Thais is number 8 | rules and data | bots |

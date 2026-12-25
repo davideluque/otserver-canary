@@ -266,3 +266,8 @@ TEST_F(Cipsoft860WireTest, AFullTileShowsTheNewestItems) {
 	ASSERT_EQ(10U, shown.size());
 	EXPECT_EQ(105, shown.front());
 }
+
+TEST(Cipsoft860PvpTest, SecureModeChoosesThePvpMode) {
+	EXPECT_EQ(PVP_MODE_DOVE, Cipsoft860::pvpMode(true)) << "only fight back";
+	EXPECT_EQ(PVP_MODE_RED_FIST, Cipsoft860::pvpMode(false)) << "everybody except party and guild";
+}

@@ -2772,6 +2772,8 @@ void ProtocolGame::parseFightModes(NetworkMessage &msg) {
 	ExpertPvpModeResult pvpMode = ExpertPvp::defaultModeForClient();
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte)) {
 		pvpMode = ExpertPvp::modeFromClientByte(msg.getByte()); // pvp mode introduced in 10.0
+	} else if (isCipsoft860Profile(protocolProfile)) {
+		pvpMode.mode = Cipsoft860::pvpMode(rawSecureMode != 0);
 	}
 
 	FightMode_t fightMode;

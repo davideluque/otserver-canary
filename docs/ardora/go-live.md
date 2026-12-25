@@ -100,7 +100,10 @@ Follow [their guide](https://github.com/davideluque/ot-player-ai/blob/main/docs/
 sudo bots accounts
 sudo ardora new-bots /opt/otbots/new-accounts/list.tsv /opt/otbots/new-accounts/made.json
 sudo bots accounts
+sudo bots start
 ```
+
+The first `accounts` writes the list of names, the second takes over the accounts that were made. In the bots' settings, the server's data is `/srv/ardora/current` and its health address `http://127.0.0.1:7180/v1/health`.
 
 ## 6. The dashboard (you can do this later)
 
@@ -182,6 +185,7 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 - The installation from nothing, about a minute after the downloads: database, users, map, first backup, start.
 - A new account and character. All game ports and the API only on 127.0.0.1; the database has no network port. Another user of the machine cannot open it, and the API's user cannot read accounts.
 - A backup, a restore after a deleted account, and a cut-off backup file, which is refused.
+- The bots, installed by their own guide next to it: 20 accounts, 3 bots in the game, a restart and an update under them, backup, restore and removal.
 - An update, going back, a package with a wrong checksum (refused), and a version that does not start (it went back by itself).
 
 **Not tested**, because a container cannot show it:
@@ -189,6 +193,6 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 - The real systemd: a small stand-in started the services there. The service files were only checked with `systemd-analyze verify`. So do step 9's reboot.
 - Autostart after a reboot, the timers over several days, and the daily restart on the real server.
 - Your domain, the certificate, nginx, the firewall and the copy of the backups to another machine.
-- The web client, the bots and the dashboard together with this installation. Each has its own guide and its own tests.
+- The web client and the dashboard together with this installation. Each has its own guide and its own tests.
 - A friend on a new computer. That is step 10.
 

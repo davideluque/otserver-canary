@@ -63,15 +63,24 @@ local function thing(id, name, parent)
 end
 local inside, ground = { x = 0xFFFF }, { x = 100 }
 local coin, rat, human, backpack = thing(3031, "gold coin"), thing(100, "dead rat"), thing(100, "dead human"), thing(7, "backpack", { isItem = function() return false end })
-local move = callbacks.ArdoraEventsLoot.playerOnItemMoved
+local held = 0
+Player.getItemCount = function() return held end
 local before = #seen
-move(player, coin, 9, inside, inside, backpack, backpack)
-move(player, coin, 9, inside, inside, human, backpack)
-move(player, coin, 9, ground, inside, {}, backpack)
-move(player, coin, 9, inside, ground, rat, {})
-assert(#seen == before, "not loot")
-move(player, coin, 9, inside, inside, thing(8, "bag", rat), backpack)
-assert(last("loot").value == 9 and last("loot").a.item == 3031 and last("loot").a.source == "dead rat")
+local function move(from, cylinder, arrives)
+	assert(callbacks.ArdoraEventsBeforeMove.playerOnMoveItem(player, coin, 9, from, inside, cylinder, backpack) == true, "a move is never stopped")
+	held = held + arrives
+	callbacks.ArdoraEventsAfterMove.playerOnItemMoved(player, coin, 9, from, inside, cylinder, backpack)
+end
+move(inside, backpack, 0)
+move(inside, human, 9)
+move(ground, {}, 9)
+move(inside, nil, 9)
+move(inside, rat, 0)
+assert(#seen == before, "not loot: own bag, dead player, floor, and a move the server refused")
+move(inside, thing(8, "bag", rat), 5)
+assert(last("loot").value == 5 and last("loot").a.item == 3031 and last("loot").a.source == "dead rat", "only what arrived")
+callbacks.ArdoraEventsAfterMove.playerOnItemMoved(player)
+assert(#seen == before + 1, "once")
 
 -- Quests: the known ones at login, later only changes.
 callbacks.ArdoraEventsLogin.onLogin(player)

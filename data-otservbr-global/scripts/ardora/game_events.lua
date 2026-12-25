@@ -72,10 +72,12 @@ withReason(StdModule, "bless", "blessing")
 withReason(TravelModule, "onConfirm", "travel")
 withReason(TravelModule, "bringMeTo", "travel")
 
--- Loot: what a player takes out of a monster's body.
-local loot = EventCallback("ArdoraEventsLoot")
-function loot.playerOnItemMoved(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
-	if fromPosition.x ~= CONTAINER_POSITION or toPosition.x ~= CONTAINER_POSITION or not fromCylinder or not fromCylinder.isItem or not fromCylinder:isItem() then
+-- Loot: what a player takes out of a monster's body. Canary calls "item moved" for refused moves as well, and a stack can
+-- move in part, so what the player holds before and after decides.
+local looting
+local function rememberLoot(player, item, fromPosition, fromCylinder)
+	looting = nil
+	if fromPosition.x ~= CONTAINER_POSITION or not fromCylinder or not fromCylinder.isItem or not fromCylinder:isItem() then
 		return
 	end
 	local body = fromCylinder
@@ -86,12 +88,30 @@ function loot.playerOnItemMoved(player, item, count, fromPosition, toPosition, f
 		end
 	end
 	local name = body:getName()
-	if name:find("human") then -- a dead player: these things were somebody's before
-		return
+	if not name:find("human") then -- in a dead player's body are things that were somebody's before
+		looting = { player = player:getId(), item = item:getId(), held = player:getItemCount(item:getId()), source = name }
 	end
-	report("loot", count, player, { item = item:getId(), source = name })
 end
-loot:register()
+
+local beforeMove = EventCallback("ArdoraEventsBeforeMove")
+function beforeMove.playerOnMoveItem(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+	pcall(rememberLoot, player, item, fromPosition, fromCylinder)
+	return true -- always: this only watches
+end
+beforeMove:register()
+
+local afterMove = EventCallback("ArdoraEventsAfterMove")
+function afterMove.playerOnItemMoved(player)
+	local taken = looting
+	looting = nil
+	if taken and taken.player == player:getId() then
+		local count = player:getItemCount(taken.item) - taken.held
+		if count > 0 then
+			report("loot", count, player, { item = taken.item, source = taken.source })
+		end
+	end
+end
+afterMove:register()
 
 local kills = EventCallback("ArdoraEventsKill")
 function kills.playerOnKill(player, monster)

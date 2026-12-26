@@ -61,10 +61,8 @@ namespace {
 	ReturnValue getExpertPvpRuneTargetReturnValue(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &target) {
 		const auto relation = ExpertPvp::classifyRelation(player, target);
 		const auto decision = ExpertPvp::evaluateCombatAction(ExpertPvpActionKind::RuneTarget, relation.facts);
-		if (!decision.handled || decision.allowed) {
-			return RETURNVALUE_NOERROR;
-		}
-		return target->getPlayer() ? RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER : RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE;
+		const auto &targetPlayer = target->getPlayer();
+		return ExpertPvp::refusal(decision, targetPlayer != nullptr, player->secureModeDecides() && targetPlayer && !Combat::isProtected(player, targetPlayer));
 	}
 
 	bool shouldApplyLegacySpellPzLock(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &target) {

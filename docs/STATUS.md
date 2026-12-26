@@ -51,6 +51,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | Lua's memory is cleaned in small slices | `lua_environment.cpp`, one line in `game.cpp` | The game stopped for 0.1 s every 10 minutes (#65) |
 | A refused step does not cost the time of a whole step | `creature.cpp`, one line in `player.hpp` | In a crowd the character stood still for up to a second (#65) |
 | Three unjustified kills within 24 hours bring the red skull, six the black one | one number in `player.cpp` | Canary counted only 4 hours (#88) |
+| A refused attack names secure mode when that is the reason | `expert_pvp.cpp`, used in `combat.cpp` and `spells.cpp` | "You may not attack this player." looked as if fights were off (#92) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

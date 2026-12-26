@@ -2,24 +2,30 @@
 
 Every session starts here. This file is public: no passwords, private paths, player data or Tibia graphics.
 
-**The goal:** Ardora runs on Canary with the real Tibia world. The owner agreed to the [plan](ardora/plan.md) on 2026-12-24.
+**The goal:** Ardora is the real Tibia world of today, only faster, for the owner and a few friends. They play in the browser.
 
-| Stage | What | State |
-|---|---|---|
-| 1, server | 8.60 patch, walking speed, settings, lasting trial server | done |
-| 1, web client | Canary profile for 8.60 | on its `main`; the quiver follows, in its own repository |
-| 1, bots | Canary profile for 8.60 | they play here: 15 bots for three hours without a server fault. The full eight-hour run is still to come (#48) |
-| Fast game | Fast attacks, steps and levels in short sessions | done, live since 2026-12-25 |
-| Real server | Package and [guide](ardora/go-live.md) | ready. **Only the owner installs it**; nothing is installed yet |
-| 2 | 15.25 in the web client | not started. **Do not begin without the owner** |
-| 3 | Modern windows, one by one | later |
+| What | State |
+|---|---|
+| Game server | runs as a lasting trial server, since 2026-12-24 |
+| Fast game: attacks, steps and levels for short sessions | live since 2026-12-25 |
+| Web client and bots | play on it with the 8.60 messages, each from its own repository |
+| Going online | the [guide](ardora/go-live.md) and the package are being tried out (#76 to #82). **Only the owner puts it online**; nothing is installed yet |
+| 15.25 in the web client, and its modern windows | later. **Do not begin without the owner** |
+
+## What the owner decided
+
+- **The game:** the same spells, monsters, dangers, items and rules as in Tibia today, only faster. How fast is all in one file, `ardora/pace.lua`, with the sets `fast` (used) and `classic`. Monsters stay as they are, and extra damage never counts against players.
+- **PvP** is open, as in today's Tibia, chosen with secure mode. On the real server the protection level is 8 unless the owner changes it.
+- **New players** start in Rookgaard without a vocation. Spells are known by level, without a teacher.
+- **Off until their windows exist:** prey, hunting tasks, wheel, forge, boosted boss, loyalty.
+- **15.25:** the web client learns it one day; until then everything speaks 8.60. No additions of our own to the 8.60 messages without need: each one makes every update of Canary harder.
 
 ## Rules of this repository
 
 - `main` is an exact copy of an older `main` of Canary. Nothing goes there, no updates either: a push would start Canary's workflows. [How to update](ardora/server.md#taking-an-update-from-canary).
 - Our work is on **`ardora`**, through small pull requests into `ardora`. The person or session that opens one tests and merges it.
 - Issues and pull requests go only to `davideluque/otserver-canary`, never to the original project. Name the repository in every `gh` command (`-R davideluque/otserver-canary --base ardora`), because `gh` may choose the original for a fork.
-- When 8.60 and today's Tibia differ, follow today's Tibia. The exceptions are the owner's decisions in the [plan](ardora/plan.md): rates, walking speed, PvP, spells by level, and prey, wheel and forge off for now.
+- When 8.60 and today's Tibia differ, follow today's Tibia. The exceptions are the owner's decisions above.
 - Our changes stay few and small. Each one makes the next update harder. A new idea becomes an issue first.
 - On `ardora` only our own workflows exist (`.github/workflows/ardora-*`): they may read, use no secrets and publish nothing.
 - Canary runs only in containers, with ports on 127.0.0.1 only. No login of a person ever goes into a container.
@@ -54,13 +60,12 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | Lua's memory is cleaned in small slices | `lua_environment.cpp`, one line in `game.cpp` | The game stopped for 0.1 s every 10 minutes (#65) |
 | A refused step does not cost the time of a whole step | `creature.cpp`, one line in `player.hpp` | In a crowd the character stood still for up to a second (#65) |
 
-Settings are not changes to Canary: they are in `ardora/config.lua`. **How fast the game is** (attacks, damage, walking, experience, skills, loot, gold) is all in one file, `ardora/pace.lua`, with the sets `fast` and `classic`.
+Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| Plan, decisions, steps | [ardora/plan.md](ardora/plan.md) |
 | What a client or bot must do differently here | [ardora/canary-profile.md](ardora/canary-profile.md) |
 | Recorded example messages | [ardora/messages](ardora/messages) |
 | Build, start, backups, accounts, updates | [ardora/server.md](ardora/server.md) |
@@ -71,6 +76,7 @@ Settings are not changes to Canary: they are in `ardora/config.lua`. **How fast 
 
 ## Traps
 
+- **Licences.** Canary is GPL-2.0: do not copy its code into the web client, which is MIT.
 - **Never switch the branch in the folder the running server was started from.** Its containers read `ardora/docker` from there. Keep it on `ardora` and work in a separate worktree.
 - **`backup` comes before `stop`:** `stop` stops the database too, and a backup after it fails.
 - Without `ARDORA_HOME`, `ardora/server.sh` means the folder `ardora-server` beside the repository. In a worktree next to the main one that is the **running** server. For a test copy set `ARDORA_HOME`, `ARDORA_PROJECT` and the four `PORT_...` variables of `ardora/docker/compose.yml`, and unset them afterwards.

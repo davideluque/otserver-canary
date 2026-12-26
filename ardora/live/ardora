@@ -151,14 +151,19 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     fi
     [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk" ;;
   restore)
-    file=$(realpath -e -- "${1:?which backup? See: sudo ardora backups}"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
-    alone; systemctl stop ardora ardora-signup
-    if [ "$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ardora' AND table_name IN ('accounts','players')")" = 2 ]; then
+    file=${1:?which backup? See: sudo ardora backups}; [ -e "$file" ] || file=$backups/$file # the name alone is enough
+    file=$(realpath -e -- "$file"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
+    alone; tables=$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ardora' AND table_name IN ('accounts','players')") || stop "the database does not answer. Nothing was changed"
+    systemctl stop ardora ardora-signup
+    if [ "$tables" = 2 ]; then
       dump before-restore; echo "saved the current state: $saved"
-    else # after a restore that failed half way: there is nothing whole to save, and it must not stop the next one
-      saved=$file; echo "the database here is damaged, so its state is not saved"
+    else # a restore that failed half way, or lost tables: keep what is left, but it must not stop this one
+      saved=$file left=$backups/damaged-$(date -u +%Y%m%dT%H%M%SZ).gz
+      (umask 077; mariadb-dump --force ardora 2>/dev/null | gzip >"$left") || true; echo "the database here is damaged. What is left of it: $left"
     fi
     put_back "$file"; systemctl restart ardora-api
+    # From now on the newest backup is this world again, not the one that was just replaced
+    (umask 077; cp "$file" "$backups/restored-$(date -u +%Y%m%dT%H%M%SZ).sql.gz") || echo "make a backup soon: sudo ardora backup"
     if [ "${2:-}" = stopped ]; then echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
   move-in)
     folder=$(realpath -e -- "${1:?folder}"); for file in move.sql.gz move.txt history.sqlite; do [ -s "$folder/$file" ] || stop "$folder does not hold $file"; done

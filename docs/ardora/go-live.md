@@ -88,7 +88,7 @@ curl -fO "$base/$file" && curl -fsS $base/SHASUMS256.txt | grep " $file\$" | sha
 sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
 ```
 
-**You should see** only ports 22, 80 and 443. The dashboard and the bots add nothing to it later. If any of 7171 to 7175, 7180, 7190, 7393, 8091, 8621 or 3306 is in this list, stop: `sudo ardora stop`.
+**You should see** only ports 22, 80 and 443. The dashboard and the bots add nothing to it later. If any of 7171 to 7175, 7180, 7190, 7393, 8091, 8621 or 3306 is in this list, switch all of it off: `sudo systemctl stop nginx ardora ardora-api ardora-signup mariadb`. A reboot would start it again.
 
 Then from another computer, not on this machine:
 
@@ -150,7 +150,14 @@ sudo ardora move-in ~/move
 
 **Which of the two worlds counts?** From the moment it says `the same`, the new one. `move-out` changes no character and no password on the old machine. The game there is stopped, and it stays stopped, also after a reboot; its database and its API go on running. Do not start it again unless you want to go back.
 
-**Going back** is always possible: `sudo ardora stop` here, `ardora/server.sh start` there. The old world is then exactly as it was at `move-out`, with the old passwords. **What was played on the new machine since then is not in it.** Those hours stay in the new machine's backups, but the two worlds cannot be joined.
+**Going back** is always possible. On the new machine, save what was played there and switch the game off for good, or it comes back with the next reboot and there are two worlds:
+
+```sh
+sudo ardora backup
+sudo systemctl disable --now ardora ardora-signup
+```
+
+Then `ardora/server.sh start` on the old machine. (`sudo systemctl enable --now ardora ardora-signup` switches the new one on again.) The old world is then exactly as it was at `move-out`, with the old passwords. **What was played on the new machine since then is not in it.** Those hours stay in that last backup on the new machine, but the two worlds cannot be joined.
 
 **Now the passwords.** No simple or old password may come along, so `move-in` has just replaced every one with a random password that nobody knows. The characters are not touched. The game already runs. Give your own account a new one:
 
@@ -228,7 +235,7 @@ The first `accounts` writes the list of names, the second takes over the account
 
 ## 8. The dashboard (you can do this later)
 
-Follow [its guide](https://github.com/davideluque/ot-player-dashboard/blob/main/docs/DEPLOY.md). In its settings: the game's API is `http://127.0.0.1:7180`, the bots' is `http://127.0.0.1:7393`. The certificate is made as for the web client, with the dashboard's name.
+Follow [its guide](https://github.com/davideluque/ot-player-dashboard/blob/main/docs/DEPLOY.md). Its installer looks for Node in the usual places, and step 2 put it somewhere else, so tell it: `sudo NODE=/opt/node-24/bin/node sh install.sh ...`. In its settings: the game's API is `http://127.0.0.1:7180`, the bots' is `http://127.0.0.1:7393`. The certificate is made as for the web client, with the dashboard's name.
 
 **You should see** its own login page at `https://dashboard.example`.
 
@@ -269,7 +276,7 @@ sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ss
 
 **How many copies stay?** All of them, one file for each day. On the trial server a backup had 65 KB; a year of those is about 24 MB. A damaged or cut-off download never replaces a good copy.
 
-**If something fails, you see it on the new server,** every time you log in there and in `sudo ardora status`: no fresh backup, a damaged one, or nobody fetched one for three days. That also covers a full disk on the old machine: with less than 500 MB free it does not even ask for the backup, so the new server notices. On the old machine, the file `ARDORA-BACKUP-FAILED.txt` says why, on the desktop or in your home folder, until it works again.
+**If something fails, you see it on the new server,** every time you log in there and in `sudo ardora status`: no fresh backup, a damaged one, or nobody fetched one for three days. That also covers a full disk on the old machine: with less than 500 MB free it does not even ask for the backup, so the new server notices. The new server only knows that a backup was fetched, not that it was kept: look into the folder once in a while. On the old machine, the file `ARDORA-BACKUP-FAILED.txt` says why, on the desktop or in your home folder, until it works again.
 
 **A second copy on your Mac,** if you want one: the same steps there, with the script [from this repository](../../ardora/live/copy-backup.sh). This is written for a Mac but was **not tested on one**, and a closed laptop fetches nothing. The server's warning does not tell the two apart: one of them is enough to keep it quiet.
 
@@ -277,7 +284,7 @@ The file holds the players' (hashed) passwords: keep it private.
 
 ## 10. The real test: a friend
 
-Reboot once more with everything installed (`sudo reboot`, then `sudo ardora status`), and repeat both checks of step 3. The bots and the dashboard start only when you say so. Then, last of all, with a **new** account, on a computer that has never been used for the game, best not in your own network.
+Reboot once more with everything installed (`sudo reboot`, then `sudo ardora status`), and repeat both checks of step 3. Once you have started the bots and the dashboard, they come back after a reboot too; `sudo bots stop` keeps the bots out of this test. Then, last of all, with a **new** account, on a computer that has never been used for the game, best not in your own network.
 
 1. `sudo ardora new-account ben` and `sudo ardora new-character ben "Ben Friend" male`
 2. Your friend opens `https://game.example/`, gives the site's password, then the account.

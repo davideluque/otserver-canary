@@ -89,8 +89,12 @@ ardora backup; ardora newest-backup | gzip -t; good=$(ls -t /var/backups/ardora/
 one "DELETE FROM accounts WHERE name='anna'"; refused "a deleted account" "password is not correct" python3 -I "$tests/login.py" 7171 anna <<<"Lamp-river-42"
 ardora restore "$good"; expect "playing after the restore" "Anna Bell was in the world" "$(plays)"
 gunzip -c "$good" >/tmp/whole.sql; head -c $(($(stat -c %s /tmp/whole.sql) / 2)) /tmp/whole.sql | gzip >/root/cut.sql.gz; refused "a cut-off backup" "not a complete backup" ardora restore /root/cut.sql.gz
+expect "the newest backup is this world again" "" "$(cmp "$good" "$(ls -t /var/backups/ardora/*.gz | head -1)" 2>&1)"
+one "DELETE FROM accounts WHERE name='anna'"; (cd /; ardora restore "$(basename "$good")" >/dev/null); expect "playing after a restore by the name alone" "Anna Bell was in the world" "$(plays)"
+systemctl stop mariadb; refused "a restore without the database" "does not answer" ardora restore "$good"; systemctl start mariadb; ardora start
 expect "the game goes on" active "$(systemctl is-active ardora)"
 systemctl stop ardora; one "SET FOREIGN_KEY_CHECKS=0; DROP TABLE players"; ardora restore "$good" >/dev/null; expect "playing after a restore over a damaged database" "Anna Bell was in the world" "$(plays)"
+expect "what was left is kept" 1 "$(gunzip -c /var/backups/ardora/damaged-*.gz | grep -c "INSERT INTO .accounts.")"; rm /var/backups/ardora/damaged-*.gz
 
 step "a failed backup is noticed"
 seen() { run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA || true; } # what the owner sees at login
@@ -142,7 +146,7 @@ refused "a move that lost something" "tables differ: accounts$" ardora move-in /
 cp /root/cut.sql.gz /root/bad/move.sql.gz; refused "a move that was cut off" "not complete" ardora move-in /root/bad <<<"yes"
 expect "the new machine after all that" "$before" "$(state)"
 ardora move-in /root/move <<<"yes" | grep "the same: all"
-moved=$(ls /var/backups/ardora/moved-*.gz); expect "the backup other computers get now" "$moved" "$(ls -t /var/backups/ardora/*.gz | head -1)"
+moved=$(ls /var/backups/ardora/moved-*.gz); ardora newest-backup | cmp - "$moved"; echo "ok: other computers get the moved world now"
 expect "old passwords in it" "" "$(comm -12 <(passwords "$moved") <(passwords /root/move/move.sql.gz))"
 expect "accounts in it" "$(passwords /root/move/move.sql.gz | wc -l)" "$(passwords "$moved" | wc -l)"
 expect "the dashboard's history" 1 "$(past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'" | tr -dc 0-9)"
@@ -150,10 +154,11 @@ refused "the password from the old machine" "password is not correct" plays
 ardora new-password anna <<<"Lamp-river-42" >/dev/null; expect "playing after the move" "Anna Bell was in the world" "$(plays)"
 expect "the friend is still there" "Ben Friend" "$(one "SELECT p.name FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.name='ben'")"
 refused "the friend's old password" "password is not correct" python3 -I "$tests/login.py" 7171 ben <<<"Lamp-river-43"
-ardora bot-passwords /root/moved-bots.json ben >/tmp/said; expect "file with the bots' new passwords" 600 "$(stat -c %a /root/moved-bots.json)"
+ardora bot-passwords /root/moved-bots.json ben >/tmp/said 2>&1; expect "file with the bots' new passwords" 600 "$(stat -c %a /root/moved-bots.json)"
 bot() { python3 -I -c 'import json; print(json.load(open("/root/moved-bots.json"))[0]["'"$1"'"])'; }
 python3 -I "$tests/login.py" 7171 ben <<<"$(bot password)" >/dev/null; echo "ok: a bot that came along can log in again"
-if grep -qF -- "$(bot password)" /tmp/said || journalctl --no-pager 2>/dev/null | grep -qF -- "$(bot password)"; then echo "FAILED: a bot's password was shown or logged"; exit 1; fi
+journalctl --no-pager >>/tmp/said 2>&1 || true # into a file: grep -q would end the pipe early, and that looks like "not found"
+if grep -qF -- "$(bot password)" /tmp/said; then echo "FAILED: a bot's password was shown or logged"; exit 1; fi
 
 step "a database that was filled on another processor" # made-up accounts, saved on an ARM machine by database_test.sh
 mariadb -e "CREATE DATABASE other CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"; gunzip -c "$tests/moved/move.sql.gz" | mariadb other

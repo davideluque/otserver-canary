@@ -144,6 +144,11 @@ option(
     OFF
 )
 option(
+    OPTIONS_NATIVE
+    "Optimize for the processor of the build machine; the program may not run on others"
+    ON
+)
+option(
     OPTIONS_ENABLE_OPENMP
     "Enable Open Multi-Processing support."
     ON

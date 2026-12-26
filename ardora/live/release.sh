@@ -14,5 +14,6 @@ cp "$repo/ardora/config.lua" "$top/config.lua"; cp "$repo/ardora/stages.lua" "$t
 install -m 755 "$built" "$top/canary"; strip --strip-debug "$top/canary" 2>/dev/null || true
 echo "$version $(git -C "$repo" log -1 --format='%H %cs')" >"$top/version.txt"
 rm -rf "$top/data/logs"; ln -s /var/lib/ardora/logs "$top/data/logs"; ln -s /var/lib/ardora/cache "$top/cache" # the only things the server writes in its folder
-tar -C "$work" --owner=0 --group=0 --sort=name -czf "$out/ardora-$version.tar.gz" "ardora-$version"
-(cd "$out" && sha256sum "ardora-$version.tar.gz")
+file=ardora-$version-$(uname -m).tar.gz # one package for each processor type: aarch64 (ARM) and x86_64
+tar -C "$work" --owner=0 --group=0 --sort=name -czf "$out/$file" "ardora-$version"
+(cd "$out" && sha256sum "$file")

@@ -108,7 +108,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || stop "a version looks like 2026.12.25-1"
     [ "$(cut -d' ' -f1 $root/current/version.txt)" != "$version" ] || stop "version $version is already running"
     work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-    curl -fL --retry 3 -sS -o "$work/package.tar.gz" "${ARDORA_PACKAGES:-$packages}/live-$version/ardora-$version.tar.gz"
+    curl -fL --retry 3 -sS -o "$work/package.tar.gz" "${ARDORA_PACKAGES:-$packages}/live-$version/ardora-$version-$(uname -m).tar.gz"
     echo "$sha  $work/package.tar.gz" | sha256sum -c --quiet || stop "the package is not the expected file. Nothing was changed"
     tar -xzf "$work/package.tar.gz" -C "$work" --no-same-owner; unpack "$work/ardora-$version"
     alone; pace "$version" check

@@ -8,7 +8,9 @@ say() { printf '\n== %s\n' "$*"; }
 stop() { echo "STOPPED: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || stop "run this with sudo"
 . /etc/os-release; [ "$ID $VERSION_ID" = "ubuntu 24.04" ] || stop "this package is for Ubuntu 24.04, here is $PRETTY_NAME"
-[ "$(uname -m)" = aarch64 ] || stop "this package is for ARM (aarch64)"
+# the processor type the program was built for, from its own header
+case $(od -An -tu2 -j18 -N2 "$here/canary" | tr -d ' ') in 183) built_for=aarch64 ;; 62) built_for=x86_64 ;; *) built_for=unknown ;; esac
+[ "$(uname -m)" = "$built_for" ] || stop "this package is for $built_for, this machine is $(uname -m): take the other package"
 [ "$(df --output=avail -k / | tail -1)" -gt 5000000 ] || stop "less than 5 GB free"
 
 say "1/6 Database program and Python"

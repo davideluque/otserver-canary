@@ -20,7 +20,8 @@ usage: sudo ardora <command>
   new-bots <list> <output>                         accounts for the bots, see their guide
   backup                                           a backup now
   backups                                          the backups that are there
-  newest-backup                                    writes the newest one out, to keep it on another computer
+  newest-backup                                    writes the newest one out, to keep it on another computer; refuses one that is too old
+  problems                                         says what is wrong, and nothing if all is well (shown when you log in)
   restore <file> [stopped]                         put a backup back (saves the current state first); "stopped": do not start the game yet
   contents                                         every table with its rows and a checksum, to compare two machines
   update <version> <sha256>                        download, check and start a new version; goes back by itself if it does not start
@@ -57,6 +58,8 @@ dump() { # the file's name is in $saved. Never inside $( ): there, a failure wou
   whole "$saved.part" || stop "the backup is not complete. Nothing was changed"
   mv "$saved.part" "$saved"; umask 022
 }
+newest_backup() { ls -t $backups/*.sql.gz 2>/dev/null | head -1 || true; }
+backup_age() { echo $(( ($(date +%s) - $(stat -c %Y "$(newest_backup)")) / 3600 )); } # hours
 unpack() { # a release from an unpacked package, with the map
   local from=$1 version built_for; version=$(cut -d' ' -f1 "$from/version.txt")
   built_for=$(bash "$from/ardora/live/built-for.sh" "$from/canary")
@@ -100,9 +103,9 @@ try: h=json.load(sys.stdin)
 except ValueError: sys.exit("API                  no answer")
 print("players in the game ", h["players_online"]); print("memory of the game  ", h["memory_mb"], "MB")' || true
     signup_state
-    newest=$(ls -t $backups/*.sql.gz 2>/dev/null | head -1 || true)
-    if [ -z "$newest" ]; then echo "backup               NONE YET"
-    else age=$(( ($(date +%s) - $(stat -c %Y "$newest")) / 3600 )); echo "newest backup        $age hours old$([ $age -lt 26 ] || echo '  <-- TOO OLD')"; fi ;;
+    if [ -z "$(newest_backup)" ]; then echo "backup               NONE YET"
+    else echo "newest backup        $(backup_age) hours old$([ "$(backup_age)" -lt 26 ] || echo '  <-- TOO OLD')"; fi
+    ardora_problems=$(bash "$0" problems); [ -z "$ardora_problems" ] || printf '\n%s\n' "$ardora_problems" ;;
   start) systemctl start mariadb ardora ardora-api; wait_online; start_signup ;;
   stop) systemctl stop ardora; echo "the game is stopped" ;;
   restart) systemctl restart ardora; wait_online ;;
@@ -119,7 +122,16 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     alone; dump "${1:-manual}"; echo "$saved"
     find $backups -name 'daily-*.sql.gz' -mtime +14 -delete; rm -f $backups/*.part ;;
   backups) ls -lht $backups ;;
-  newest-backup) cat "$(ls -t $backups/*.sql.gz | head -1)" ;;
+  newest-backup)
+    newest=$(newest_backup); [ -n "$newest" ] || stop "there is no backup"
+    [ "$(backup_age)" -lt 26 ] || stop "the newest backup is $(backup_age) hours old. See: sudo ardora status"
+    whole "$newest" || stop "$newest is not complete"; cat "$newest" ;;
+  problems)
+    for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do systemctl is-active -q "$unit" || echo "ARDORA: $unit is not running"; done
+    ! systemctl is-failed -q ardora-backup || echo "ARDORA: the last daily backup FAILED: sudo journalctl -u ardora-backup"
+    if [ -z "$(newest_backup)" ]; then echo "ARDORA: there is NO BACKUP: sudo ardora backup"
+    elif [ "$(backup_age)" -ge 26 ]; then echo "ARDORA: the newest backup is $(backup_age) hours old: sudo ardora backup"; fi
+    [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk" ;;
   restore)
     file=$(realpath -e -- "${1:?which backup? See: sudo ardora backups}"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
     alone; systemctl stop ardora ardora-signup; dump before-restore; echo "saved the current state: $saved"

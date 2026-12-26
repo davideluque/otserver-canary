@@ -133,19 +133,50 @@ nc -vz -w 5 game.example 7171; nc -vz -w 5 game.example 7172; nc -vz -w 5 game.e
 The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. On your own computer (a Mac or Linux):
 
 ```sh
-mkdir -p ~/ArdoraBackups && cd ~/ArdoraBackups
-ssh ubuntu@game.example sudo ardora newest-backup > new.part && gzip -t new.part && mv new.part ardora-$(date +%F).sql.gz && echo good
+ssh ubuntu@game.example cat /srv/ardora/current/ardora/live/copy-backup.sh > ~/copy-backup.sh
+sh ~/copy-backup.sh ubuntu@game.example
 ```
 
-**You should see** `good`. To do it every day, run `crontab -e` on that computer and add one line (in crontab a `%` is written `\%`):
+**You should see** `good:` and the file's name. To do it every day, run `crontab -e` on that computer and add one line:
 
 ```
-0 20 * * * ssh ubuntu@game.example sudo ardora newest-backup > ~/ArdoraBackups/new.part && gzip -t ~/ArdoraBackups/new.part && mv ~/ArdoraBackups/new.part ~/ArdoraBackups/ardora-$(date +\%F).sql.gz
+0 20 * * * sh ~/copy-backup.sh ubuntu@game.example
 ```
+
+**If a backup fails, you see it in two places.** The server says so when you log in, and in `sudo ardora status`. And if no fresh and complete backup could be fetched, the file `ARDORA-BACKUP-FAILED.txt` lies on your desktop until it works again. The computer must be on at that time; if it was off, nothing is fetched and nothing is said, so look at the newest date in `~/ArdoraBackups` now and then.
 
 The file holds the players' (hashed) passwords: keep it private.
 
-## 9. Does everything come back after a reboot?
+## 9. The characters from the trial server
+
+Only if you want to keep them. It works between ARM and x86. On the old machine, with nobody in the game:
+
+```sh
+ardora/server.sh stop && docker start ardora-db-1 && sleep 10
+ardora/server.sh backup ~/move.sql.gz
+ardora/server.sh contents > ~/move.txt
+```
+
+Copy both files to the new machine, into the home folder. There:
+
+```sh
+sudo ardora restore ~/move.sql.gz stopped
+sudo ardora contents | diff ~/move.txt - && echo the same
+```
+
+**You should see** `the same`. This compares every table, line by line: characters, items, depots, banks, houses, quests and friends. If not, stop: `sudo ardora backups` shows the state from before, and `sudo ardora restore` brings it back.
+
+**Now the passwords, before the game starts.** No simple or old password may come along. The first command closes the test accounts and the game master for good: they get passwords that nobody knows, and their characters stay. Then give your own account a new, long password:
+
+```sh
+sudo ardora lock gm owner client1 client2 $(seq -f 'bot%.0f' 20)
+sudo ardora new-password anna
+sudo ardora start
+```
+
+`sudo mariadb ardora -e "SELECT name FROM accounts"` shows which names there are. Leave out the names you still use, and give each of them a `new-password`.
+
+## 10. Does everything come back after a reboot?
 
 ```sh
 sudo reboot
@@ -153,7 +184,7 @@ sudo reboot
 
 Two minutes later, log in again and run `sudo ardora status`. **You should see** everything `active` and the login port `open`. Open the website once more. The dashboard starts only when you say so.
 
-## 10. The real test: a friend
+## 11. The real test: a friend
 
 Do this last, with a **new** account, on a computer that has never been used for the game, best not in your own network.
 
@@ -191,9 +222,9 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 
 **Not tested**, because a container cannot show it:
 
-- The real systemd: a small stand-in started the services there. The service files were only checked with `systemd-analyze verify`. So do step 9's reboot.
+- The real systemd: a small stand-in started the services there. The service files were only checked with `systemd-analyze verify`. So do step 10's reboot.
 - Autostart after a reboot, the timers over several days, and the daily restart on the real server.
 - Your domain, the certificate, nginx, the firewall and the copy of the backups to another machine.
 - The web client and the dashboard together with this installation. Each has its own guide and its own tests.
-- A friend on a new computer. That is step 10.
+- A friend on a new computer. That is step 11.
 

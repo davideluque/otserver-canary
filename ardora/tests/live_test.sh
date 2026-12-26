@@ -91,6 +91,19 @@ ardora restore "$good"; expect "playing after the restore" "Anna Bell was in the
 gunzip -c "$good" >/tmp/whole.sql; head -c $(($(stat -c %s /tmp/whole.sql) / 2)) /tmp/whole.sql | gzip >/root/cut.sql.gz; refused "a cut-off backup" "not a complete backup" ardora restore /root/cut.sql.gz
 expect "the game goes on" active "$(systemctl is-active ardora)"
 
+step "a failed backup is noticed"
+expect "problems when all is well" "" "$(ardora problems)"; expect "at login" "" "$(run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA || true)"
+mkdir -p /tmp/bin /root/Desktop; printf '#!/bin/sh\nshift 2; exec "$@"\n' >/tmp/bin/ssh; chmod 755 /tmp/bin/ssh # "another computer" that is this one
+copy() { PATH=/tmp/bin:$PATH sh /srv/ardora/current/ardora/live/copy-backup.sh ubuntu@server /root/copies; }
+copy; expect "copies on the other computer" 1 "$(find /root/copies -name 'ardora-*.sql.gz' | wc -l)"
+mv /usr/bin/mariadb-dump /usr/bin/mariadb-dump.away; refused "a daily backup that cannot work" "failed" systemctl start ardora-backup; mv /usr/bin/mariadb-dump.away /usr/bin/mariadb-dump
+expect "what the owner sees at login" 1 "$(run-parts /etc/update-motd.d 2>/dev/null | grep -c 'backup FAILED')"
+systemctl start ardora-backup; expect "problems after a good one" "" "$(ardora problems)"
+mkdir /root/away; mv /var/backups/ardora/*.gz /root/away/; cp "$good" /var/backups/ardora/; touch -d '3 days ago' /var/backups/ardora/*.gz
+expect "an old backup at login" 1 "$(ardora problems | grep -c 'hours old')"; refused "copying an old backup" "hours old" copy
+expect "note on the desktop" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAILED.txt ] && echo yes)"
+mv /root/away/*.gz /var/backups/ardora/; copy; expect "note after a good copy" "" "$(ls /root/Desktop)"
+
 step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"
 ardora update $second "$(sum $second)"; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"

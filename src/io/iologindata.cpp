@@ -10,6 +10,7 @@
 #include "io/iologindata.hpp"
 
 #include "account/account.hpp"
+#include "account/login_attempts.hpp"
 #include "config/configmanager.hpp"
 #include "database/database.hpp"
 #include "io/functions/iologindata_load_player.hpp"
@@ -21,7 +22,7 @@
 #include "enums/account_type.hpp"
 #include "enums/account_errors.hpp"
 
-bool IOLoginData::gameWorldAuthentication(const std::string &accountDescriptor, const std::string &password, std::string &characterName, uint32_t &accountId, bool oldProtocol, const uint32_t ip) {
+bool IOLoginData::gameWorldAuthentication(const std::string &accountDescriptor, const std::string &password, std::string &characterName, uint32_t &accountId, bool oldProtocol, const uint32_t ip, bool* mustWait) {
 	Account account(accountDescriptor);
 	account.setProtocolCompat(oldProtocol);
 
@@ -35,9 +36,17 @@ bool IOLoginData::gameWorldAuthentication(const std::string &accountDescriptor, 
 			return false;
 		}
 	} else {
-		if (!account.authenticate(password)) {
+		if (!g_loginAttempts().mayTry(account.getID(), LoginAttempts::now())) {
+			if (mustWait) {
+				*mustWait = true;
+			}
 			return false;
 		}
+		if (!account.authenticate(password)) {
+			g_loginAttempts().wrong(account.getID(), LoginAttempts::now());
+			return false;
+		}
+		g_loginAttempts().right(account.getID(), LoginAttempts::now());
 	}
 
 	if (!g_accountRepository().getCharacterByAccountIdAndName(account.getID(), characterName)) {

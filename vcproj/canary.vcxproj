@@ -15,6 +15,7 @@
     <ClInclude Include="..\src\account\account_definitions.hpp" />
     <ClInclude Include="..\src\account\account_repository.hpp" />
     <ClInclude Include="..\src\account\account_repository_db.hpp" />
+    <ClInclude Include="..\src\account\login_attempts.hpp" />
     <ClInclude Include="..\src\config\configmanager.hpp" />
     <ClInclude Include="..\src\config\config_definitions.hpp" />
     <ClInclude Include="..\src\core.hpp" />

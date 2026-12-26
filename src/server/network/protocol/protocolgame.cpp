@@ -9,6 +9,7 @@
 
 #include "server/network/protocol/protocolgame.hpp"
 
+#include "account/login_attempts.hpp"
 #include "account/account.hpp"
 #include "config/configmanager.hpp"
 #include "core.hpp"
@@ -926,6 +927,9 @@ void ProtocolGame::release() {
 		player = nullptr;
 	} else if (player && player->client == shared_from_this()) {
 		g_livestream().stopBroadcast(player, true);
+		if (!player->isRemoved() && g_game().getPlayerByID(player->getID()) == player) { // still in the game
+			g_loginAttempts().connectionLost(player->getAccountId(), LoginAttempts::now());
+		}
 		player->client.reset();
 		player = nullptr;
 	}
@@ -1421,9 +1425,12 @@ void ProtocolGame::onRecvFirstMessage(NetworkMessage &msg) {
 	}
 
 	uint32_t accountId;
-	if (!IOLoginData::gameWorldAuthentication(accountDescriptor, password, characterName, accountId, oldProtocol, getIP())) {
+	bool mustWait = false;
+	if (!IOLoginData::gameWorldAuthentication(accountDescriptor, password, characterName, accountId, oldProtocol, getIP(), &mustWait)) {
 		ss.str(std::string());
-		if (authType == "session") {
+		if (mustWait) {
+			ss << LoginAttempts::WAIT_TEXT;
+		} else if (authType == "session") {
 			ss << "Your session has expired. Please log in again.";
 		} else { // authType == "password"
 			ss << "Your " << (oldProtocol ? "username" : "email") << " or password is not correct.";

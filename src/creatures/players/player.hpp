@@ -1591,6 +1591,10 @@ public:
 	const std::map<uint16_t, uint32_t> &getActiveFoods() const;
 	bool isFoodActive(uint16_t itemId) const;
 
+	[[nodiscard]] bool hasWalkActionTask() const {
+		return walkTask != nullptr;
+	}
+
 private:
 	friend class PlayerLock;
 	std::mutex mutex;
@@ -1614,9 +1618,6 @@ private:
 	void updateSerenityState();
 
 	void setNextWalkActionTask(const std::shared_ptr<Task> &task);
-	[[nodiscard]] bool hasWalkActionTask() const {
-		return walkTask != nullptr;
-	}
 	void setNextWalkTask(const std::shared_ptr<Task> &task);
 	void setNextActionTask(const std::shared_ptr<Task> &task, bool resetIdleTime = true);
 	void setNextActionPushTask(const std::shared_ptr<Task> &task);

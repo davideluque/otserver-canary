@@ -23,18 +23,26 @@ JOBS = {name.lower(): number for number, name in VOCATIONS.items()}
 SEXES = {"female": 0, "male": 1}
 
 
+def good_account(name):
+    return re.fullmatch(r"[a-z0-9]{3,20}", name) is not None
+
+
+def good_name(name):
+    return re.fullmatch(r"[A-Z][a-z']+( [A-Za-z][a-z']*){0,3}", name) is not None and 3 <= len(name) <= 25
+
+
 def stop(message):
     sys.exit(f"Nothing was made: {message}")
 
 
 def check_account(name):
-    if not re.fullmatch(r"[a-z0-9]{3,20}", name):
+    if not good_account(name):
         stop(f"the account name '{name}' must be 3 to 20 small letters or digits.")
     return name
 
 
 def check_name(name):
-    if not re.fullmatch(r"[A-Z][a-z']+( [A-Za-z][a-z']*){0,3}", name) or not 3 <= len(name) <= 25:
+    if not good_name(name):
         stop(f"the character name '{name}' must be 3 to 25 letters, start with a capital, and have at most 4 words.")
     return name
 

@@ -9,7 +9,12 @@ local known = {}
 for _, part in ipairs(PARTS) do
 	known[part] = true
 end
-local asked, effort = {}, {}
+local asked, effort, saved = {}, {}, {}
+
+-- Another device can take over a character that is still in the game, without a login event. Each connection has its own login time.
+local function listens(player)
+	return asked[player:getGuid()] == player:getLastLoginSaved()
+end
 
 local function answer(player, text)
 	-- Not Player.sendExtendedOpcode: that one answers only clients that call themselves OTClient
@@ -31,24 +36,52 @@ local function tooMuch(player, cost)
 	return mine.used > EFFORT
 end
 
--- Seconds that the food still lasts. Full is 1200 (data/scripts/actions/items/foods.lua); in Tibia a character is hungry while it can still eat.
+-- Seconds that the food still lasts. From 1200 on nothing more can be eaten (data/scripts/actions/items/foods.lua); in Tibia a character is hungry while it can still eat.
 local function sayFood(player)
 	local food = player:getCondition(CONDITION_REGENERATION, CONDITIONID_DEFAULT)
 	answer(player, "food " .. (food and math.floor(food:getTicks() / 1000) or 0))
 end
 
+-- Which parts there are, asked once: a part that isn't there would cost a query each time. Nothing at all when the database can't be read.
+local function partsOf(player)
+	local guid = player:getGuid()
+	if not saved[guid] then
+		local works = db.storeQuery("SELECT 1")
+		if not works then
+			return nil
+		end
+		Result.free(works)
+		saved[guid] = {}
+		for _, part in ipairs(player:kv():scoped("choices"):keys()) do
+			saved[guid][part] = true
+		end
+	end
+	return saved[guid]
+end
+
+-- Number and text; 0 for a part that isn't there, nothing when it can't be read
 local function load(player, part)
-	local number, text = tostring(player:kv():scoped("choices"):get(part) or ""):match("^(%d+) (.*)$")
-	return tonumber(number) or 0, text or ""
+	local parts = partsOf(player)
+	if parts and not parts[part] then
+		return 0, ""
+	end
+	local number, text = tostring(parts and player:kv():scoped("choices"):get(part)):match("^(%d+) (.*)$")
+	return number and tonumber(number), text
 end
 
 local function sendAll(player)
-	asked[player:getGuid()] = true
+	local found = {}
 	for _, part in ipairs(PARTS) do
 		local number, text = load(player, part)
-		if number > 0 then
-			answer(player, string.format("part %s %d %s", part, number, text))
+		if not number then
+			return -- "you have nothing" would make the client send an old copy
+		elseif number > 0 then
+			found[#found + 1] = string.format("part %s %.0f %s", part, number, text)
 		end
+	end
+	asked[player:getGuid()] = player:getLastLoginSaved()
+	for _, text in ipairs(found) do
+		answer(player, text)
 	end
 	sayFood(player)
 	answer(player, "end " .. player:getVocation():getBaseId())
@@ -58,19 +91,23 @@ local function save(player, part, base, text)
 	if tooMuch(player, 1) then
 		return "refused " .. part .. " wait"
 	elseif not known[part] then
-		return "refused " .. part:sub(1, 20) .. " name"
+		return "refused " .. part .. " name"
 	elseif #text > GREATEST then
 		return "refused " .. part .. " size"
 	elseif text:find("[^\32-\126]") then
 		return "refused " .. part .. " text"
 	end
 	local number, current = load(player, part)
-	if tonumber(base) ~= number then
-		return string.format("part %s %d %s", part, number, current) -- another device was faster
+	if not number then
+		return "refused " .. part .. " wait"
+	elseif tonumber(base) ~= number then
+		return string.format("part %s %.0f %s", part, number, current) -- another device was faster
 	end
-	number = math.max(os.time(), number + 1)
-	player:kv():scoped("choices"):set(part, string.format("%d %s", number, text))
-	return string.format("saved %s %d", part, number)
+	-- The clock in thousandths of a second. The limit above keeps it from running ahead, so after a crash no number comes twice
+	number = math.max(os.time() * 1000, number + 1)
+	player:kv():scoped("choices"):set(part, string.format("%.0f %s", number, text))
+	partsOf(player)[part] = true
+	return string.format("saved %s %.0f", part, number)
 end
 
 local choices = CreatureEvent("PlayerChoices")
@@ -85,7 +122,7 @@ function choices.onExtendedOpcode(player, message, text)
 		end
 		return
 	end
-	local part, number, value = text:match("^put (%w+) (%d+) (.*)$")
+	local part, number, value = text:match("^put (%S+) (%d+) (.*)$")
 	if part then
 		answer(player, save(player, part, number, value))
 	end
@@ -96,7 +133,6 @@ choices:register()
 local login = CreatureEvent("PlayerChoicesLogin")
 
 function login.onLogin(player)
-	asked[player:getGuid()] = nil -- perhaps another client this time
 	player:registerEvent("PlayerChoices")
 	return true
 end
@@ -107,7 +143,7 @@ login:register()
 ArdoraSetVocation = ArdoraSetVocation or Player.setVocation -- kept once, also when the scripts are loaded again
 function Player.setVocation(self, ...)
 	local result = ArdoraSetVocation(self, ...)
-	if asked[self:getGuid()] then
+	if listens(self) then
 		answer(self, "vocation " .. self:getVocation():getBaseId())
 	end
 	return result
@@ -117,7 +153,7 @@ end
 ArdoraFeed = ArdoraFeed or Player.feed
 function Player.feed(self, ...)
 	local result = ArdoraFeed(self, ...)
-	if asked[self:getGuid()] then
+	if listens(self) then
 		sayFood(self)
 	end
 	return result

@@ -408,6 +408,8 @@ public:
 	std::shared_ptr<ProtocolGame> getClient() const;
 
 	bool hasSecureMode() const;
+	/** 8.60 has no PvP modes: there, secure mode alone decides whom I may attack. */
+	bool secureModeDecides() const;
 
 	void setParty(std::shared_ptr<Party> newParty);
 	std::shared_ptr<Party> getParty() const;

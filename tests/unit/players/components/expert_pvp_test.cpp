@@ -272,6 +272,48 @@ TEST(ExpertPvpCombatDecisionTest, InvalidModeFailsClosed) {
 	EXPECT_EQ(ExpertPvpDecisionReason::InvalidMode, decision.reason);
 }
 
+TEST(ExpertPvpRefusalTest, SecureModeIsNamedWhenItIsTheReason) {
+	ExpertPvpRelationContext didNothing;
+	didNothing.subjectIsPlayer = true;
+	ExpertPvpRelationContext attackedBefore = didNothing;
+	attackedBefore.directTarget = true;
+	ExpertPvpRelationContext skulled = didNothing;
+	skulled.skulledTarget = true;
+
+	for (const auto &target : { didNothing, attackedBefore, skulled }) {
+		const auto decision = ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, target);
+		ASSERT_FALSE(decision.allowed);
+		EXPECT_EQ(RETURNVALUE_TURNSECUREMODETOATTACKUNMARKEDPLAYERS, ExpertPvp::refusal(decision, true, true));
+		EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, ExpertPvp::refusal(decision, true, false));
+		// the advice helps: this is the mode of an 8.60 player with secure mode off
+		EXPECT_TRUE(ExpertPvp::evaluateCombatAction(PVP_MODE_RED_FIST, ExpertPvpActionKind::DirectAttack, target).allowed);
+	}
+}
+
+TEST(ExpertPvpRefusalTest, SecureModeIsNotBlamedForAnotherReason) {
+	ExpertPvpRelationContext party;
+	party.subjectIsPlayer = true;
+	party.partyAlly = true;
+	const auto ally = ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, party);
+	ASSERT_FALSE(ally.allowed);
+	EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, ExpertPvp::refusal(ally, true, true));
+
+	ExpertPvpRelationContext summon;
+	summon.subjectIsPlayerSummon = true;
+	const auto creature = ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, summon);
+	ASSERT_FALSE(creature.allowed);
+	EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE, ExpertPvp::refusal(creature, false, true));
+}
+
+TEST(ExpertPvpRefusalTest, AnAllowedAttackIsNoError) {
+	ExpertPvpRelationContext attacker;
+	attacker.subjectIsPlayer = true;
+	attacker.directAttacker = true;
+	const auto decision = ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, attacker);
+	ASSERT_TRUE(decision.allowed);
+	EXPECT_EQ(RETURNVALUE_NOERROR, ExpertPvp::refusal(decision, true, true));
+}
+
 TEST(ExpertPvpWalkthroughDecisionTest, NeutralPlayersCanWalkThrough) {
 	ExpertPvpRelationContext context;
 	context.actorGuid = 100;

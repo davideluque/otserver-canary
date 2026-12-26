@@ -10,6 +10,7 @@
 #pragma once
 
 #include "creatures/players/components/pvp/expert_pvp_definitions.hpp"
+#include "items/items_definitions.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <memory>
@@ -40,6 +41,8 @@ public:
 	[[nodiscard]] static ExpertPvpRelationResult classifyRelation(const std::shared_ptr<Player> &actor, const std::shared_ptr<const Creature> &subject);
 	[[nodiscard]] static ExpertPvpRelationResult classifyFieldRelation(const ExpertFieldContext &fieldContext, const std::shared_ptr<Creature> &subject);
 	[[nodiscard]] static ExpertPvpDecision evaluateCombatAction(ExpertPvpActionKind actionKind, const ExpertPvpRelationContext &relationContext);
+	/** What a player reads when an attack is refused; no error when it is allowed. */
+	[[nodiscard]] static ReturnValue refusal(const ExpertPvpDecision &decision, bool targetIsPlayer, bool secureModeDecides);
 	[[nodiscard]] static ExpertPvpDecision evaluateCombatAction(PvpMode_t actorMode, ExpertPvpActionKind actionKind, const ExpertPvpRelationContext &relationContext);
 	[[nodiscard]] static ExpertPvpWalkthroughDecision canWalkThrough(const ExpertPvpRelationContext &relationContext);
 	[[nodiscard]] static ExpertPvpWalkthroughDecision evaluateWalkthrough(const ExpertPvpRelationContext &relationContext);

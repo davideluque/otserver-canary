@@ -1032,6 +1032,11 @@ std::shared_ptr<ProtocolGame> Player::getClient() const {
 	return client;
 }
 
+bool Player::secureModeDecides() const {
+	const auto* profile = client ? client->getProtocolProfile() : nullptr;
+	return secureMode && profile && profile->clientVersion == 860;
+}
+
 bool Player::hasSecureMode() const {
 	return secureMode;
 }

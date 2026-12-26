@@ -105,7 +105,7 @@ The server keeps them for each character, so every device shows the same. Both d
 
 - After a `get`, `vocation <vocation>` comes whenever the vocation changes, until the next login. Vocation: 0 none, 1 sorcerer, 2 druid, 3 paladin, 4 knight, 9 monk. A promoted character has the same number as before.
 - After a `get`, `food <seconds>` comes after every meal too: how long the food still lasts. The client counts down by itself. In today's Tibia the hungry icon shows as long as the character can still eat something; here that is below 1200. One very big meal can give more than that. After a death the food is gone and no message comes: ask again with `get`.
-- Names: `hotkeys`, `preset1` to `preset5`, `phrases`, `markers1` to `markers4`, `fight`.
+- Names: `hotkeys`, `preset1` to `preset5`, `phrases`, `markers1` to `markers4`, `fight`, `letters` (which messages to new players were read).
 - Number: 0 for a part that the server doesn't have yet, otherwise the last one it gave. It always grows and has 13 digits, too many for 32 bits.
 - Text: at most 3,500 bytes, only the ASCII characters from space to `~`. It may be empty.
 - In 10 seconds: at most 20 points. A `put` costs 1, a `get` 5. Too many `put`: `wait`. Too many `get`: no answer. The same two when the database can't be read; then the client keeps its copy and tries again later.

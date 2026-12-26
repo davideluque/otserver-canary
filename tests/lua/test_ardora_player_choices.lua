@@ -103,7 +103,7 @@ end
 equal("", says(anna, "get", 1), "other numbers of this message aren't ours")
 
 now = 3000
-local parts = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight" }
+local parts = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight", "letters" }
 says(bert, "get")
 for _, part in ipairs(parts) do equal("2 saved " .. part .. " 3000000", says(bert, "put " .. part .. " 0 x"), "a new player's client sends all parts at once") end
 local refused

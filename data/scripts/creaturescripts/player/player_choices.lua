@@ -3,7 +3,7 @@
 local MESSAGE = 70 -- our number inside the 0x32 message
 local GREATEST = 3500 -- bytes; the server closes a connection that sends more than 4096 at once
 local EFFORT, SECONDS, ASKING = 20, 10, 5 -- a player may do this much in this time: a save counts 1, asking for everything 5
-local PARTS = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight" }
+local PARTS = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight", "letters" }
 
 local known = {}
 for _, part in ipairs(PARTS) do

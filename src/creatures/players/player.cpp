@@ -7297,7 +7297,7 @@ void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked) {
 
 	for (const auto &kill : unjustifiedKills) {
 		const auto diff = time(nullptr) - kill.time;
-		if (diff <= 4 * 60 * 60) {
+		if (diff <= 24 * 60 * 60) {
 			dayKills += 1;
 		}
 		if (diff <= 7 * 24 * 60 * 60) {

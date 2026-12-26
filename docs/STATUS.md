@@ -50,6 +50,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | Too many wrong passwords for an account make it wait a few seconds | `login_attempts.hpp`, a few lines in `iologindata.cpp`, `protocollogin.cpp`, `protocolgame.cpp` | Guessing passwords becomes very slow, and the right player still gets in (#67) |
 | Lua's memory is cleaned in small slices | `lua_environment.cpp`, one line in `game.cpp` | The game stopped for 0.1 s every 10 minutes (#65) |
 | A refused step does not cost the time of a whole step | `creature.cpp`, one line in `player.hpp` | In a crowd the character stood still for up to a second (#65) |
+| Three unjustified kills within 24 hours bring the red skull, six the black one | one number in `player.cpp` | Canary counted only 4 hours (#88) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

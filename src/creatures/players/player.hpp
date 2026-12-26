@@ -1958,6 +1958,7 @@ private:
 	friend class IOLoginData;
 	friend class ProtocolGame;
 	friend class SkillAdvanceGameEventTest;
+	friend class SkullDayTest;
 	friend class MoveEvent;
 	friend class BedItem;
 	friend class PlayerWheel;

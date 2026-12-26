@@ -4,9 +4,10 @@
 new-account <account>                                   asks for the password (or reads it from its input)
 new-character <account> "<Name>" <male|female>          level 1, no vocation, in Rookgaard: to the Oracle at level 8
 new-password <account>                                  asks for the new password of an account that is there
-lock <account> [...] | lock everyone-but <account> [...]  shows them and asks; then random passwords that nobody knows. Characters stay
+lock <account> [...]                                    shows them and asks; then random passwords that nobody knows. Characters stay
 new-bots <list> <output>                                level 8 or more, with new random passwords, written only to <output>
   list: account, character, sex, vocation, town, level, with tabs between them
+lock-all                                                the same for all, without asking: only "ardora move-in" does it
 bot-passwords <output> <account> [...]                  new random passwords for bots that are there, written only to <output>
 """
 import getpass
@@ -143,14 +144,10 @@ def main():
             need_accounts([account])
             run(password_sql(account, new_password()))
             print(f"Account '{account}' has the new password. Who is in the game with it stays there until they log out.")
-        case ["lock", *accounts] if accounts and accounts != ["everyone-but"]:
-            kept = accounts[1:] if accounts[0] == "everyone-but" else []
-            need_accounts(kept or accounts)
-            if kept:
-                accounts = [name for name in run("SELECT name FROM accounts ORDER BY id;") if name not in kept]
+        case ["lock", *accounts] if accounts:
             need_accounts(accounts)
             if OWNER in accounts and len(accounts) > 1:
-                stop(f"'{OWNER}' is the owner's own account. Keep it, or lock it alone.")
+                stop(f"'{OWNER}' is the owner's own account. Leave it out, or lock it alone.")
             print("Nobody can log in with these accounts after this. Their characters stay.\n")
             for name in accounts:
                 print("\n".join(run("SELECT CONCAT('  ',a.name,': ',IFNULL(GROUP_CONCAT(CONCAT(p.name,' (level ',p.level,')') ORDER BY p.id SEPARATOR ', '),'no characters'),"
@@ -162,8 +159,10 @@ def main():
                 stop("you did not agree.")
             run("\n".join(["START TRANSACTION;", *(password_sql(name, secrets.token_urlsafe(18)) for name in accounts), "COMMIT;"]))
             print(f"\nLocked: {len(accounts)}. To open one again: new-password.")
-            if kept:
-                print(f"STILL OPEN, with the password they had: {', '.join(kept)}. Give each a new one: new-password.")
+        case ["lock-all"]:
+            accounts = run("SELECT name FROM accounts ORDER BY id;")
+            need_accounts(accounts)
+            run("\n".join(["START TRANSACTION;", *(password_sql(name, secrets.token_urlsafe(18)) for name in accounts), "COMMIT;"]))
         case ["new-bots", source, output]:
             towns = {name.lower(): int(number) for number, name in (line.split("\t") for line in run("SELECT id,name FROM towns;"))}
             rows, sql = [], ["START TRANSACTION;"]

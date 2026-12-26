@@ -55,17 +55,11 @@ unlocked() { # what, answer, accounts: nothing may change
   expect "passwords after: $what" "$old1 $old2 $owner" "$(hash_of robot1) $(hash_of gm) $(hash_of owner)"
 }
 unlocked "an account that is not there" yes robot1 nobody; unlocked "the owner in a list" yes robot1 owner; unlocked "a plain yes for the owner" yes owner
-unlocked "everyone, the owner too" yes everyone-but friend; unlocked "everyone but nobody" yes everyone-but; unlocked "everyone but a wrong name" yes everyone-but owner nobody
 for answer in "" no y Yes; do unlocked "the answer '$answer'" "$answer" robot1 gm; done
 people lock robot1 gm <<<"yes" >"$folder/said"
 grep -q 'robot1: Robo One (level 20)' "$folder/said" && grep -q 'gm: Ardora Tester' "$folder/said" || { echo "FAILED: the list does not show the characters" >&2; exit 1; }
 [ "$(hash_of robot1)" != "$old1" ] && [ "$(hash_of gm)" != "$old2" ] && [ "$(hash_of gm)" != "$(hash_of robot1)" ] || { echo "FAILED: locked accounts keep a password" >&2; exit 1; }
 expect "other accounts after that" "$before" "$(others)"
-number=$(sql <<<"SELECT COUNT(*), SUM(id) FROM accounts"); people lock everyone-but owner friend <<<"yes" >"$folder/said"
-expect "accounts after locking everyone but two" "$number" "$(sql <<<"SELECT COUNT(*), SUM(id) FROM accounts")"
-expect "different passwords, one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT COUNT(DISTINCT password) FROM accounts")"
-expect "the two that stay open" "$owner $(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of owner) $(hash_of friend)"
-grep -q 'STILL OPEN.*owner, friend' "$folder/said" || { echo "FAILED: it does not say who is still open" >&2; exit 1; }
 # Bots that came along: new passwords, only in a file
 kept=$(sql <<<"SELECT SUM(CRC32(CONCAT(id,name,password))) FROM accounts WHERE name NOT IN ('robot1','robot2')")
 people bot-passwords "$folder/moved" robot1 robot2 >"$folder/said"
@@ -78,11 +72,17 @@ expect "their passwords" "$(sql <<<"SELECT CONCAT(name,' ',password) FROM accoun
 now=$(hash_of robot1); refused bot-passwords "$folder/moved" robot1; refused bot-passwords "$folder/other" robot1 nobody; refused bot-passwords "$folder/other" owner robot1; refused bot-passwords "$folder/other"
 expect "after refusals" "$now $kept no" "$(hash_of robot1) $(sql <<<"SELECT SUM(CRC32(CONCAT(id,name,password))) FROM accounts WHERE name NOT IN ('robot1','robot2')") $([ -e "$folder/other" ] && echo yes || echo no)"
 people lock owner <<<"lock owner" >/dev/null; [ "$(hash_of owner)" != "$owner" ] || { echo "FAILED: the owner's account cannot be locked on purpose" >&2; exit 1; }
+# After a move: every password is replaced, nothing else
+all() { sql <<<"SELECT COUNT(*), SUM(CRC32(CONCAT_WS('|',id,name,type,creation))) FROM accounts"; }
+number=$(all); sql <<<"SELECT password FROM accounts" >"$folder/old"; people lock-all >/dev/null
+expect "accounts after a move" "$number" "$(all)"; expect "old passwords after a move" 0 "$(sql <<<"SELECT password FROM accounts" | grep -cFf "$folder/old" || true)"
+expect "a different one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT COUNT(DISTINCT password) FROM accounts")"
 rm -r "$folder"
 # The list of contents: the same after a backup and a restore, another one after any change.
 contents() { bash "$repo/ardora/scripts/contents.sh" docker exec -i "$name" mariadb -uroot "$1"; }
 contents ardora >/tmp/contents-$$; docker exec "$name" sh -c 'mariadb -uroot -e "CREATE DATABASE moved"; mariadb-dump -uroot --routines --triggers ardora | mariadb -uroot moved'
 expect "contents after a move" "$(cat /tmp/contents-$$)" "$(contents moved)"
 sql <<<"UPDATE moved.players SET soul=soul+1 WHERE name='Anna Bell'"
-expect "tables that differ after a change" players "$(diff /tmp/contents-$$ <(contents moved) | awk '/^>/ {print $2}')"; rm /tmp/contents-$$
+expect "tables that differ after a change" players "$(diff /tmp/contents-$$ <(contents moved) | awk '/^>/ {print $2}')"; docker exec "$name" mariadb -uroot moved -e "DROP TRIGGER oncreate_accounts"
+expect "a trigger that did not come along" "players trigger:oncreate_accounts" "$(diff /tmp/contents-$$ <(contents moved) | awk '/^[<>]/ {print $2}' | sort -u | xargs)"; rm /tmp/contents-$$
 echo "database: ok"

@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 022
 root=/srv/ardora backups=/var/backups/ardora
+copy_key=/var/lib/ardora-copy/.ssh/authorized_keys # the other computer that may fetch backups
 map_url=https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
 map_sha=a80de1dda6a9aca3956a9d5b7fb2e0caebb451570d26853fc21beb40d5f31da2
 packages=https://github.com/davideluque/otserver-canary/releases/download
@@ -15,7 +16,7 @@ usage: sudo ardora <command>
   new-account <account>                            an account; asks for the password
   new-character <account> "<Name>" <male|female>   a level 1 character in Rookgaard
   new-password <account>                           a new password for an account that is there
-  lock <account> [...] | everyone-but <account> [...]   shows them and asks; then nobody can log in with them. Characters stay
+  lock <account> [...]                             shows them and asks; then nobody can log in with them. Characters stay
   signup on | off                                  may friends make their own account on the website
   new-bots <list> <output>                         accounts for the bots, see their guide
   bot-passwords <output> <account> [...]           new passwords for bots that came along, written only to that file
@@ -24,7 +25,7 @@ usage: sudo ardora <command>
   newest-backup                                    writes the newest one out, to keep it on another computer; refuses one that is too old
   problems                                         says what is wrong, and nothing if all is well (shown when you log in)
   restore <file> [stopped]                         put a backup back (saves the current state first); "stopped": do not start the game yet
-  move-in <folder>                                 everything from the trial server, made there with "ardora/server.sh move-out"
+  move-in <folder>                                 everything from the trial server, made there with "ardora/server.sh move-out". All passwords become new
   backup-login <public key> | off                  a login for another computer that can only fetch the newest backup
   contents                                         every table with its rows and a checksum, to compare two machines
   update <version> <sha256>                        download, check and start a new version; goes back by itself if it does not start
@@ -54,7 +55,9 @@ start_signup() { systemctl restart ardora-signup || echo "the game runs, but nob
 start_game() { systemctl reset-failed ardora 2>/dev/null || true; systemctl start ardora && wait_online; }
 alone() { exec 9>/run/ardora.lock; flock -w 900 9 || stop "another backup, restore or update is still running"; }
 db_version() { local v; v=$(mariadb -N ardora -e "SELECT value FROM server_config WHERE config='db_version'") && [ -n "$v" ] && echo "$v"; }
-whole() { gzip -t "$1" 2>/dev/null && gunzip -c "$1" | tail -n 1 | grep -q '^-- Dump completed'; } # the last line of a finished backup
+whole() { # a finished backup: the two tables that matter most, and the last line
+  gzip -t "$1" 2>/dev/null && [ "$(gunzip -c "$1" | grep -acE '^(CREATE TABLE `(accounts|players)`|-- Dump completed)')" = 3 ]
+}
 dump() { # the file's name is in $saved. Never inside $( ): there, a failure would go unseen
   umask 077; saved=$backups/$1-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
   mariadb-dump --single-transaction --routines --triggers ardora | gzip >"$saved.part" || stop "the backup failed. Nothing was changed"
@@ -108,9 +111,9 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     signup_state
     newest=$(newest_backup)
     if [ -z "$newest" ]; then echo "backup               NONE YET"; else echo "newest backup        $(hours "$newest") hours old"; fi
-    if [ -e $backups/last-copy ]; then echo "copied elsewhere     $(hours $backups/last-copy) hours ago"; else echo "copied elsewhere     never"; fi
+    if [ -e $backups/last-copy ]; then echo "last fetched         $(hours $backups/last-copy) hours ago, by another computer"; else echo "last fetched         never by another computer"; fi
     ardora_problems=$(bash "$0" problems); [ -z "$ardora_problems" ] || printf '\n%s\n' "$ardora_problems" ;;
-  start) systemctl start mariadb ardora ardora-api; wait_online; start_signup ;;
+  start) systemctl enable -q ardora; systemctl start mariadb ardora ardora-api; wait_online; start_signup ;;
   stop) systemctl stop ardora; echo "the game is stopped" ;;
   restart) systemctl restart ardora; wait_online ;;
   wait) wait_online ;;
@@ -138,7 +141,10 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     if [ -z "$newest" ]; then echo "ARDORA: there is NO BACKUP: sudo ardora backup"
     elif ! whole "$newest"; then echo "ARDORA: the newest backup is DAMAGED: sudo ardora backup"
     elif [ "$(hours "$newest")" -ge 26 ]; then echo "ARDORA: the newest backup is $(hours "$newest") hours old: sudo ardora backup"; fi
-    if [ -e $backups/last-copy ] && [ "$(hours $backups/last-copy)" -ge 72 ]; then echo "ARDORA: no other computer has fetched a backup for $(hours $backups/last-copy) hours"; fi
+    if [ -e $copy_key ]; then # from the day it was let in, or from its last visit
+      last=$copy_key; [ ! -e $backups/last-copy ] || last=$backups/last-copy
+      [ "$(hours $last)" -lt 72 ] || echo "ARDORA: no other computer has fetched a backup for $(hours $last) hours"
+    fi
     [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk" ;;
   restore)
     file=$(realpath -e -- "${1:?which backup? See: sudo ardora backups}"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
@@ -146,13 +152,19 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     put_back "$file"; systemctl restart ardora-api
     if [ "${2:-}" = stopped ]; then echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
   move-in)
-    folder=$(realpath -e -- "${1:?folder}"); [ -s "$folder/move.sql.gz" ] && [ -s "$folder/move.txt" ] || stop "$folder does not hold move.sql.gz and move.txt"
+    folder=$(realpath -e -- "${1:?folder}"); for file in move.sql.gz move.txt history.sqlite; do [ -s "$folder/$file" ] || stop "$folder does not hold $file"; done
+    whole "$folder/move.sql.gz" || stop "$folder/move.sql.gz is not complete. Nothing was changed"
     here=$(mariadb -N ardora -e "SELECT IFNULL(GROUP_CONCAT(name ORDER BY id SEPARATOR ', '),'') FROM accounts") || stop "the database does not answer"
     if [ -n "$here" ]; then
       echo "These accounts are on this machine now and would be replaced, with their characters: $here"; echo -n "Type 'yes' to go on: "
       read -r answer || true; [ "$answer" = yes ] || stop "nothing was changed"
     fi
-    bash "$0" restore "$folder/move.sql.gz" stopped; now=$(mktemp); bash $root/current/ardora/scripts/contents.sh mariadb ardora >"$now"
+    # Not even a reboot may start the game before all is well: "ardora start" switches that on again.
+    alone; systemctl disable -q ardora; systemctl stop ardora ardora-signup ardora-api; dump before-restore; echo "saved the current state: $saved"
+    put_back "$folder/move.sql.gz"; now=$(mktemp); bash $root/current/ardora/scripts/contents.sh mariadb ardora >"$now"
+    people lock-all # no password from the old machine may ever work here, and none comes back with a backup from here
+    python3 -I $root/current/ardora/scripts/history.py put "$folder/history.sqlite" /var/lib/ardora-api/api.sqlite /var/lib/ardora/events
+    chown ardora_api: /var/lib/ardora-api/api.sqlite; systemctl start ardora-api
     if ! diff "$folder/move.txt" "$now" >"$now.diff"; then
       echo "NOT the same as on the old machine. These tables differ: $(awk '/^[<>]/ {print $2}' "$now.diff" | sort -u | xargs)"
       echo "Nothing is lost: the old machine still has everything, and the game here stays stopped. What to do:"
@@ -161,16 +173,18 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       echo "     Keep $folder and the text above, and have it looked at. Do not start the game here."
       exit 1
     fi
-    echo "the same: all $(wc -l <"$now") tables, line by line. Now the passwords: sudo ardora lock everyone-but owner" ;;
+    dump moved; echo "the same: all $(grep -vc '^trigger:' "$now") tables, line by line. A backup of it: $saved"
+    echo "No old password works any more. Now yours: sudo ardora new-password owner" ;;
   backup-login)
-    home=/var/lib/ardora-copy rule=/etc/sudoers.d/ardora-copy
-    if [ "${1:-}" = off ]; then rm -f $rule $home/.ssh/authorized_keys; echo "no other computer can fetch backups"; exit 0; fi
+    home=${copy_key%/.ssh/*} rule=/etc/sudoers.d/ardora-copy
+    if [ "${1:-}" = off ]; then rm -f $rule $copy_key $backups/last-copy; echo "no other computer can fetch backups"; exit 0; fi
     key="$*"; [[ $key =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp[0-9]+)\ [A-Za-z0-9+/=]+(\ [A-Za-z0-9@._-]*)?$ ]] && ssh-keygen -lf - <<<"$key" >/dev/null || stop "that is not a public key. It is the one line in the file that ends in .pub"
     id ardora_copy >/dev/null 2>&1 || useradd --system --home-dir $home --shell /bin/sh ardora_copy
+    [ "$(getent passwd ardora_copy | cut -d: -f6)" = $home ] || stop "this machine already has another user with the name ardora_copy. Nothing was changed"
     usermod -p '*' ardora_copy # no password at all, only the key
     install -d -m 755 $home $home/.ssh # belongs to root: the login cannot change its own rights
     echo "ardora_copy ALL=(root) NOPASSWD: /usr/local/sbin/ardora newest-backup" >$rule.new; chmod 440 $rule.new; visudo -cqf $rule.new || stop "sudo does not accept the rule"
-    mv $rule.new $rule; echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >$home/.ssh/authorized_keys
+    mv $rule.new $rule; echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >$copy_key
     echo "the computer with this key can fetch the newest backup as ardora_copy, and do nothing else" ;;
   contents) bash $root/current/ardora/scripts/contents.sh mariadb ardora ;;
   unpack) unpack "$1" ;;

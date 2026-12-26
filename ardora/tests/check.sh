@@ -18,6 +18,7 @@ copy=$!
 python3 -I ardora/tests/messages.py check docs/ardora/messages
 python3 -I ardora/api/examples.py --check
 python3 -I ardora/tests/api_test.py 2>&1 | tail -1
+python3 -I ardora/tests/history_test.py 2>&1 | tail -1
 wait $settings; wait $database; wait $copy
 wait $signup || { echo "accounts on the website: FAILED, see bash ardora/tests/signup_test.sh"; exit 1; }
 echo "all quick tests passed"

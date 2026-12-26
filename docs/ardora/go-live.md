@@ -54,7 +54,7 @@ Only if you want to keep them; otherwise go to step 3. **Do it before you make a
 
 If bots play on the old machine, stop them first and wait until they are logged out, so that their memory and their characters fit together.
 
-On the old machine, in the server's folder and with nobody in the game. It stops the game there and writes two files:
+On the old machine, in the server's folder and with nobody in the game. It stops the game there and writes three files: the database, a list of what is in it, and the dashboard's history.
 
 ```sh
 ardora/server.sh move-out ~/move
@@ -72,18 +72,16 @@ sudo ardora move-in ~/move
 
 **Going back** is always possible: `sudo ardora stop` here, `ardora/server.sh start` there. The old world is then exactly as it was at `move-out`, with the old passwords. **What was played on the new machine since then is not in it.** Those hours stay in the new machine's backups, but the two worlds cannot be joined.
 
-**Now the passwords, before the game starts.** No simple or old password may come along. Close every account except your own. The command shows them with their characters and asks before it does anything. After it nobody can log in with them; their characters stay.
+**Now the passwords.** No simple or old password may come along, so `move-in` has just replaced every one with a random password that nobody knows. The characters are not touched. Give your own account a new one, and start the game:
 
 ```sh
-sudo ardora lock everyone-but owner
 sudo ardora new-password owner
-```
-
-`owner` is your account from the trial server. If a friend's account came along too, give it a new password in the same way, and tell it to your friend. Then start the game:
-
-```sh
 sudo ardora start
 ```
+
+`owner` is your account from the trial server. A friend's account gets a new password in the same way; tell it to your friend. The bots get theirs in step 6. All others, such as the game master `gm`, stay closed until you do that for them.
+
+When you can play, delete the folder on the new machine, because the old passwords are in it: `rm -r ~/move`. The old machine still has it.
 
 ## 3. Your account
 
@@ -201,14 +199,13 @@ ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/ardora_copy && cat ~/.ssh/ardora_copy.p
 sudo ardora backup-login "ssh-ed25519 AAAA... name"
 ```
 
-**On the other computer again.** The first line asks once whether you know this server; answer `yes`. It then says what it may not do, or shows unreadable signs: that is fine.
+**On the other computer again,** say once that you know this server: answer `yes`. The unreadable signs are thrown away.
 
 ```sh
 ssh -i ~/.ssh/ardora_copy ardora_copy@game.example > /dev/null
-ssh -i ~/.ssh/ardora_copy ardora_copy@game.example | gzip -t && echo fine
 ```
 
-Then take the file `copy-backup.sh` from the package's folder `ardora/live` to that computer, for example with `scp ubuntu@game.example:/srv/ardora/current/ardora/live/copy-backup.sh ~/`, and try it:
+Put the file [`copy-backup.sh`](../../ardora/live/copy-backup.sh) from this repository into the home folder there, and try it:
 
 ```sh
 sh ~/copy-backup.sh ardora_copy@game.example ~/ArdoraBackups -i ~/.ssh/ardora_copy

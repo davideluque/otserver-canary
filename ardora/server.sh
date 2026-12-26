@@ -89,7 +89,11 @@ case $cmd in
   sql) sql "$@" ;;
   move-out)
     folder=$(realpath -m -- "${1:?folder}"); umask 077; mkdir -p "$folder"; [ -z "$(ls -A "$folder")" ] || { echo "$folder is not empty" >&2; exit 1; }
-    compose stop -t 120 server; dump "$folder/move.sql.gz"; bash "$repo/ardora/scripts/contents.sh" bash "$repo/ardora/server.sh" sql >"$folder/move.txt"
+    compose stop -t 300 server; game=$(compose ps -aq server)
+    [ -n "$game" ] && [ "$(docker inspect -f '{{.State.ExitCode}}' "$game")" = 0 ] || { echo "The game did not end by itself, so the last minutes may not be saved. Start it (ardora/server.sh start), wait until it is up, and do this again." >&2; exit 1; }
+    compose up -d --wait db; compose up -d api
+    dump "$folder/move.sql.gz"; bash "$repo/ardora/scripts/contents.sh" bash "$repo/ardora/server.sh" sql >"$folder/move.txt"
+    python3 -I "$repo/ardora/scripts/history.py" save "$ARDORA_HOME/api/api.sqlite" "$ARDORA_HOME/events" "$folder/history.sqlite"
     echo "ready: $folder. The game is stopped, so nothing changes any more. To play here again: ardora/server.sh start" ;;
   contents) bash "$repo/ardora/scripts/contents.sh" bash "$repo/ardora/server.sh" sql ;;
   backup) dump "$(realpath -m -- "${1:-$ARDORA_HOME/backup/manual-$(date -u +%Y%m%dT%H%M%SZ).sql.gz}")" ;;

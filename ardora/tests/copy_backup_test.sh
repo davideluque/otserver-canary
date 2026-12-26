@@ -6,7 +6,7 @@ docker run --rm -i --network none --cap-drop=ALL --user 1000:1000 --memory=128m 
 set -euo pipefail
 export HOME=/home/me PATH=/home/me/bin:$PATH; mkdir -p ~/Desktop ~/bin; cd ~
 printf '#!/bin/sh\necho "$*" >~/asked\n[ -e "$HOME/source" ] || { echo "ssh: no route to host" >&2; exit 255; }\ncat ~/source; exit $(cat ~/code 2>/dev/null || echo 0)\n' >bin/ssh; chmod +x bin/ssh
-body() { seq "$1" 20000; echo "-- Dump completed on 2026-12-26"; }
+body() { printf 'CREATE TABLE `%s` (\n' accounts players; seq "$1" 20000; echo "-- Dump completed on 2026-12-26"; }
 body 1 | gzip >one; body 2 | gzip >two; note=Desktop/ARDORA-BACKUP-FAILED.txt; copy=ArdoraBackups/ardora-$(date +%F).sql.gz
 fail() { echo "FAILED: $*" >&2; exit 1; }
 good() { sh /repo/ardora/live/copy-backup.sh me@server >/dev/null || fail "$1: no copy"; cmp -s source "$copy" || fail "$1: another file"; [ ! -e $note ] || fail "$1: the note is still there"; }
@@ -16,6 +16,7 @@ rm source; bad "no connection" "no route to host"
 head -c 20000 one >source; bad "cut off" "damaged"
 { head -c -4 two; printf 'xxxx'; } >source; bad "damaged at the very end" "damaged"
 seq 100 | gzip >source; bad "a dump without its end" "not a whole backup"
+echo "-- Dump completed on 2026-12-26" | gzip >source; bad "a dump with nothing in it" "not a whole backup"
 cp two source; echo 1 >code; bad "the server says no" "No good backup"; rm code
 chmod 500 ArdoraBackups; bad "a folder that cannot be written" "cannot write"; chmod 700 ArdoraBackups
 cp one source; good "it works again"; [ -z "$(ls -A ArdoraBackups | grep '^\.new' || true)" ] || fail "half files are left"

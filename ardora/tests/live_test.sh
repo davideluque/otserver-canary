@@ -24,7 +24,7 @@ work=$(mktemp -d); mkdir "$work/www"; tar -xzf "$package" -C "$work"
 first=$(basename "$(echo "$work"/ardora-*)"); first=${first#ardora-} second=2099.01.01-2 broken=2099.01.01-3
 for v in $second $broken; do
   cp -r "$work/ardora-$first" "$work/ardora-$v"; sed -i "s/^[^ ]*/$v/" "$work/ardora-$v/version.txt"
-  [ $v = $second ] || cp "$(command -v false)" "$work/ardora-$v/canary" # a program that ends at once
+  [ $v = $second ] || cp "$(type -P false)" "$work/ardora-$v/canary" # a program that ends at once
   mkdir "$work/www/live-$v"; tar -C "$work" -czf "$work/www/live-$v/ardora-$v-$(uname -m).tar.gz" "ardora-$v"
 done
 sum() { sha256sum "$work/www/live-$1/"*.gz | cut -d' ' -f1; }
@@ -111,12 +111,14 @@ login() { ssh -i /root/.ssh/ardora_copy -o StrictHostKeyChecking=accept-new -o B
 refused "the key before it is let in" "permission denied" login ardora_copy@127.0.0.1
 refused "nonsense instead of a key" "not a public key" ardora backup-login 'command="sh" ssh-ed25519 AAAA'
 ardora backup-login "$(cat /root/.ssh/ardora_copy.pub)"
-login ardora_copy@127.0.0.1 | gzip -t; echo "ok: it fetches the backup"
-login ardora_copy@127.0.0.1 "cat /etc/passwd" >/tmp/got; gzip -t /tmp/got; echo "ok: whatever it asks for, it gets only the backup"
+newest=$(ls -t /var/backups/ardora/*.gz | head -1)
+login ardora_copy@127.0.0.1 >/tmp/got; cmp /tmp/got "$newest"; echo "ok: it fetches the newest backup"
+login ardora_copy@127.0.0.1 "cat /etc/passwd" >/tmp/got; cmp /tmp/got "$newest"; echo "ok: whatever it asks for, it gets only the backup"
 refused "a tunnel through that login" "prohibited\|refused\|failed" login -o ExitOnForwardFailure=yes -N -R 9999:127.0.0.1:7171 ardora_copy@127.0.0.1
 refused "more rights with sudo" "password\|not allowed" as ardora_copy sudo -n /usr/local/sbin/ardora backup
 copy() { sh /srv/ardora/current/ardora/live/copy-backup.sh ardora_copy@127.0.0.1 /root/copies -i /root/.ssh/ardora_copy; }
-copy; expect "copies on the other computer" 1 "$(find /root/copies -name 'ardora-*.sql.gz' | wc -l)"
+rm -f /var/backups/ardora/last-copy; touch -d '4 days ago' /var/lib/ardora-copy/.ssh/authorized_keys; expect "when nobody ever fetched one" 1 "$(seen | grep -c 'no other computer')"
+copy; cmp /root/copies/ardora-*.sql.gz "$newest"; echo "ok: the copy is the newest backup"
 touch -d '4 days ago' /var/backups/ardora/last-copy; expect "when nobody fetches any more" 1 "$(seen | grep -c 'no other computer')"
 copy; expect "and when somebody does again" "" "$(seen)"
 ardora backup-login off; refused "copying after it is switched off" "permission denied" copy
@@ -124,13 +126,19 @@ expect "note on the other computer" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAIL
 
 step "everything moves to a new machine" # this one plays both here too
 systemctl stop ardora ardora-signup; mkdir /root/move; ardora backup move >/dev/null; mv /var/backups/ardora/move-*.gz /root/move/move.sql.gz; ardora contents >/root/move/move.txt
+history=/srv/ardora/current/ardora/scripts/history.py; python3 -I $history save /var/lib/ardora-api/api.sqlite /var/lib/ardora/events /root/move/history.sqlite
 one "DELETE FROM accounts WHERE name='anna'"; refused "a move without a clear yes" "nothing was changed" ardora move-in /root/move <<<"no"
+mkdir /root/bad; cp /root/move/* /root/bad/; sed -i 's/^accounts .*/accounts 1 2/' /root/bad/move.txt
+refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/bad <<<"yes"
+expect "the game after such a move, also after a reboot" "inactive disabled" "$(systemctl is-active ardora || true) $(systemctl is-enabled ardora || true)"
 ardora move-in /root/move <<<"yes" | grep "the same: all"
-sed -i 's/^accounts .*/accounts 1 2/' /root/move/move.txt; refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/move <<<"yes"
-expect "the game after such a move" inactive "$(systemctl is-active ardora || true)"
-ardora start; expect "playing after the move" "Anna Bell was in the world" "$(plays)"
-ardora lock everyone-but anna <<<"yes"; refused "a locked account" "password is not correct" python3 -I "$tests/login.py" 7171 ben <<<"Lamp-river-43"
-expect "the one that stayed open" "Anna Bell was in the world" "$(plays)"
+expect "the first backup after it has the characters" 1 "$(ardora newest-backup | gunzip | grep -c "INSERT INTO .players. .*Anna Bell")"
+ardora start; expect "after a reboot" enabled "$(systemctl is-enabled ardora)"
+refused "the password from the old machine" "password is not correct" plays
+ardora new-password anna <<<"Lamp-river-42" >/dev/null
+expect "playing after the move" "Anna Bell was in the world" "$(plays)"
+expect "the friend is still there" "Ben Friend" "$(one "SELECT p.name FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.name='ben'")"
+refused "the friend's old password" "password is not correct" python3 -I "$tests/login.py" 7171 ben <<<"Lamp-river-43"
 ardora bot-passwords /root/moved-bots.json ben >/tmp/said; expect "file with the bots' new passwords" 600 "$(stat -c %a /root/moved-bots.json)"
 bot() { python3 -I -c 'import json; print(json.load(open("/root/moved-bots.json"))[0]["'"$1"'"])'; }
 python3 -I "$tests/login.py" 7171 ben <<<"$(bot password)" >/dev/null; echo "ok: a bot that came along can log in again"

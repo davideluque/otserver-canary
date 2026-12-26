@@ -2,6 +2,9 @@
 # Quick tests, under a minute. The C++ tests are 'ardora/server.sh test'.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Only our own workflows: Canary's publish packages, change pull requests and answer issues by themselves
+foreign=$(git ls-files .github/workflows | grep -v '/ardora-' || true)
+[ -z "$foreign" ] || { echo "not ours, remove them (docs/ardora/server.md, Taking an update from Canary):"; echo "$foreign"; exit 1; }
 for f in ardora/server.sh ardora/*/*.sh; do bash -n "$f"; done
 docker run --rm --network none --cap-drop=ALL --memory=256m -v "$PWD:/repo:ro" -w /repo ardora-runtime:1 sh -c 'luajit ardora/tests/settings_test.lua && for t in tests/lua/test_ardora_*.lua; do [ ! -e "$t" ] || luajit "$t" || exit 1; done' &
 settings=$!

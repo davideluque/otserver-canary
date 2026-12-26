@@ -118,8 +118,8 @@ Checked without a reboot: these settings, and a server that starts before its da
 
 ## Taking an update from Canary
 
-1. Bring `main` up to Canary's `main`. It must be a plain fast-forward.
-2. Make a branch from `ardora` and merge the commit you want.
+1. `git fetch https://github.com/opentibiabr/canary.git main`. Do not push to our `main` and push no version tags: either would start Canary's own workflows, which build for hours and publish packages.
+2. Make a branch from `ardora` and merge the commit you want (`git merge FETCH_HEAD`). Canary's workflows come back with it. Take them out again: `git ls-files .github/workflows | grep -v /ardora- | xargs -r git rm -qf`. `ardora/server.sh check` complains if one is left.
 3. Read what changed in `protocolgame.cpp` and `schema.sql`. If Canary fixed one of our changes itself, drop ours.
 4. `ardora/server.sh check`, `ardora/server.sh test`, then build, `ardora/tests/house_items_test.sh`, and log in with 8.60 and 15.25.
 5. Back up. Then merge, deploy and restart. Canary updates the database itself, so going back needs the backup.

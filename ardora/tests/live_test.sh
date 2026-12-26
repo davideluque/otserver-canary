@@ -35,7 +35,9 @@ step "install"
 bash "$work/ardora-$first/ardora/live/install.sh"
 expect "version" "$first" "$(running)"
 for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
-ss -Hltnp >/tmp/ports; expect "ports of the game, only on this machine" "$(printf '127.0.0.1:%s ' 7171 7172 7173 7174 7175 | xargs)" "$(awk '/"canary"/ {print $4}' /tmp/ports | sort -u | xargs)"
+# Asked as each program's own user: in a container, root may not see whose port it is
+for user in tibia mysql ardora_api ardora_signup; do as $user ss -Hltnp | grep users: || true; done >/tmp/ports
+expect "ports of the game, only on this machine" "$(printf '127.0.0.1:%s ' 7171 7172 7173 7174 7175 | xargs)" "$(awk '/"canary"/ {print $4}' /tmp/ports | sort -u | xargs)"
 expect "ports of the database" "" "$(awk '/mariadbd/ {print $4}' /tmp/ports)"
 expect "port of the API" "127.0.0.1:7180" "$(awk '/pid='"$(systemctl show -P MainPID ardora-api)"',/ {print $4}' /tmp/ports)"
 expect "port of the account service" "127.0.0.1:7190" "$(awk '/pid='"$(systemctl show -P MainPID ardora-signup)"',/ {print $4}' /tmp/ports)"

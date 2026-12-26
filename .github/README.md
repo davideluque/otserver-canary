@@ -12,7 +12,7 @@ This repository is the game server. It is [Canary](https://github.com/opentibiab
 
 ## Start it on your own machine
 
-You need Linux with Docker, `rsync` and Python 3, about 10 GB of free disk, and the map from Canary's release. [Build, run, back up, update](../docs/ardora/server.md) has the commands. Everything listens on this machine only.
+You need Linux with Git, Docker with Compose, `rsync` and Python 3.10 or newer, about 10 GB of free disk, and the map from Canary's release. [Build, run, back up, update](../docs/ardora/server.md) has the commands. Everything listens on this machine only.
 
 ## Where to read on
 

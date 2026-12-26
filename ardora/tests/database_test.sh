@@ -66,6 +66,17 @@ expect "accounts after locking everyone but two" "$number" "$(sql <<<"SELECT COU
 expect "different passwords, one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT COUNT(DISTINCT password) FROM accounts")"
 expect "the two that stay open" "$owner $(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of owner) $(hash_of friend)"
 grep -q 'STILL OPEN.*owner, friend' "$folder/said" || { echo "FAILED: it does not say who is still open" >&2; exit 1; }
+# Bots that came along: new passwords, only in a file
+kept=$(sql <<<"SELECT SUM(CRC32(CONCAT(id,name,password))) FROM accounts WHERE name NOT IN ('robot1','robot2')")
+people bot-passwords "$folder/moved" robot1 robot2 >"$folder/said"
+expect "file for bots that came along" "robot1:Robo One robot2:Robo Two 600" "$(python3 -I -c 'import json,sys
+print(*(row["account"]+":"+row["character"] for row in json.load(open(sys.argv[1]))))' "$folder/moved") $(stat -c %a "$folder/moved")"
+python3 -I -c 'import hashlib,json,sys
+for row in json.load(open(sys.argv[1])): print(row["account"], hashlib.sha1(row["password"].encode()).hexdigest()); print(row["password"], file=sys.stderr)' "$folder/moved" >"$folder/hashes" 2>"$folder/secret"
+expect "their passwords" "$(sql <<<"SELECT CONCAT(name,' ',password) FROM accounts WHERE name IN ('robot1','robot2') ORDER BY name")" "$(cat "$folder/hashes")"
+! grep -qFf "$folder/secret" "$folder/said" || { echo "FAILED: a bot's password was shown" >&2; exit 1; }
+now=$(hash_of robot1); refused bot-passwords "$folder/moved" robot1; refused bot-passwords "$folder/other" robot1 nobody; refused bot-passwords "$folder/other" owner robot1; refused bot-passwords "$folder/other"
+expect "after refusals" "$now $kept no" "$(hash_of robot1) $(sql <<<"SELECT SUM(CRC32(CONCAT(id,name,password))) FROM accounts WHERE name NOT IN ('robot1','robot2')") $([ -e "$folder/other" ] && echo yes || echo no)"
 people lock owner <<<"lock owner" >/dev/null; [ "$(hash_of owner)" != "$owner" ] || { echo "FAILED: the owner's account cannot be locked on purpose" >&2; exit 1; }
 rm -r "$folder"
 # The list of contents: the same after a backup and a restore, another one after any change.

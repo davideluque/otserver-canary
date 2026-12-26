@@ -52,6 +52,8 @@ echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardo
 
 Only if you want to keep them; otherwise go to step 3. **Do it before you make any account here,** because it replaces all accounts on the new machine. It works between ARM and x86.
 
+If bots play on the old machine, stop them first and wait until they are logged out, so that their memory and their characters fit together.
+
 On the old machine, in the server's folder and with nobody in the game. It stops the game there and writes two files:
 
 ```sh
@@ -64,7 +66,11 @@ Copy that folder to the new machine. It holds all accounts, so send it only over
 sudo ardora move-in ~/move
 ```
 
-**You should see** `the same: all ... tables, line by line`. It compares everything: characters, items, depots, banks, houses, quests and friends. If it says `NOT the same`, stop there; the old machine still has everything.
+**You should see** `the same: all ... tables, line by line`. It compares everything: characters, items, depots, banks, houses, quests and friends. If it says `NOT the same`, it names what differs and what to do next; the old machine still has everything.
+
+**Which of the two worlds counts?** From the moment it says `the same`, the new one. `move-out` changes nothing on the old machine except that the game there is stopped, and it stays stopped, also after a reboot. Do not start it again unless you want to go back.
+
+**Going back** is always possible: `sudo ardora stop` here, `ardora/server.sh start` there. The old world is then exactly as it was at `move-out`, with the old passwords. **What was played on the new machine since then is not in it.** Those hours stay in the new machine's backups, but the two worlds cannot be joined.
 
 **Now the passwords, before the game starts.** No simple or old password may come along. Close every account except your own. The command shows them with their characters and asks before it does anything. After it nobody can log in with them; their characters stay.
 
@@ -136,6 +142,26 @@ sudo bots start
 ```
 
 The first `accounts` writes the list of names, the second takes over the accounts that were made. In the bots' settings, the server's data is `/srv/ardora/current` and its health address `http://127.0.0.1:7180/v1/health`.
+
+**If your bots came along in step 2,** they remember where they were, but they have no working password. Then do this instead, in this order:
+
+1. Install the bots by their guide, but do not run `sudo bots accounts` yet.
+2. In `/srv/otbots/config.toml`, keep only the bots that shall play on. `world` must be the same name as on the old machine, or they remember nobody.
+3. Copy their two memory files, `memory.sqlite` and `wardrobe.txt`, from the old machine into `/srv/otbots/var`, and give them to the bots:
+
+   ```sh
+   sudo chown otbots: /srv/otbots/var/memory.sqlite /srv/otbots/var/wardrobe.txt
+   sudo chmod 600 /srv/otbots/var/memory.sqlite /srv/otbots/var/wardrobe.txt
+   ```
+
+4. Give them new passwords. Name **every** bot from the settings, here three. The passwords are written only into that file, never on the screen, and the last command deletes it after taking them over:
+
+   ```sh
+   sudo bots accounts
+   sudo ardora bot-passwords /opt/otbots/new-accounts/made.json bot1 bot2 bot3
+   sudo bots accounts
+   sudo bots start 3
+   ```
 
 ## 7. The dashboard (you can do this later)
 
@@ -242,11 +268,16 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 - The bots, installed by their own guide next to it: 20 accounts, 3 bots in the game, a restart and an update under them, backup, restore and removal.
 - An update, going back, a package with a wrong checksum (refused), and a version that does not start (it went back by itself).
 
-**Not tested**, because a container cannot show it:
+**Only the launch day proves these,** because no test machine can show them. Each has its check in the step named here:
 
-- The real systemd: a small stand-in started the services there. The service files were only checked with `systemd-analyze verify`. So do step 10's reboot.
-- Autostart after a reboot, the timers over several days, and the daily restart on the real server.
-- Your domain, the certificate, nginx, the firewall and the copy of the backups to another machine.
+- **The reboot:** does everything come back by itself? Step 10.
+- **Cloudflare, your domain, the certificate, nginx and the firewall:** is only the website open? Step 8.
+- **The other computer that fetches the backups:** its first real copy. Step 9. Until then, only a stand-in for `ssh` was tried, unless a rehearsal is listed above.
+- **A friend on a new computer.** Step 11.
+
+**Not tested either:**
+
+- The real systemd: a small stand-in started the services. The service files were only checked with `systemd-analyze verify`.
+- The timers over several days, and the daily restart on the real server.
+- Copying the backups to a Mac.
 - The web client and the dashboard together with this installation. Each has its own guide and its own tests.
-- A friend on a new computer. That is step 11.
-

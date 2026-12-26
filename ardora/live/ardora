@@ -18,6 +18,7 @@ usage: sudo ardora <command>
   lock <account> [...] | everyone-but <account> [...]   shows them and asks; then nobody can log in with them. Characters stay
   signup on | off                                  may friends make their own account on the website
   new-bots <list> <output>                         accounts for the bots, see their guide
+  bot-passwords <output> <account> [...]           new passwords for bots that came along, written only to that file
   backup                                           a backup now
   backups                                          the backups that are there
   newest-backup                                    writes the newest one out, to keep it on another computer; refuses one that is too old
@@ -121,6 +122,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     sed -i -E "s/^\s*open\s*=.*/open = $open/" /etc/ardora/signup.conf; signup_state ;;
   new-account | new-character | new-password | lock) people "$cmd" "$@" ;;
   new-bots) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$2"; fi ;;
+  bot-passwords) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$1"; fi ;;
   backup)
     alone; dump "${1:-manual}"; echo "$saved"
     find $backups -name 'daily-*.sql.gz' -mtime +14 -delete; rm -f $backups/*.part ;;
@@ -151,7 +153,14 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       read -r answer || true; [ "$answer" = yes ] || stop "nothing was changed"
     fi
     bash "$0" restore "$folder/move.sql.gz" stopped; now=$(mktemp); bash $root/current/ardora/scripts/contents.sh mariadb ardora >"$now"
-    diff "$folder/move.txt" "$now" || stop "NOT the same as on the old machine: see the lines above. The game stays stopped"
+    if ! diff "$folder/move.txt" "$now" >"$now.diff"; then
+      echo "NOT the same as on the old machine. These tables differ: $(awk '/^[<>]/ {print $2}' "$now.diff" | sort -u | xargs)"
+      echo "Nothing is lost: the old machine still has everything, and the game here stays stopped. What to do:"
+      echo "  1. Copy the folder from the old machine again, and run this command again."
+      echo "  2. Still not the same? Then play on the old machine for now, there: ardora/server.sh start"
+      echo "     Keep $folder and the text above, and have it looked at. Do not start the game here."
+      exit 1
+    fi
     echo "the same: all $(wc -l <"$now") tables, line by line. Now the passwords: sudo ardora lock everyone-but owner" ;;
   backup-login)
     home=/var/lib/ardora-copy rule=/etc/sudoers.d/ardora-copy

@@ -126,10 +126,15 @@ step "everything moves to a new machine" # this one plays both here too
 systemctl stop ardora ardora-signup; mkdir /root/move; ardora backup move >/dev/null; mv /var/backups/ardora/move-*.gz /root/move/move.sql.gz; ardora contents >/root/move/move.txt
 one "DELETE FROM accounts WHERE name='anna'"; refused "a move without a clear yes" "nothing was changed" ardora move-in /root/move <<<"no"
 ardora move-in /root/move <<<"yes" | grep "the same: all"
-sed -i 's/^accounts .*/accounts 1 2/' /root/move/move.txt; refused "a move that lost something" "NOT the same" ardora move-in /root/move <<<"yes"
+sed -i 's/^accounts .*/accounts 1 2/' /root/move/move.txt; refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/move <<<"yes"
+expect "the game after such a move" inactive "$(systemctl is-active ardora || true)"
 ardora start; expect "playing after the move" "Anna Bell was in the world" "$(plays)"
 ardora lock everyone-but anna <<<"yes"; refused "a locked account" "password is not correct" python3 -I "$tests/login.py" 7171 ben <<<"Lamp-river-43"
 expect "the one that stayed open" "Anna Bell was in the world" "$(plays)"
+ardora bot-passwords /root/moved-bots.json ben >/tmp/said; expect "file with the bots' new passwords" 600 "$(stat -c %a /root/moved-bots.json)"
+bot() { python3 -I -c 'import json; print(json.load(open("/root/moved-bots.json"))[0]["'"$1"'"])'; }
+python3 -I "$tests/login.py" 7171 ben <<<"$(bot password)" >/dev/null; echo "ok: a bot that came along can log in again"
+if grep -qF -- "$(bot password)" /tmp/said || journalctl --no-pager 2>/dev/null | grep -qF -- "$(bot password)"; then echo "FAILED: a bot's password was shown or logged"; exit 1; fi
 
 step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"

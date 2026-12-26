@@ -7,6 +7,7 @@ new-password <account>                                  asks for the new passwor
 lock <account> [...] | lock everyone-but <account> [...]  shows them and asks; then random passwords that nobody knows. Characters stay
 new-bots <list> <output>                                level 8 or more, with new random passwords, written only to <output>
   list: account, character, sex, vocation, town, level, with tabs between them
+bot-passwords <output> <account> [...]                  new random passwords for bots that are there, written only to <output>
 """
 import getpass
 import hashlib
@@ -87,6 +88,20 @@ def character_sql(account, made):
     return f"INSERT INTO players (account_id,{','.join(made)}) SELECT id,{','.join(map(text, made.values()))} FROM accounts WHERE name='{account}';"
 
 
+def write_passwords(output, rows, run_sql):
+    """The file first: accounts nobody knows the password of would be useless. And no file if the database refuses."""
+    try:
+        with open(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
+            json.dump(rows, file, indent=1)
+    except FileExistsError:
+        stop(f"{output} is already there.")
+    try:
+        run_sql()
+    except SystemExit:
+        os.unlink(output)
+        raise
+
+
 def main():
     if "--" not in sys.argv:
         sys.exit(__doc__)
@@ -164,17 +179,20 @@ def main():
             if not rows:
                 stop("the list is empty.")
             refuse_taken([row["account"] for row in rows], [row["character"] for row in rows])
-            try:  # the file first: accounts nobody knows the password of would be useless
-                with open(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
-                    json.dump(rows, file, indent=1)
-            except FileExistsError:
-                stop(f"{output} is already there.")
-            try:
-                run("\n".join([*sql, "COMMIT;"]))
-            except SystemExit:
-                os.unlink(output)
-                raise
+            write_passwords(output, rows, lambda: run("\n".join([*sql, "COMMIT;"])))
             print(f"{len(rows)} bots are ready. Their passwords are only in {output}.")
+        case ["bot-passwords", output, *accounts] if accounts:
+            need_accounts(accounts)
+            if OWNER in accounts:
+                stop(f"'{OWNER}' is the owner's own account, not a bot.")
+            names = dict(line.split("\t") for line in run("SELECT a.name,MIN(p.name) FROM accounts a JOIN players p ON p.account_id=a.id "
+                                                          f"WHERE a.name IN ({','.join(map(text, accounts))}) GROUP BY a.name;"))
+            if without := set(accounts) - set(names):
+                stop(f"no character on {', '.join(sorted(without))}.")
+            rows = [{"account": account, "password": secrets.token_urlsafe(18), "character": names[account]} for account in accounts]
+            sql = ["START TRANSACTION;", *(password_sql(row["account"], row["password"]) for row in rows), "COMMIT;"]
+            write_passwords(output, rows, lambda: run("\n".join(sql)))
+            print(f"{len(rows)} bots have new passwords. They are only in {output}.")
         case _:
             sys.exit(__doc__)
 

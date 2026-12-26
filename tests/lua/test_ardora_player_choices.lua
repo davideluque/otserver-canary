@@ -1,6 +1,7 @@
 -- Ardora: a player's hotkeys and other choices, kept by the server. Two devices, one character: nothing older ever replaces something newer.
 local stores, sent, now, registered, script = {}, {}, 1000, {}, {}
 os.time = function() return now end
+CONDITION_REGENERATION, CONDITIONID_DEFAULT = 32768, -1
 VOCATION_KNIGHT = { getBaseId = function() return 4 end }
 
 local function scope(path)
@@ -13,6 +14,11 @@ end
 Player = {}
 Player.__index = Player
 function Player.setVocation(self, vocation) self.vocation = vocation return true end
+function Player.feed(self, seconds) self.food = (self.food or 0) + seconds return true end
+function Player.getCondition(self, kind, id)
+	assert(kind == CONDITION_REGENERATION and id == CONDITIONID_DEFAULT, "food, not a healing spell")
+	return self.food and { getTicks = function() return self.food * 1000 + 999 end } or nil
+end
 local function character(guid)
 	return setmetatable({
 		vocation = { getBaseId = function() return 0 end },
@@ -50,10 +56,10 @@ assert(registered.PlayerChoices, "the message reaches the script")
 sent = {}
 anna:setVocation({ getBaseId = function() return 0 end })
 equal(0, #sent, "a client that never asked hears nothing")
-equal("1 end 0", says(anna, "get"), "nothing saved yet, no vocation yet")
+equal("1 food 0|1 end 0", says(anna, "get"), "nothing saved yet, no vocation yet")
 equal("1 saved hotkeys 1000", says(anna, "put hotkeys 0 {\"a\": [1, 2]}"), "the first save")
-equal("1 part hotkeys 1000 {\"a\": [1, 2]}|1 end 0", says(anna, "get"), "what was saved comes back, spaces too")
-equal("2 end 0", says(bert, "get"), "nobody gets the choices of another character")
+equal("1 part hotkeys 1000 {\"a\": [1, 2]}|1 food 0|1 end 0", says(anna, "get"), "what was saved comes back, spaces too")
+equal("2 food 0|2 end 0", says(bert, "get"), "nobody gets the choices of another character")
 
 now = 1020
 equal("1 saved hotkeys 1020", says(anna, "put hotkeys 1000 new"), "a later save")
@@ -90,6 +96,15 @@ equal("", says(bert, "get"), "asking too often gets no answer")
 equal("1 saved phrases 3000", says(anna, "put phrases 0 x"), "one player's flood doesn't stop another")
 now = 3010
 equal("2 saved fight 3010", says(bert, "put fight 3000 y"), "ten seconds later it goes on")
+
+sent = {}
+equal(true, anna:feed(180), "eating works as before")
+equal("1 food 180", table.concat(sent, "|"), "a meal: the seconds that the food lasts")
+now = 3020
+assert(says(anna, "get"):find("|1 food 180|1 end 0", 1, true), "asking tells it too")
+sent = {}
+character(3):feed(60)
+equal(0, #sent, "a client that never asked hears nothing of food")
 
 sent = {}
 anna:setVocation(VOCATION_KNIGHT)

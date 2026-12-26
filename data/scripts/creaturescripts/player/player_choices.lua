@@ -31,6 +31,12 @@ local function tooMuch(player, cost)
 	return mine.used > EFFORT
 end
 
+-- Seconds that the food still lasts. Full is 1200 (data/scripts/actions/items/foods.lua); in Tibia a character is hungry while it can still eat.
+local function sayFood(player)
+	local food = player:getCondition(CONDITION_REGENERATION, CONDITIONID_DEFAULT)
+	answer(player, "food " .. (food and math.floor(food:getTicks() / 1000) or 0))
+end
+
 local function load(player, part)
 	local number, text = tostring(player:kv():scoped("choices"):get(part) or ""):match("^(%d+) (.*)$")
 	return tonumber(number) or 0, text or ""
@@ -44,6 +50,7 @@ local function sendAll(player)
 			answer(player, string.format("part %s %d %s", part, number, text))
 		end
 	end
+	sayFood(player)
 	answer(player, "end " .. player:getVocation():getBaseId())
 end
 
@@ -102,6 +109,16 @@ function Player.setVocation(self, ...)
 	local result = ArdoraSetVocation(self, ...)
 	if asked[self:getGuid()] then
 		answer(self, "vocation " .. self:getVocation():getBaseId())
+	end
+	return result
+end
+
+-- 8.60 has no hungry icon. The client counts down by itself, so a meal is all it has to hear of
+ArdoraFeed = ArdoraFeed or Player.feed
+function Player.feed(self, ...)
+	local result = ArdoraFeed(self, ...)
+	if asked[self:getGuid()] then
+		sayFood(self)
 	end
 	return result
 end

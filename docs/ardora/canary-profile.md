@@ -98,12 +98,13 @@ The server keeps them for each character, so every device shows the same. Both d
 
 | Client sends | Server answers |
 |---|---|
-| `get` | `part <name> <number> <text>` for each part it has, then `end <vocation>` |
+| `get` | `part <name> <number> <text>` for each part it has, then `food <seconds>`, then `end <vocation>` |
 | `put <name> <number> <text>` | `saved <name> <new number>` |
 | the same with a number that isn't the current one | nothing is saved: `part <name> <number> <text>` with what the server has; number 0 and no text means it has nothing |
 | the same with something it doesn't take | `refused <name> <why>`: `name`, `size`, `text` or `wait` |
 
 - After a `get`, `vocation <vocation>` comes whenever the vocation changes, until the next login. Vocation: 0 none, 1 sorcerer, 2 druid, 3 paladin, 4 knight, 9 monk. A promoted character has the same number as before.
+- After a `get`, `food <seconds>` comes after every meal too: how long the food still lasts. The client counts down by itself. Full is 1200. In today's Tibia the hungry icon shows as long as the character can still eat something.
 - Names: `hotkeys`, `preset1` to `preset5`, `phrases`, `markers1` to `markers4`, `fight`.
 - Number: 0 for a part that the server doesn't have yet, otherwise the last one it gave. It always grows.
 - Text: at most 3,500 bytes, only the ASCII characters from space to `~`. It may be empty.

@@ -34,6 +34,20 @@ ardora/server.sh start
 
 The server saves every 15 minutes. A backup is made at every start and every 6 hours, and kept for 30 days in `$ARDORA_HOME/backup`. It starts again by itself after a crash or a reboot (see below).
 
+**Who is in the game?** `curl -s http://127.0.0.1:7580/v1/health` shows `players_online`, `/v1/players` the names.
+
+## Putting a change live
+
+1. Test it on a copy, merge it into `ardora`, and pull `ardora` in the folder the server runs from.
+2. Look that nobody is in the game, and ask the owner. Tell the web client, bots and dashboard sessions.
+3. In this order: `backup`, `stop`, `deploy`, `start`. (`stop` stops the database too, so a backup after it fails.) With only data or settings changed, no build is needed.
+4. Wait for `Ardora server online!` in the log, about 15 seconds, and tell the sessions again.
+5. A package for the real server: `ardora/live/release.sh <version> <folder>`, published as release `live-<version>` with its SHA256 in the text. Before that, compare it with the last package.
+
+## The daily restart
+
+Nothing outside the server does it: no timer, no cron job, no open chat. Canary itself warns the players from 06:00 UTC, saves and ends at about 06:05 (`globalServerSave...` in `config.lua.dist`). Docker starts the container again (`restart: unless-stopped`), and the game is back about a minute later. Seen on 25 December: the event log stops at 06:05:00 and goes on 66 seconds later. Players and bots online during it were not yet watched. After `ardora/server.sh stop` the server stays off, also at 06:05, until somebody runs `start`.
+
 ## A new player
 
 ```bash
@@ -41,7 +55,7 @@ ardora/server.sh new-account anna                          # asks for a password
 ardora/server.sh new-character anna "Anna Bell" female     # or male
 ```
 
-The character starts in Rookgaard at level 1 without a vocation, with a club, a jacket, a torch and apples. At level 8 it goes to the Oracle above the academy, chooses a town and a vocation, and lands in that town. As in Tibia, the Oracle sends nobody away **from level 10 on**, and with our 5x experience that comes quickly: the game says so at level 8. The first wand or rod is a gift of the magic shops.
+The character starts in Rookgaard at level 1 without a vocation, with a club, a jacket, a torch and apples. At level 8 it goes to the Oracle above the academy, chooses a town and a vocation, and lands in that town. With the set `fast` it takes newcomers of any level from 8 on and gives the starting set of the new vocation. With `classic` it is as in Tibia: it sends nobody away from level 10 on, and the first wand or rod is a gift of the magic shops.
 
 Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ardora/scripts/people.py`.
 
@@ -50,7 +64,7 @@ Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ar
 - **Default administrator.** Canary's `schema.sql` brings an account `god` with a known password. `init` deletes it together with the sample characters, `start` and `restore` refuse a database that still has it, and `ardora/tests/database_test.sh` proves both sides.
 - The database and the server have no way to the internet. A small gateway publishes the ports.
 - The containers were tested with rootless Docker, where "root" inside is an ordinary user outside. With ordinary Docker, give the server its own user first.
-- Passwords are stored by Canary as plain SHA-1, because its 8.60 login reads nothing else. Use long random passwords, never one used elsewhere. **The password of `owner` is short on purpose, to type it with a controller. It must change before the server goes online.**
+- Passwords are stored by Canary as plain SHA-1, because its 8.60 login reads nothing else. Use long random passwords, never one used elsewhere. The test accounts and their passwords never go to the real server: it starts with an empty database.
 
 ## The game API
 
@@ -60,20 +74,15 @@ The game never waits for the API: a line that cannot be written is dropped. To s
 
 ## After a crash
 
-The server runs under gdb. A crash writes a full report into `$ARDORA_HOME/crash` with the exact version. Put the crashed thread's lines into an issue. `ardora/tests/force-stop-order.gdb` shows how #2 was provoked. The server comes back by itself; in the test that took 35 seconds.
+The server runs under gdb, started by `ardora/docker/run-server.sh` inside the container. This is wanted and permanent: gdb only watches, belongs to no chat or terminal, and comes back with every start. A crash writes a full report into `$ARDORA_HOME/crash` with the exact version. Put the crashed thread's lines into an issue. `ardora/tests/force-stop-order.gdb` shows how #2 was provoked. The server comes back by itself; in the test that took 35 seconds.
 
 ## Test accounts
 
-| Account | Characters |
-|---|---|
-| `owner` | one per vocation at level 8, a level 1 beginner |
-| `client1`, `client2` | level 60 of every vocation and a beginner; a partner for parties and trades |
-| `bot1` to `bot20` | one each at level 8 |
-| `gm` | a game master for tests |
+`ardora/server.sh accounts` makes them and lists them with their characters: one for the owner, two for the web client's tests, twenty for bots and a game master. The passwords are in `$ARDORA_HOME/private.env`, readable only by the user who runs the server.
 
-The passwords are in `$ARDORA_HOME/private.env`.
+## Seen on the running server (2026-12-24, before the fast pace)
 
-## Seen on the running server (2026-12-24)
+Step times, attacks and experience in this table are those of the set `classic`.
 
 | Check | Result |
 |---|---|

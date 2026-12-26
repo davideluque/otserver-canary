@@ -5,6 +5,8 @@ Facts come from a trial on Canary commit `33761096`. **seen** = it happened on a
 
 ## The owner's decisions (2026-12-24)
 
+**Changed since then.** On 2026-12-25 the owner wished for a game that feels fast in sessions of 20 to 30 minutes. That replaces the rows about attacks, walking, experience, skills, magic, loot and respawn: today's numbers are in `ardora/pace.lua`, and the set `classic` is close to this table. Monsters stay as they are, and extra damage never counts against players. PvP is open as in today's Tibia, chosen with secure mode. For the real server, protection level 8 is the advice and the default; the owner decides. New players start in Rookgaard without a vocation.
+
 | Topic | Decision |
 |---|---|
 | Start | Everybody starts again. The old server's database is kept, nothing is deleted |

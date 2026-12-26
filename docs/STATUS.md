@@ -8,7 +8,9 @@ Every session starts here. This file is public: no passwords, private paths, pla
 |---|---|---|
 | 1, server | 8.60 patch, walking speed, settings, lasting trial server | done |
 | 1, web client | Canary profile for 8.60 | on its `main`; the quiver follows, in its own repository |
-| 1, bots | Canary profile for 8.60 | in work, in its own repository |
+| 1, bots | Canary profile for 8.60 | they play here: 15 bots for three hours without a server fault. The full eight-hour run is still to come (#48) |
+| Fast game | Fast attacks, steps and levels in short sessions | done, live since 2026-12-25 |
+| Real server | Package and [guide](ardora/go-live.md) | ready. **Only the owner installs it**; nothing is installed yet |
 | 2 | 15.25 in the web client | not started. **Do not begin without the owner** |
 | 3 | Modern windows, one by one | later |
 
@@ -41,6 +43,7 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | More coins in a body, counted once; a boss reward gives more than one stack | `monstertype.lua`, `container.lua` | The same |
 | The Oracle takes newcomers above level 9 too, and asks again before it changes anything | `the_oracle.lua`, `rookgaard_advance.lua` | Levels come fast, so nobody may be locked in |
 | The Oracle gives the starting set of the new vocation | `the_oracle.lua`, `send_first_items.lua` | Nobody starts the mainland with a club |
+| Captain Charles in Port Hope answers the first request, and his shortcut works | `charles.lua` | He ignored it after every start (#59) |
 | Secure mode of 8.60 works as today's PvP modes | `cipsoft860.hpp`, `protocolgame.cpp` | Open PvP as in Tibia today |
 | Connections from this machine are never blocked | `ban.cpp` | Web client, bots and dashboard share one address |
 
@@ -57,6 +60,19 @@ Settings are not changes to Canary: they are in `ardora/config.lua`. **How fast 
 | Kit and guide for the real server (the owner installs it) | `ardora/live/`, [ardora/go-live.md](ardora/go-live.md) |
 | Read-only game API for the dashboard | [ardora/api.md](ardora/api.md), `ardora/api/` |
 | Settings | `ardora/config.lua`; the pace of the game in `ardora/pace.lua` |
+
+## Traps
+
+- **Never switch the branch in the folder the running server was started from.** Its containers read `ardora/docker` from there. Keep it on `ardora` and work in a separate worktree.
+- **`backup` comes before `stop`:** `stop` stops the database too, and a backup after it fails.
+- Without `ARDORA_HOME`, `ardora/server.sh` means the folder `ardora-server` beside the repository. In a worktree next to the main one that is the **running** server. For a test copy set `ARDORA_HOME`, `ARDORA_PROJECT` and the four `PORT_...` variables of `ardora/docker/compose.yml`, and unset them afterwards.
+- For the first minute after a start, the game API says `server_online: false`.
+- Harmless in the log: "Player parameter for npc ... is missing" (somebody logged out before the answer), "executed as root user" (the root of a rootless container), and `io_uring` at the database's start.
+- A connection that sends more than 25 packets a second is closed. Simulated players at the fast pace stayed at 12 or less.
+- With today's graphics, coins are changed by using them **on themselves**; a plain use is refused.
+- A character whose connection dies in a fight stays in the game until the idle timer removes it.
+- A tool that raises skills must stop at the server's maximum: an endless loop there hangs the whole server.
+- GitHub needs a moment after a push before a pull request can be merged, and about a minute before a new release file can be downloaded.
 
 ## What is next
 

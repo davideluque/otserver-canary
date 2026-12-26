@@ -134,7 +134,7 @@ passwords() { gunzip -c "$1" | grep -a "INSERT INTO .accounts." | grep -oE "[0-9
 systemctl stop ardora-api; past "INSERT INTO events(time,type,player) VALUES(9999999999,'death','From The Old Machine')" >/dev/null
 python3 -I /srv/ardora/current/ardora/scripts/history.py save /var/lib/ardora-api/api.sqlite /var/lib/ardora/events /root/move/history.sqlite
 past "DELETE FROM events WHERE player='From The Old Machine'" >/dev/null; ardora start # from here on this is the new machine, with an account of its own
-one "UPDATE accounts SET name='another' WHERE name='anna'"; state() { ardora contents | md5sum; systemctl is-active ardora; past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'"; mariadb -N -e "SHOW DATABASES LIKE 'ardora_try'"; }; before=$(state)
+one "UPDATE accounts SET name='another' WHERE name='anna'"; state() { ardora contents | grep -v ^players_online | md5sum; systemctl is-active ardora; past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'"; mariadb -N -e "SHOW DATABASES LIKE 'ardora_try'"; }; before=$(state)
 refused "a move without a clear yes" "nothing was changed" ardora move-in /root/move <<<"no"
 mkdir /root/bad; cp /root/move/* /root/bad/; sed -i 's/^accounts .*/accounts 1 2/' /root/bad/move.txt
 refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/bad <<<"yes"

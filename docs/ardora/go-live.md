@@ -1,10 +1,12 @@
 # Put Ardora online
 
-For the owner of the server: step by step, from an empty Ubuntu 24.04 (x86 or ARM) to a friend who plays from their own computer. You run these steps; nothing here starts by itself before you do.
+For the owner of the server: step by step, from an empty machine to a friend who plays from their own computer. You run these steps; nothing here starts by itself before you do.
 
 You work as `ubuntu`, a user with `sudo`. Every step says what it does and what you should see. **If you see something else, stop there.** Nothing after it is needed to stay safe.
 
-In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each processor type, `x86_64` and `aarch64` (ARM), each with its own SHA256; `uname -m` shows which one your machine has.
+**The order keeps you safe:** the new machine is tried with an empty world first, and your characters move only when it works. Until then nothing can be lost: the old world still runs.
+
+In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each kind of processor, each with its own SHA256.
 
 | Part | What runs | Its own user | Reachable from outside |
 |---|---|---|---|
@@ -19,10 +21,26 @@ In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.examp
 
 None of these users can log in, and none has rights beyond its own folder. No password or file of an older trial is used.
 
+## The machine
+
+Any provider will do. This is what it must have:
+
+| What | At least | Check on the machine |
+|---|---|---|
+| System | Ubuntu 24.04, fresh, with nothing else on it | `lsb_release -d` |
+| Processor | 2, either x86 or ARM | `nproc`, and `uname -m` for the kind |
+| Memory | 4 GB, for the game, the website and up to 5 bots | `free -m` |
+| Disk | 20 GB, 10 of them free | `df -h /` |
+| Address | its own public IPv4 address | on the provider's page |
+| Place | near most of the players: the way there decides how fast the game feels | `ping` from your own computer |
+
+**The only difference between the two kinds of processor** is the package you download: `uname -m` says `x86_64` (Intel and AMD) or `aarch64` (ARM). The commands below choose the right file by themselves; only its SHA256 you take from the matching line.
+
+**Before you pay,** look for four things: the price for a single month after any first offer, tax, whether the IPv4 address and the traffic are included, and that you can cancel every month.
+
 ## Before you start
 
 - Two names (domains) that point to the machine: one for the game, one for the dashboard. Check: `getent hosts game.example` shows the machine's address.
-- 10 GB free disk and 6 GB free memory: `df -h /` and `free -g`.
 - **Is something else on this machine?** `ls /etc/nginx/sites-enabled /etc/nginx/conf.d` lists sites that go online as soon as nginx starts. Remove the links of those that should stay offline: `sudo rm /etc/nginx/sites-enabled/NAME` (this removes only the link).
 
 **One decision is yours: the protection level.** Below it, players can neither attack players nor be attacked by them.
@@ -33,7 +51,7 @@ None of these users can log in, and none has rights beyond its own folder. No pa
 | 1 | Danger from the first minute, as on the trial server |
 | 20 to 50 | Better if strangers will play |
 
-You can change it at any time (step 4).
+You can change it at any time (step 6).
 
 ## 1. The game server
 
@@ -46,11 +64,71 @@ echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardo
 
 **You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup` and `ardora-backup.timer` are `active`.
 
-**If it stops,** it says why, and running it again continues. It never touches a database that is already there.
+**If it stops,** it says why, and running it again continues. It never touches a database that is already there. If it cannot be made to work, keep its last lines and the output of `sudo ardora status` and `sudo ardora logs`, and have them looked at; look for passwords in them before you send them to anybody. The old world still runs.
 
-## 2. The characters from the trial server
+## 2. The website
 
-Only if you want to keep them; otherwise go to step 3. **Do it before you make any account here,** because it replaces all accounts on the new machine. It works between ARM and x86.
+**First, Node 24**, which the web client's proxy runs on. This takes the newest version 24 from nodejs.org and checks it:
+
+```sh
+cd /var/tmp && base=https://nodejs.org/dist/latest-v24.x
+file=$(curl -fsS $base/SHASUMS256.txt | grep -o "node-v24[0-9.]*-linux-$(dpkg --print-architecture | sed s/amd64/x64/).tar.gz")
+curl -fO "$base/$file" && curl -fsS $base/SHASUMS256.txt | grep " $file\$" | sha256sum -c && sudo mkdir -p /opt/node-24 && sudo tar -xzf "$file" -C /opt/node-24 --strip-components=1 && /opt/node-24/bin/node --version
+```
+
+**You should see** `OK` and a version that starts with `v24`.
+
+**Then follow [its guide](https://github.com/davideluque/otclient-web/blob/main/docs/hosting.md)**, in its order: graphics, certificate, the site's password, then `install`. It needs the ports 80 and 443 open to the internet; 80 is for the certificate. The game's ports are already the ones it expects: login `7171` and the 8.60 world `7172`.
+
+**You should see** at `https://game.example/` first a question for name and password, then the login of the game.
+
+## 3. Check that only the website is open
+
+```sh
+sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
+```
+
+**You should see** only ports 22, 80 and 443. The dashboard and the bots add nothing to it later. If any of 7171 to 7175, 7180, 7393, 8091, 8621 or 3306 is in this list, stop: `sudo ardora stop`.
+
+Then from another computer, not on this machine:
+
+```sh
+nc -vz -w 5 game.example 7171; nc -vz -w 5 game.example 7172; nc -vz -w 5 game.example 3306
+```
+
+**You should see** three times a failure or a timeout.
+
+## 4. Try it with the empty world
+
+**What it does:** plays a few minutes in the empty world, and breaks it on purpose. Nothing here matters yet, so this is the time to find out.
+
+Make an account that is only for this. It asks twice for a password and shows nothing while you type:
+
+```sh
+sudo ardora new-account trytest
+sudo ardora new-character trytest "Try Test" male
+```
+
+1. **Play:** log in at `https://game.example/`, walk around, open the backpack, log out.
+2. **Go back in time:** make a backup, then a second account, then put the backup back.
+
+   ```sh
+   sudo ardora backup
+   sudo ardora new-account secondtry
+   sudo ardora backups
+   sudo ardora restore FILE
+   ```
+
+   `FILE` is the newest name that starts with `manual-`. **You should see** `online`. Then `sudo ardora lock secondtry` says `there is no account 'secondtry'`: the restore worked.
+3. **Reboot:** `sudo reboot`. Two minutes later, log in again and run `sudo ardora status`. **You should see** everything `active` and the login port `open`, without having started anything. Log in at the website: "Try Test" stands where you left it.
+
+**If one of the three fails,** do not go on to step 5. Your characters are still on the old machine, and it still runs.
+
+## 5. The characters from the trial server
+
+Only if you want to keep them, and only when step 4 went well. Otherwise go to "A new account" below. It works between ARM and x86.
+
+**It replaces all accounts on the new machine.** It names them and asks first. At this point that is only `trytest`, so type `yes`.
 
 If bots play on the old machine, stop them first and wait until they are logged out, so that their memory and their characters fit together.
 
@@ -78,13 +156,13 @@ sudo ardora move-in ~/move
 sudo ardora new-password owner
 ```
 
-`owner` is your account from the trial server. A friend's account gets a new password in the same way; tell it to your friend. The bots get theirs in step 6. All others, such as the game master `gm`, stay closed until you do that for them.
+`owner` is your account from the trial server. A friend's account gets a new password in the same way; tell it to your friend. The bots get theirs in step 7. All others, such as the game master `gm`, stay closed until you do that for them.
 
 When you can play, delete the folder on the new machine, because the old passwords are in it: `rm -r ~/move`. The old machine still has it.
 
-## 3. Your account
+### A new account
 
-**What it does:** makes an account and a level 1 character in Rookgaard. Not needed if your account came along in step 2. It asks twice for a password and shows nothing while you type.
+If nothing moves, or somebody new plays: this makes an account and a level 1 character in Rookgaard. It asks twice for a password and shows nothing while you type.
 
 ```sh
 sudo ardora new-account anna
@@ -97,7 +175,9 @@ Take a **long password that you use nowhere else**, above all for your own accou
 
 **Never ban an IP address in the game.** All players come through the website, so the game sees them all as 127.0.0.1, and such a ban would lock out everybody. Ban the account instead.
 
-## 4. Your settings
+If nothing moved, close the account from step 4: `sudo ardora lock trytest`.
+
+## 6. Your settings
 
 | File | What is in it |
 |---|---|
@@ -111,23 +191,7 @@ sudo ardora restart
 
 **You should see** `online` again after about a minute. Updates keep both files.
 
-## 5. The web client
-
-**First, Node 24**, which the web client's proxy runs on. This takes the newest version 24 from nodejs.org and checks it:
-
-```sh
-cd /var/tmp && base=https://nodejs.org/dist/latest-v24.x
-file=$(curl -fsS $base/SHASUMS256.txt | grep -o "node-v24[0-9.]*-linux-$(dpkg --print-architecture | sed s/amd64/x64/).tar.gz")
-curl -fO "$base/$file" && curl -fsS $base/SHASUMS256.txt | grep " $file\$" | sha256sum -c && sudo mkdir -p /opt/node-24 && sudo tar -xzf "$file" -C /opt/node-24 --strip-components=1 && /opt/node-24/bin/node --version
-```
-
-**You should see** `OK` and a version that starts with `v24`.
-
-**Then follow [its guide](https://github.com/davideluque/otclient-web/blob/main/docs/hosting.md)**, in its order: graphics, certificate, the site's password, then `install`. It needs the ports 80 and 443 open to the internet; 80 is for the certificate. The game's ports are already the ones it expects: login `7171` and the 8.60 world `7172`.
-
-**You should see** at `https://game.example/` first a question for name and password, then the login of the game.
-
-## 6. The bots (you can do this later)
+## 7. The bots (you can do this later)
 
 Follow [their guide](https://github.com/davideluque/ot-player-ai/blob/main/docs/DEPLOY.md). When it comes to the accounts:
 
@@ -140,7 +204,7 @@ sudo bots start
 
 The first `accounts` writes the list of names, the second takes over the accounts that were made. In the bots' settings, the server's data is `/srv/ardora/current` and its health address `http://127.0.0.1:7180/v1/health`.
 
-**If your bots came along in step 2,** they remember where they were, but they have no working password. Then do this instead, in this order:
+**If your bots came along in step 5,** they remember where they were, but they have no working password. Then do this instead, in this order:
 
 1. Install the bots by their guide, but do not run `sudo bots accounts` yet.
 2. In `/srv/otbots/config.toml`, keep only the bots that shall play on. `world` must be the same name as on the old machine, or they remember nobody.
@@ -160,31 +224,15 @@ The first `accounts` writes the list of names, the second takes over the account
    sudo bots start 3
    ```
 
-## 7. The dashboard (you can do this later)
+## 8. The dashboard (you can do this later)
 
 Follow [its guide](https://github.com/davideluque/ot-player-dashboard/blob/main/docs/DEPLOY.md). In its settings: the game's API is `http://127.0.0.1:7180`, the bots' is `http://127.0.0.1:7393`. The certificate is made as for the web client, with the dashboard's name.
 
 **You should see** its own login page at `https://dashboard.example`.
 
-## 8. Check that only the website is open
-
-```sh
-sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
-```
-
-**You should see** only ports 22, 80 and 443. If any of 7171 to 7175, 7180, 7393, 8091, 8621 or 3306 is in this list, stop: `sudo ardora stop`.
-
-Then from another computer, not on this machine:
-
-```sh
-nc -vz -w 5 game.example 7171; nc -vz -w 5 game.example 7172; nc -vz -w 5 game.example 3306
-```
-
-**You should see** three times a failure or a timeout.
-
 ## 9. A copy of the backup on another computer
 
-The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. **The old machine, where the trial server was, fetches it once a day.** It is always on and belongs to another provider. The new server never logs in there.
+The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. **The old machine, where the trial server was, fetches it once a day.** It is always on and stands somewhere else. The new server never logs in there.
 
 **On the old machine,** make a key that is only for this, and show its public half:
 
@@ -225,17 +273,9 @@ sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ss
 
 The file holds the players' (hashed) passwords: keep it private.
 
-## 10. Does everything come back after a reboot?
+## 10. The real test: a friend
 
-```sh
-sudo reboot
-```
-
-Two minutes later, log in again and run `sudo ardora status`. **You should see** everything `active` and the login port `open`. Open the website once more. The dashboard starts only when you say so.
-
-## 11. The real test: a friend
-
-Do this last, with a **new** account, on a computer that has never been used for the game, best not in your own network.
+Reboot once more with everything installed (`sudo reboot`, then `sudo ardora status`), and repeat both checks of step 3. The bots and the dashboard start only when you say so. Then, last of all, with a **new** account, on a computer that has never been used for the game, best not in your own network.
 
 1. `sudo ardora new-account ben` and `sudo ardora new-character ben "Ben Friend" male`
 2. Your friend opens `https://game.example/`, gives the site's password, then the account.
@@ -269,12 +309,13 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 - The bots, installed by their own guide next to it: 20 accounts, 3 bots in the game, a restart and an update under them, backup, restore and removal.
 - An update, going back, a package with a wrong checksum (refused), and a version that does not start (it went back by itself).
 
-**Only the launch day proves these,** because no test machine can show them. Each has its check in the step named here:
+**Only the launch day proves these,** because no machine here can show them. Each has its check in the step named here:
 
-- **The reboot:** does everything come back by itself? Step 10.
-- **Cloudflare, your domain, the certificate, nginx and the firewall:** is only the website open? Step 8.
+- **The kind of processor and the real systemd,** if the new machine is x86: the first real one is the one you rent. Steps 1 and 4.
+- **Cloudflare, your domain, the certificate, nginx and the firewall:** is only the website open? Step 3.
+- **The reboot:** does everything come back by itself? Step 4.
 - **The old machine that fetches the backups:** its first real copy. Step 9.
-- **A friend on a new computer.** Step 11.
+- **A friend on a new computer.** Step 10.
 
 **Not tested either:**
 

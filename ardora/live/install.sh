@@ -40,6 +40,7 @@ bash "$here/ardora/live/ardora" unpack "$here"
 version=$(cut -d' ' -f1 "$here/version.txt")
 [ -e /srv/ardora/current ] || ln -s "releases/$version" /srv/ardora/current
 ln -sfn /srv/ardora/current/ardora/live/ardora /usr/local/sbin/ardora
+printf '#!/bin/sh\n# shown at every login; silent if all is well\n/usr/local/sbin/ardora problems\n' >/etc/update-motd.d/98-ardora; chmod 755 /etc/update-motd.d/98-ardora
 
 say "5/6 Empty database, without Canary's default administrator"
 mariadb <"$here/ardora/live/database.sql"

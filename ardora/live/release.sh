@@ -9,7 +9,7 @@ built=${ARDORA_HOME:-$(dirname "$repo")/ardora-server}/build/server/bin/canary
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 top=$work/ardora-$version; mkdir -p "$top" "$out"
 # only what is in git: no logs, no caches, no local files
-git -C "$repo" archive HEAD data data-otservbr-global config.lua.dist key.pem schema.sql ardora | tar -x -C "$top"
+git -C "$repo" archive HEAD data data-otservbr-global config.lua.dist key.pem schema.sql ardora docs/ardora | tar -x -C "$top"
 cp "$repo/ardora/config.lua" "$top/config.lua"; cp "$repo/ardora/stages.lua" "$top/data/stages.lua"
 install -m 755 "$built" "$top/canary"; strip --strip-debug "$top/canary" 2>/dev/null || true
 echo "$version $(git -C "$repo" log -1 --format='%H %cs')" >"$top/version.txt"

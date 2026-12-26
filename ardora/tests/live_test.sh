@@ -24,7 +24,7 @@ work=$(mktemp -d); mkdir "$work/www"; tar -xzf "$package" -C "$work"
 first=$(basename "$(echo "$work"/ardora-*)"); first=${first#ardora-} second=2099.01.01-2 broken=2099.01.01-3
 for v in $second $broken; do
   cp -r "$work/ardora-$first" "$work/ardora-$v"; sed -i "s/^[^ ]*/$v/" "$work/ardora-$v/version.txt"
-  [ $v = $second ] || cp "$(command -v false)" "$work/ardora-$v/canary" # a program that ends at once
+  [ $v = $second ] || cp "$(type -P false)" "$work/ardora-$v/canary" # a program that ends at once
   mkdir "$work/www/live-$v"; tar -C "$work" -czf "$work/www/live-$v/ardora-$v-$(uname -m).tar.gz" "ardora-$v"
 done
 sum() { sha256sum "$work/www/live-$1/"*.gz | cut -d' ' -f1; }
@@ -35,7 +35,9 @@ step "install"
 bash "$work/ardora-$first/ardora/live/install.sh"
 expect "version" "$first" "$(running)"
 for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
-ss -Hltnp >/tmp/ports; expect "ports of the game, only on this machine" "$(printf '127.0.0.1:%s ' 7171 7172 7173 7174 7175 | xargs)" "$(awk '/"canary"/ {print $4}' /tmp/ports | sort -u | xargs)"
+# Asked as each program's own user: in a container, root may not see whose port it is
+for user in tibia mysql ardora_api ardora_signup; do as $user ss -Hltnp | grep users: || true; done >/tmp/ports
+expect "ports of the game, only on this machine" "$(printf '127.0.0.1:%s ' 7171 7172 7173 7174 7175 | xargs)" "$(awk '/"canary"/ {print $4}' /tmp/ports | sort -u | xargs)"
 expect "ports of the database" "" "$(awk '/mariadbd/ {print $4}' /tmp/ports)"
 expect "port of the API" "127.0.0.1:7180" "$(awk '/pid='"$(systemctl show -P MainPID ardora-api)"',/ {print $4}' /tmp/ports)"
 expect "port of the account service" "127.0.0.1:7190" "$(awk '/pid='"$(systemctl show -P MainPID ardora-signup)"',/ {print $4}' /tmp/ports)"
@@ -72,7 +74,9 @@ expect "a short password" password_short "$(sign_up ben Lamp "Ben Friend" | says
 expect "nothing changed by that" "$before" "$(one "CHECKSUM TABLE accounts, players")"
 expect "a new account" True "$(sign_up ben Lamp-river-43 "Ben Friend" | says ok)"
 expect "the friend plays at once" "Ben Friend was in the world" "$(python3 -I "$tests/login.py" 7171 ben 7172 "Ben Friend" <<<"Lamp-river-43" | tail -1)"
-for _ in $(seq 20); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
+ardora backup with-ben >/dev/null; one "DELETE FROM accounts WHERE name='ben'"; ardora restore "$(ls /var/backups/ardora/with-ben-*.gz)"
+expect "a new account comes back from a backup" "Ben Friend was in the world" "$(python3 -I "$tests/login.py" 7171 ben 7172 "Ben Friend" <<<"Lamp-river-43" | tail -1)"
+for _ in $(seq 25); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
 expect "an invented address does not escape the limit" too_many_tries "$last"
 refused "the account service reading names" "SELECT command denied" as ardora_signup mariadb -e "SELECT name FROM ardora.accounts"
 if journalctl -u ardora-signup -o cat | grep -E 'Lamp|ben'; then fail "the log holds what somebody typed"; fi; echo "ok: its log holds nothing somebody typed"
@@ -87,7 +91,80 @@ ardora backup; ardora newest-backup | gzip -t; good=$(ls -t /var/backups/ardora/
 one "DELETE FROM accounts WHERE name='anna'"; refused "a deleted account" "password is not correct" python3 -I "$tests/login.py" 7171 anna <<<"Lamp-river-42"
 ardora restore "$good"; expect "playing after the restore" "Anna Bell was in the world" "$(plays)"
 gunzip -c "$good" >/tmp/whole.sql; head -c $(($(stat -c %s /tmp/whole.sql) / 2)) /tmp/whole.sql | gzip >/root/cut.sql.gz; refused "a cut-off backup" "not a complete backup" ardora restore /root/cut.sql.gz
+expect "the newest backup is this world again" "" "$(cmp "$good" "$(ls -t /var/backups/ardora/*.gz | head -1)" 2>&1)"
+one "DELETE FROM accounts WHERE name='anna'"; (cd /; ardora restore "$(basename "$good")" >/dev/null); expect "playing after a restore by the name alone" "Anna Bell was in the world" "$(plays)"
+systemctl stop mariadb; refused "a restore without the database" "does not answer" ardora restore "$good"; systemctl start mariadb; ardora start
 expect "the game goes on" active "$(systemctl is-active ardora)"
+systemctl stop ardora; one "SET FOREIGN_KEY_CHECKS=0; DROP TABLE players"; ardora restore "$good" >/dev/null; expect "playing after a restore over a damaged database" "Anna Bell was in the world" "$(plays)"
+expect "what was left is kept" 1 "$(gunzip -c /var/backups/ardora/damaged-*.gz | grep -c "INSERT INTO .accounts.")"; rm /var/backups/ardora/damaged-*.gz
+
+step "a failed backup is noticed"
+seen() { run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA || true; } # what the owner sees at login
+expect "at login when all is well" "" "$(seen)"
+mv /usr/bin/mariadb-dump /usr/bin/mariadb-dump.away; refused "a daily backup that cannot work" "failed" systemctl start ardora-backup; mv /usr/bin/mariadb-dump.away /usr/bin/mariadb-dump
+expect "at login after that" 1 "$(seen | grep -c 'daily backup FAILED')"
+systemctl start ardora-backup; expect "at login after a good one" "" "$(seen)"
+cp "$good" /root/good.gz; mkdir /root/away; mv /var/backups/ardora/*.gz /root/away/
+expect "without any backup" 1 "$(seen | grep -c 'NO BACKUP')"; refused "fetching none" "no backup" ardora newest-backup
+cp /root/cut.sql.gz /var/backups/ardora/manual-1.sql.gz; expect "with a damaged one" 1 "$(seen | grep -c 'DAMAGED')"; refused "fetching a damaged one" "not complete" ardora newest-backup
+cp /root/good.gz /var/backups/ardora/manual-1.sql.gz; touch -d '3 days ago' /var/backups/ardora/manual-1.sql.gz
+expect "with an old one" 1 "$(seen | grep -c 'hours old')"; refused "fetching an old one" "hours old" ardora newest-backup
+mv /root/away/*.gz /var/backups/ardora/
+
+step "another computer fetches the backup" # this one plays both; the login is the one from the guide
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q openssh-server >/dev/null; install -d -m 755 /run/sshd /root/Desktop; mkdir -p -m 700 /root/.ssh; pgrep -x sshd >/dev/null || /usr/sbin/sshd
+ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/ardora_copy
+login() { ssh -i /root/.ssh/ardora_copy -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$@"; }
+refused "the key before it is let in" "permission denied" login ardora_copy@127.0.0.1
+refused "nonsense instead of a key" "not a public key" ardora backup-login 'command="sh" ssh-ed25519 AAAA'
+ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/second; ardora backup-login "$(cat /root/.ssh/ardora_copy.pub)"
+ardora backup-login "$(cat /root/.ssh/second.pub)"; ardora backup-login "$(cat /root/.ssh/second.pub)"; expect "computers that may fetch" 2 "$(wc -l </var/lib/ardora-copy/.ssh/authorized_keys)"
+newest=$(ls -t /var/backups/ardora/*.gz | head -1)
+login ardora_copy@127.0.0.1 >/tmp/got; cmp /tmp/got "$newest"; echo "ok: it fetches the newest backup"
+login ardora_copy@127.0.0.1 "cat /etc/passwd" >/tmp/got; cmp /tmp/got "$newest"; echo "ok: whatever it asks for, it gets only the backup"
+refused "a tunnel through that login" "prohibited\|refused\|failed" login -o ExitOnForwardFailure=yes -N -R 9999:127.0.0.1:7171 ardora_copy@127.0.0.1
+refused "more rights with sudo" "password\|not allowed" as ardora_copy sudo -n /usr/local/sbin/ardora backup
+copy() { sh /srv/ardora/current/ardora/live/copy-backup.sh ardora_copy@127.0.0.1 /root/copies -i /root/.ssh/ardora_copy; }
+rm -f /var/backups/ardora/last-copy; touch -d '4 days ago' /var/lib/ardora-copy/.ssh/authorized_keys; expect "when nobody ever fetched one" 1 "$(seen | grep -c 'no other computer')"
+ardora newest-backup >/dev/null; expect "when only the owner reads one here" 1 "$(seen | grep -c 'no other computer')"
+copy; expect "after the first copy" "" "$(seen)"; cmp /root/copies/ardora-*.sql.gz "$newest"; echo "ok: the copy is the newest backup"
+touch -d '4 days ago' /var/backups/ardora/last-copy; expect "when nobody fetches any more" 1 "$(seen | grep -c 'no other computer')"
+copy; expect "and when somebody does again" "" "$(seen)"
+touch -d '4 days ago' /var/backups/ardora/last-copy; ardora backup-login off; expect "no warning when it is switched off" "" "$(seen)"
+refused "copying after it is switched off" "permission denied" copy
+expect "note on the other computer" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAILED.txt ] && echo yes)"
+
+step "everything moves to a new machine" # this one plays both here too
+systemctl stop ardora ardora-signup; mkdir /root/move; ardora backup move >/dev/null; mv /var/backups/ardora/move-*.gz /root/move/move.sql.gz; ardora contents >/root/move/move.txt
+past() { python3 -I -c 'import sqlite3,sys; db=sqlite3.connect("/var/lib/ardora-api/api.sqlite"); print(db.execute(sys.argv[1]).fetchall()); db.commit()' "$1"; }
+passwords() { gunzip -c "$1" | grep -a "INSERT INTO .accounts." | grep -oE "[0-9a-f]{40}" | sort; }
+systemctl stop ardora-api; past "INSERT INTO events(time,type,player) VALUES(9999999999,'death','From The Old Machine')" >/dev/null
+python3 -I /srv/ardora/current/ardora/scripts/history.py save /var/lib/ardora-api/api.sqlite /var/lib/ardora/events /root/move/history.sqlite
+past "DELETE FROM events WHERE player='From The Old Machine'" >/dev/null; ardora start # from here on this is the new machine, with an account of its own
+one "UPDATE accounts SET name='another' WHERE name='anna'"; state() { ardora contents | grep -v ^players_online | md5sum; systemctl is-active ardora; past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'"; mariadb -N -e "SHOW DATABASES LIKE 'ardora_try'"; }; before=$(state)
+refused "a move without a clear yes" "nothing was changed" ardora move-in /root/move <<<"no"
+mkdir /root/bad; cp /root/move/* /root/bad/; sed -i 's/^accounts .*/accounts 1 2/' /root/bad/move.txt
+refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/bad <<<"yes"
+cp /root/cut.sql.gz /root/bad/move.sql.gz; refused "a move that was cut off" "not complete" ardora move-in /root/bad <<<"yes"
+expect "the new machine after all that" "$before" "$(state)"
+ardora move-in /root/move <<<"yes" >/tmp/out 2>&1 || { cat /tmp/out; fail "the move"; }; grep "the same: all" /tmp/out
+moved=$(ls /var/backups/ardora/moved-*.gz); ardora newest-backup | cmp - "$moved"; echo "ok: other computers get the moved world now"
+expect "old passwords in it" "" "$(comm -12 <(passwords "$moved") <(passwords /root/move/move.sql.gz))"
+expect "accounts in it" "$(passwords /root/move/move.sql.gz | wc -l)" "$(passwords "$moved" | wc -l)"
+expect "the dashboard's history" 1 "$(past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'" | tr -dc 0-9)"
+refused "the password from the old machine" "password is not correct" plays
+ardora new-password anna <<<"Lamp-river-42" >/dev/null; expect "playing after the move" "Anna Bell was in the world" "$(plays)"
+expect "the friend is still there" "Ben Friend" "$(one "SELECT p.name FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.name='ben'")"
+refused "the friend's old password" "password is not correct" python3 -I "$tests/login.py" 7171 ben <<<"Lamp-river-43"
+ardora bot-passwords /root/moved-bots.json ben >/tmp/said 2>&1; expect "file with the bots' new passwords" 600 "$(stat -c %a /root/moved-bots.json)"
+bot() { python3 -I -c 'import json; print(json.load(open("/root/moved-bots.json"))[0]["'"$1"'"])'; }
+python3 -I "$tests/login.py" 7171 ben <<<"$(bot password)" >/dev/null; echo "ok: a bot that came along can log in again"
+journalctl --no-pager >>/tmp/said 2>&1 || true # into a file: grep -q would end the pipe early, and that looks like "not found"
+if grep -qF -- "$(bot password)" /tmp/said; then echo "FAILED: a bot's password was shown or logged"; exit 1; fi
+
+step "a database that was filled on another processor" # made-up accounts, saved on an ARM machine by database_test.sh
+mariadb -e "CREATE DATABASE other CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"; gunzip -c "$tests/moved/move.sql.gz" | mariadb other
+expect "all of it on $(uname -m)" "$(cat "$tests/moved/move.txt")" "$(bash /srv/ardora/current/ardora/scripts/contents.sh mariadb other)"; mariadb -e "DROP DATABASE other"
 
 step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"

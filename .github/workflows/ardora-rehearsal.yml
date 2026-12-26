@@ -1,0 +1,59 @@
+# Builds the server on GitHub's machines, for x86 and ARM, runs the quick and the C++ unit tests, and rehearses the real installation on them.
+# Started by hand. It publishes nothing and keeps nothing but the compiled libraries: no package, no map, no database.
+name: Ardora rehearsal
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: ardora-rehearsal
+jobs:
+  rehearsal:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 340
+    env:
+      ARDORA_HOME: /mnt/ardora-home
+      ARDORA_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Room for the build
+        run: |
+          sudo mkdir -p "$ARDORA_HOME/build/vcpkg-cache" && sudo chown -R "$USER" "$ARDORA_HOME"
+          df -h / /mnt; nproc; free -m
+      - id: libraries
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /mnt/ardora-home/build/vcpkg-cache
+          key: libraries-${{ runner.arch }}-${{ hashFiles('vcpkg.json', 'ardora/docker/Dockerfile.builder', 'ardora/docker/build-inside.sh') }}
+      - name: Quick tests
+        run: |
+          ardora/server.sh images
+          ardora/server.sh check
+      - name: Build
+        run: |
+          sudo chown -R 0:0 "$ARDORA_HOME/build" # the builder is root without special rights
+          ardora/server.sh build
+      - if: always() && steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /mnt/ardora-home/build/vcpkg-cache
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
+      - name: C++ tests
+        run: ardora/server.sh test
+      - name: Package
+        run: |
+          bash ardora/live/release.sh 2099.01.01-1 "$RUNNER_TEMP/packages"
+          ls -l "$RUNNER_TEMP/packages"
+      - name: Take GitHub's own MySQL off this machine
+        run: |
+          sudo systemctl disable --now mysql 2>/dev/null || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y -q 'mysql-*' >/dev/null
+          sudo rm -rf /var/lib/mysql /etc/mysql
+          sudo apt-get update -q >/dev/null
+      - name: Install, play, break and repair
+        run: sudo bash ardora/tests/live_test.sh "$RUNNER_TEMP"/packages/*.tar.gz throw-this-machine-away

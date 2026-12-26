@@ -171,9 +171,16 @@ foreach(
     )
         target_compile_options(
             ${core_target}
-            PRIVATE $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:-O3
-                    -march=native>
+            PRIVATE $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:-O3>
         )
+        # Ardora: OFF for a program that must also run on another machine than the one that built it
+        if(OPTIONS_NATIVE)
+            target_compile_options(
+                ${core_target}
+                PRIVATE
+                    $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:-march=native>
+            )
+        endif()
     elseif(MSVC)
         target_compile_options(
             ${core_target}

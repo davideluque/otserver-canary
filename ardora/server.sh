@@ -32,9 +32,10 @@ compose() {
 }
 sql() { compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb --default-character-set=utf8mb4 -uroot "$@" ardora' -- "$@"; }
 in_builder() {
+  local jobs=${ARDORA_BUILD_JOBS:-2}
   mkdir -p "$ARDORA_HOME/build"
-  docker run --rm --name "ardora-build-$$" --cpus=2 --memory=10g --cap-drop=ALL --security-opt no-new-privileges \
-    -e JOBS=2 -v "$repo:/src:ro" -v "$ARDORA_HOME/build:/build" ardora-builder:1 \
+  docker run --rm --name "ardora-build-$$" --cpus="$jobs" --memory=10g --cap-drop=ALL --security-opt no-new-privileges \
+    -e JOBS="$jobs" -v "$repo:/src:ro" -v "$ARDORA_HOME/build:/build" ardora-builder:1 \
     nice -n 19 bash /src/ardora/docker/build-inside.sh "$@"
 }
 # A default administrator would be an open door. Checked at every start.

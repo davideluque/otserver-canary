@@ -8,7 +8,8 @@ say() { printf '\n== %s\n' "$*"; }
 stop() { echo "STOPPED: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || stop "run this with sudo"
 . /etc/os-release; [ "$ID $VERSION_ID" = "ubuntu 24.04" ] || stop "this package is for Ubuntu 24.04, here is $PRETTY_NAME"
-[ "$(uname -m)" = aarch64 ] || stop "this package is for ARM (aarch64)"
+built_for=$(bash "$here/ardora/live/built-for.sh" "$here/canary")
+[ "$(uname -m)" = "$built_for" ] || stop "this package is for $built_for, this machine is $(uname -m): take the other package"
 [ "$(df --output=avail -k / | tail -1)" -gt 5000000 ] || stop "less than 5 GB free"
 
 say "1/6 Database program and Python"

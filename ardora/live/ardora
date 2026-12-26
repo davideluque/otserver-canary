@@ -44,7 +44,9 @@ dump() { # the file's name is in $saved. Never inside $( ): there, a failure wou
   mv "$saved.part" "$saved"; umask 022
 }
 unpack() { # a release from an unpacked package, with the map
-  local from=$1 version; version=$(cut -d' ' -f1 "$from/version.txt")
+  local from=$1 version built_for; version=$(cut -d' ' -f1 "$from/version.txt")
+  built_for=$(bash "$from/ardora/live/built-for.sh" "$from/canary")
+  [ "$built_for" = "$(uname -m)" ] || stop "this package is for $built_for, this machine is $(uname -m). Nothing was changed"
   if ! echo "$map_sha  $root/map/otservbr.otbm" | sha256sum -c --status 2>/dev/null; then
     echo "downloading the map (185 MB) from Canary's release"
     curl -fL --retry 3 -sS -o "$root/map/otservbr.otbm.part" "$map_url"
@@ -108,7 +110,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || stop "a version looks like 2026.12.25-1"
     [ "$(cut -d' ' -f1 $root/current/version.txt)" != "$version" ] || stop "version $version is already running"
     work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-    curl -fL --retry 3 -sS -o "$work/package.tar.gz" "${ARDORA_PACKAGES:-$packages}/live-$version/ardora-$version.tar.gz"
+    curl -fL --retry 3 -sS -o "$work/package.tar.gz" "${ARDORA_PACKAGES:-$packages}/live-$version/ardora-$version-$(uname -m).tar.gz"
     echo "$sha  $work/package.tar.gz" | sha256sum -c --quiet || stop "the package is not the expected file. Nothing was changed"
     tar -xzf "$work/package.tar.gz" -C "$work" --no-same-owner; unpack "$work/ardora-$version"
     alone; pace "$version" check

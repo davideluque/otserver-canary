@@ -56,6 +56,7 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | Connections from 127.0.0.1 are never blocked | `ban.cpp` | Web client, bots and dashboard share one address |
 | A house's wall is just a wall, also for somebody who is not invited | `housetile.cpp` | A wall asked for an invitation; now it says "Sorry, not possible" (#62) |
 | Monsters do not drop Canary's example loot | `custom_monster_loot.lua` | Every monster gave Christmas tokens (#63) |
+| The banker checks amounts fully and understands "guild deposit" with an amount | `bank_system.lua` | Some amounts were not checked, and the command failed |
 | Monsters without a bestiary entry cause no error | `taskboard/rules.lua` | They filled the log (#68) |
 | Too many wrong passwords for an account make it wait a few seconds | `login_attempts.hpp`, a few lines in `iologindata.cpp`, `protocollogin.cpp`, `protocolgame.cpp` | Guessing passwords becomes very slow, and the right player still gets in (#67) |
 | Lua's memory is cleaned in small slices | `lua_environment.cpp`, one line in `game.cpp` | The game stopped for 0.1 s every 10 minutes (#65) |

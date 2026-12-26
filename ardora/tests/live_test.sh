@@ -34,11 +34,12 @@ python3 -m http.server 8099 --bind 127.0.0.1 --directory "$work/www" >/dev/null 
 step "install"
 bash "$work/ardora-$first/ardora/live/install.sh"
 expect "version" "$first" "$(running)"
-for unit in mariadb ardora ardora-api ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
+for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
 ss -Hltnp >/tmp/ports; expect "ports of the game, only on this machine" "$(printf '127.0.0.1:%s ' 7171 7172 7173 7174 7175 | xargs)" "$(awk '/"canary"/ {print $4}' /tmp/ports | sort -u | xargs)"
 expect "ports of the database" "" "$(awk '/mariadbd/ {print $4}' /tmp/ports)"
 expect "port of the API" "127.0.0.1:7180" "$(awk '/pid='"$(systemctl show -P MainPID ardora-api)"',/ {print $4}' /tmp/ports)"
-for pair in ardora:tibia ardora-api:ardora_api; do
+expect "port of the account service" "127.0.0.1:7190" "$(awk '/pid='"$(systemctl show -P MainPID ardora-signup)"',/ {print $4}' /tmp/ports)"
+for pair in ardora:tibia ardora-api:ardora_api ardora-signup:ardora_signup; do
   expect "user of ${pair%:*}" "${pair#*:}" "$(ps -o user:20= -p "$(systemctl show -P MainPID "${pair%:*}")" | xargs)"
 done
 
@@ -53,6 +54,29 @@ expect "the API reads names" "Anna Bell" "$(as ardora_api mariadb -N ardora -e "
 expect "the API answers" 200 "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7180/v1/players)"
 bash "$work/ardora-$first/ardora/live/install.sh" >/dev/null; expect "installing again keeps everything" "Anna Bell was in the world" "$(plays)"
 refused "the API reading passwords" "SELECT command denied" as ardora_api mariadb ardora -e "SELECT password FROM accounts"
+
+step "a friend makes an account in the browser" # through nginx, with the lines from docs/ardora/signup.md
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q nginx >/dev/null
+printf 'server {\nlisten 127.0.0.1:8098;\n%s\n}\n' "$(sed -n '/^```nginx/,/^```/p' "$tests/../../docs/ardora/signup.md" | sed '/^```/d')" >/etc/nginx/conf.d/signup.conf
+nginx -t -q; systemctl restart nginx
+site() { curl -s -m 20 "$@" http://127.0.0.1:8098/signup; }
+form() { printf '{"account": "%s", "password": "%s", "character": "%s", "sex": "male"}' "$1" "$2" "$3"; }
+sign_up() { site -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8098' -H "X-Real-IP: 203.0.113.$RANDOM" -d "$(form "$@")"; } # an invented address
+says() { python3 -I -c 'import json,sys; print(json.load(sys.stdin).get(sys.argv[1]))' "$1"; }
+expect "at first it is off" False "$(site | says open)"; expect "and refuses" closed "$(sign_up ben Lamp-river-43 "Ben Friend" | says error)"
+ardora signup on; expect "switched on" True "$(site | says open)"
+before=$(one "CHECKSUM TABLE accounts, players")
+expect "a taken name" account_taken "$(sign_up anna Lamp-river-43 "Ben Friend" | says error)"
+expect "a name that is not allowed" character_invalid "$(sign_up ben Lamp-river-43 "ben" | says error)"
+expect "a short password" password_short "$(sign_up ben Lamp "Ben Friend" | says error)"
+expect "nothing changed by that" "$before" "$(one "CHECKSUM TABLE accounts, players")"
+expect "a new account" True "$(sign_up ben Lamp-river-43 "Ben Friend" | says ok)"
+expect "the friend plays at once" "Ben Friend was in the world" "$(python3 -I "$tests/login.py" 7171 ben 7172 "Ben Friend" <<<"Lamp-river-43" | tail -1)"
+for _ in $(seq 20); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
+expect "an invented address does not escape the limit" too_many_tries "$last"
+refused "the account service reading names" "SELECT command denied" as ardora_signup mariadb -e "SELECT name FROM ardora.accounts"
+if journalctl -u ardora-signup -o cat | grep -E 'Lamp|ben'; then fail "the log holds what somebody typed"; fi; echo "ok: its log holds nothing somebody typed"
+ardora signup off; expect "switched off" False "$(site | says open)"; systemctl disable -q --now nginx
 
 step "restart, and a crash"
 ardora restart; expect "playing after a restart" "Anna Bell was in the world" "$(plays)"
@@ -74,7 +98,7 @@ expect "it had really been tried" yes "$([ -d /srv/ardora/releases/$broken ] && 
 expect "version after an update that does not start" "$first" "$(running)"; expect "playing after it" "Anna Bell was in the world" "$(plays)"
 
 step "state"
-ardora status; for unit in ardora mariadb ardora-api; do echo "$unit: most memory so far $(($(systemctl show -P MemoryPeak $unit) / 1048576)) MB"; done
+ardora status; for unit in ardora mariadb ardora-api ardora-signup; do echo "$unit: most memory so far $(($(systemctl show -P MemoryPeak $unit) / 1048576)) MB"; done
 
 # The package must run on any cheap machine, not only on one like the build machine. These two are simpler than anything one can rent today.
 step "an old, simple processor"

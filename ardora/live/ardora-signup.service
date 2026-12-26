@@ -1,0 +1,36 @@
+[Unit]
+Description=Ardora accounts: lets a friend make an account in the browser (127.0.0.1:7190)
+Wants=mariadb.service
+After=mariadb.service
+
+[Service]
+User=ardora_signup
+Group=ardora_signup
+Environment=ARDORA_SIGNUP_DB_SOCKET=/run/mysqld/mysqld.sock
+# Sets exactly its one right again at every start (runs as root because of the plus sign).
+ExecStartPre=+/bin/bash /srv/ardora/current/ardora/live/signup-user.sh
+ExecStart=/usr/bin/python3 -I /srv/ardora/current/ardora/signup/signup.py --port 7190
+Restart=always
+RestartSec=5
+Nice=15
+MemoryMax=128M
+TasksMax=64
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

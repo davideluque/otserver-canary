@@ -11,8 +11,11 @@ docker run --rm --network none --cap-drop=ALL --memory=256m -v "$PWD:/repo:ro" -
 settings=$!
 bash ardora/tests/database_test.sh &
 database=$!
+bash ardora/tests/signup_test.sh >/dev/null 2>&1 &
+signup=$!
 python3 -I ardora/tests/messages.py check docs/ardora/messages
 python3 -I ardora/api/examples.py --check
 python3 -I ardora/tests/api_test.py 2>&1 | tail -1
 wait $settings; wait $database
+wait $signup || { echo "accounts on the website: FAILED, see bash ardora/tests/signup_test.sh"; exit 1; }
 echo "all quick tests passed"

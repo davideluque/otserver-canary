@@ -66,7 +66,9 @@ expect "a short password" password_short "$(sign_up ben Lamp "Ben Friend" | says
 expect "nothing changed by that" "$before" "$(one "CHECKSUM TABLE accounts, players")"
 expect "a new account" True "$(sign_up ben Lamp-river-43 "Ben Friend" | says ok)"
 expect "the friend plays at once" "Ben Friend was in the world" "$(python3 -I "$tests/login.py" 7171 ben 7172 "Ben Friend" <<<"Lamp-river-43" | tail -1)"
-for _ in $(seq 20); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
+ardora backup with-ben >/dev/null; one "DELETE FROM accounts WHERE name='ben'"; ardora restore "$(ls /var/backups/ardora/with-ben-*.gz)"
+expect "a new account comes back from a backup" "Ben Friend was in the world" "$(python3 -I "$tests/login.py" 7171 ben 7172 "Ben Friend" <<<"Lamp-river-43" | tail -1)"
+for _ in $(seq 25); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
 expect "an invented address does not escape the limit" too_many_tries "$last"
 refused "the account service reading names" "denied" as ardora_signup mariadb -e "SELECT name FROM ardora.accounts"
 if journalctl -u ardora-signup -o cat | grep -E 'Lamp|ben'; then fail "the log holds what somebody typed"; fi; echo "ok: its log holds nothing somebody typed"

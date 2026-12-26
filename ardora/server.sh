@@ -24,6 +24,7 @@ usage: ardora/server.sh <command>
   sql                run SQL from standard input
   backup [file]      dump the database
   restore <file>     replace the database with a dump (makes a dump of the current one first)
+  contents           every table with its rows and a checksum, to compare two machines
 U
 }
 secret() { od -An -N18 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -86,6 +87,7 @@ case $cmd in
   status) compose ps -a; compose logs --no-log-prefix --tail 5 server ;;
   logs) compose logs --no-log-prefix "$@" server ;;
   sql) sql "$@" ;;
+  contents) bash "$repo/ardora/scripts/contents.sh" bash "$repo/ardora/server.sh" sql ;;
   backup) dump "$(realpath -m -- "${1:-$ARDORA_HOME/backup/manual-$(date -u +%Y%m%dT%H%M%SZ).sql.gz}")" ;;
   restore)
     file=$(realpath -e -- "${1:?which dump?}"); gzip -t "$file"

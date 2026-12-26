@@ -54,4 +54,10 @@ people lock robot1 gm >"$folder/said"
 [ "$(hash_of robot1)" != "$old1" ] && [ "$(hash_of gm)" != "$old2" ] && [ "$(hash_of gm)" != "$(hash_of robot1)" ] || { echo "FAILED: locked accounts keep a password" >&2; exit 1; }
 expect "other accounts after that" "$before" "$(others)"
 rm -r "$folder"
+# The list of contents: the same after a backup and a restore, another one after any change.
+contents() { bash "$repo/ardora/scripts/contents.sh" docker exec -i "$name" mariadb -uroot "$1"; }
+contents ardora >/tmp/contents-$$; docker exec "$name" sh -c 'mariadb -uroot -e "CREATE DATABASE moved"; mariadb-dump -uroot --routines --triggers ardora | mariadb -uroot moved'
+expect "contents after a move" "$(cat /tmp/contents-$$)" "$(contents moved)"
+sql <<<"UPDATE moved.players SET soul=soul+1 WHERE name='Anna Bell'"
+expect "tables that differ after a change" players "$(diff /tmp/contents-$$ <(contents moved) | awk '/^>/ {print $2}')"; rm /tmp/contents-$$
 echo "database: ok"

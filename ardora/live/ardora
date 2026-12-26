@@ -21,7 +21,8 @@ usage: sudo ardora <command>
   backup                                           a backup now
   backups                                          the backups that are there
   newest-backup                                    writes the newest one out, to keep it on another computer
-  restore <file>                                   put a backup back (saves the current state first)
+  restore <file> [stopped]                         put a backup back (saves the current state first); "stopped": do not start the game yet
+  contents                                         every table with its rows and a checksum, to compare two machines
   update <version> <sha256>                        download, check and start a new version; goes back by itself if it does not start
   go-back                                          return to the version before the last update
 U
@@ -120,7 +121,9 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
   restore)
     file=$(realpath -e -- "${1:?which backup? See: sudo ardora backups}"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
     alone; systemctl stop ardora ardora-signup; dump before-restore; echo "saved the current state: $saved"
-    put_back "$file"; systemctl restart ardora-api; start_game; start_signup ;;
+    put_back "$file"; systemctl restart ardora-api
+    if [ "${2:-}" = stopped ]; then echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
+  contents) bash $root/current/ardora/scripts/contents.sh mariadb ardora ;;
   unpack) unpack "$1" ;;
   update)
     version=${1:?version} sha=${2:?sha256 of the package}

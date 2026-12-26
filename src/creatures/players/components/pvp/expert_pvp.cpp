@@ -656,7 +656,7 @@ ExpertPvpDecision ExpertPvp::evaluateCombatAction(PvpMode_t actorMode, ExpertPvp
 	return decision;
 }
 
-ReturnValue ExpertPvp::refusal(const ExpertPvpDecision &decision, bool targetIsPlayer, bool secureMode) {
+ReturnValue ExpertPvp::refusal(const ExpertPvpDecision &decision, bool targetIsPlayer, bool secureModeDecides) {
 	if (!decision.handled || decision.allowed) {
 		return RETURNVALUE_NOERROR;
 	}
@@ -667,7 +667,7 @@ ReturnValue ExpertPvp::refusal(const ExpertPvpDecision &decision, bool targetIsP
 
 	// Ardora: for these reasons the attack is refused only because of secure mode, so say so
 	const bool secureModeIsTheReason = decision.reason == ExpertPvpDecisionReason::Neutral || decision.reason == ExpertPvpDecisionReason::DirectCombat || decision.reason == ExpertPvpDecisionReason::SkulledTarget;
-	return secureMode && secureModeIsTheReason ? RETURNVALUE_TURNSECUREMODETOATTACKUNMARKEDPLAYERS : RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER;
+	return secureModeDecides && secureModeIsTheReason ? RETURNVALUE_TURNSECUREMODETOATTACKUNMARKEDPLAYERS : RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER;
 }
 
 ExpertPvpWalkthroughDecision ExpertPvp::canWalkThrough(const ExpertPvpRelationContext &relationContext) {

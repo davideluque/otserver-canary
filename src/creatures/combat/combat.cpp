@@ -70,7 +70,7 @@ namespace {
 
 		const auto relation = ExpertPvp::classifyRelation(actorPlayer, target);
 		const auto decision = ExpertPvp::evaluateCombatAction(actionKind, relation.facts);
-		return ExpertPvp::refusal(decision, target->getPlayer() != nullptr, actorPlayer->hasSecureMode());
+		return ExpertPvp::refusal(decision, target->getPlayer() != nullptr, actorPlayer->secureModeDecides());
 	}
 
 	void applyExpertPvpCombatSideEffects(ExpertPvpActionKind actionKind, const std::shared_ptr<Creature> &actor, const std::shared_ptr<Creature> &target) {

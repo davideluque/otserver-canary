@@ -285,6 +285,8 @@ TEST(ExpertPvpRefusalTest, SecureModeIsNamedWhenItIsTheReason) {
 		ASSERT_FALSE(decision.allowed);
 		EXPECT_EQ(RETURNVALUE_TURNSECUREMODETOATTACKUNMARKEDPLAYERS, ExpertPvp::refusal(decision, true, true));
 		EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, ExpertPvp::refusal(decision, true, false));
+		// the advice helps: this is the mode of an 8.60 player with secure mode off
+		EXPECT_TRUE(ExpertPvp::evaluateCombatAction(PVP_MODE_RED_FIST, ExpertPvpActionKind::DirectAttack, target).allowed);
 	}
 }
 

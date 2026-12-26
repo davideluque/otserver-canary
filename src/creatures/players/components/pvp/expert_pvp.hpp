@@ -42,7 +42,7 @@ public:
 	[[nodiscard]] static ExpertPvpRelationResult classifyFieldRelation(const ExpertFieldContext &fieldContext, const std::shared_ptr<Creature> &subject);
 	[[nodiscard]] static ExpertPvpDecision evaluateCombatAction(ExpertPvpActionKind actionKind, const ExpertPvpRelationContext &relationContext);
 	/** What a player reads when an attack is refused; no error when it is allowed. */
-	[[nodiscard]] static ReturnValue refusal(const ExpertPvpDecision &decision, bool targetIsPlayer, bool secureMode);
+	[[nodiscard]] static ReturnValue refusal(const ExpertPvpDecision &decision, bool targetIsPlayer, bool secureModeDecides);
 	[[nodiscard]] static ExpertPvpDecision evaluateCombatAction(PvpMode_t actorMode, ExpertPvpActionKind actionKind, const ExpertPvpRelationContext &relationContext);
 	[[nodiscard]] static ExpertPvpWalkthroughDecision canWalkThrough(const ExpertPvpRelationContext &relationContext);
 	[[nodiscard]] static ExpertPvpWalkthroughDecision evaluateWalkthrough(const ExpertPvpRelationContext &relationContext);

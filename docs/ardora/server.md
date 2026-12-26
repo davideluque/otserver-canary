@@ -1,11 +1,11 @@
 # The server: build, run, back up, update
 
-One script does everything: `ardora/server.sh`. It needs only Docker and `rsync`. Data, passwords, backups and the map live outside the repository, in `$ARDORA_HOME` (without it: a folder `ardora-server` beside the repository).
+One script does everything: `ardora/server.sh`. It needs Git, Docker with Compose, `rsync` and Python 3.10 or newer. Passwords, backups and the map live outside the repository, in `$ARDORA_HOME` (without it: a folder `ardora-server` beside the repository). The database is in a Docker volume of its own.
 
 ## First time
 
 ```bash
-ardora/server.sh images     # two container images
+ardora/server.sh images     # three container images
 ardora/server.sh init       # passwords (private.env, readable only by you) and an empty database
 ardora/server.sh accounts   # test accounts
 ardora/server.sh build      # long: 10 minutes to an hour with 2 cores, the first time compiles the libraries too
@@ -32,17 +32,18 @@ ardora/server.sh start
 | Back up now | `ardora/server.sh backup` |
 | Go back to a backup | `ardora/server.sh restore <file>`, then `start`. The current data is saved first |
 
-The server saves every 15 minutes. A backup is made at every start and every 6 hours, and kept for 30 days in `$ARDORA_HOME/backup`. It starts again by itself after a crash or a reboot (see below).
+The server saves every 15 minutes. A backup is made after `start` and every 6 hours, and kept for 30 days in `$ARDORA_HOME/backup`; the ones you make yourself stay. `restart` makes none. It starts again by itself after a crash or a reboot (see below).
 
-**Who is in the game?** `curl -s http://127.0.0.1:7580/v1/health` shows `players_online`, `/v1/players` the names.
+**Who is in the game?** `curl -s 'http://127.0.0.1:7580/v1/players?online=1'` shows the names. It can be some minutes behind: before a restart, look in the log too (`ardora/server.sh logs`, "has logged in" and "has logged out").
 
 ## Putting a change live
 
 1. Test it on a copy, merge it into `ardora`, and pull `ardora` in the folder the server runs from.
 2. Look that nobody is in the game, and ask the owner. Tell the web client, bots and dashboard sessions.
-3. In this order: `backup`, `stop`, `deploy`, `start`. (`stop` stops the database too, so a backup after it fails.) With only data or settings changed, no build is needed.
-4. Wait for `Ardora server online!` in the log, about 15 seconds, and tell the sessions again.
-5. A package for the real server: `ardora/live/release.sh <version> <folder>`, published as release `live-<version>` with its SHA256 in the text. Before that, compare it with the last package.
+3. If C++ code changed: `build` first. `deploy` takes the last built program and does not notice that it is old.
+4. In this order: `backup`, `stop`, `deploy`, `start`. (`stop` stops the database too, so a backup after it fails.)
+5. Wait for `Ardora server online!` in the log, about 15 seconds, and tell the sessions again.
+6. A package for the real server, also after a `build`: `ardora/live/release.sh <version> <folder>`, published as release `live-<version>` with its SHA256 in the text. Before that, compare it with the last package.
 
 ## The daily restart
 
@@ -64,7 +65,7 @@ Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ar
 - **Default administrator.** Canary's `schema.sql` brings an account `god` with a known password. `init` deletes it together with the sample characters, `start` and `restore` refuse a database that still has it, and `ardora/tests/database_test.sh` proves both sides.
 - The database and the server have no way to the internet. A small gateway publishes the ports.
 - The containers were tested with rootless Docker, where "root" inside is an ordinary user outside. With ordinary Docker, give the server its own user first.
-- Passwords are stored by Canary as plain SHA-1, because its 8.60 login reads nothing else. Use long random passwords, never one used elsewhere. The test accounts and their passwords never go to the real server: it starts with an empty database.
+- Use long random passwords, never one used elsewhere. The test accounts and their passwords never go to the real server: it starts with an empty database.
 
 ## The game API
 
@@ -74,45 +75,26 @@ The game never waits for the API: a line that cannot be written is dropped. To s
 
 ## After a crash
 
-The server runs under gdb, started by `ardora/docker/run-server.sh` inside the container. This is wanted and permanent: gdb only watches, belongs to no chat or terminal, and comes back with every start. A crash writes a full report into `$ARDORA_HOME/crash` with the exact version. Put the crashed thread's lines into an issue. `ardora/tests/force-stop-order.gdb` shows how #2 was provoked. The server comes back by itself; in the test that took 35 seconds.
+The server runs under gdb, started by `ardora/docker/run-server.sh` inside the container. This is wanted and permanent: gdb only watches, belongs to no chat or terminal, and comes back with every start. A crash writes a full report into `$ARDORA_HOME/crash` with the exact version. Put the crashed thread's function names and line numbers into an issue, never the values: they can contain names, passwords and private paths. `ardora/tests/force-stop-order.gdb` shows how #2 was provoked. The server comes back by itself; in the test that took 35 seconds.
 
 ## Test accounts
 
 `ardora/server.sh accounts` makes them and lists them with their characters: one for the owner, two for the web client's tests, twenty for bots and a game master. The passwords are in `$ARDORA_HOME/private.env`, readable only by the user who runs the server.
 
-## Seen on the running server (2026-12-24, before the fast pace)
+## Numbers to compare with
 
-Step times, attacks and experience in this table are those of the set `classic`.
-
-| Check | Result |
-|---|---|
-| Step time, level 1 and level 100 | 316 and 226 ms on the same ground |
-| Attacks | every 2.0 seconds |
-| One player attacks, the other fights back | The attacker gets a white skull and the block. The other gets neither |
-| Experience at level 60 | 3x, and 1.5 times on top while well rested (Tibia's stamina rule, `staminaSystem`) |
-| Deposit, withdraw, balance | work |
-| Default account | refused at login, and the server does not start with it |
-| Damaged database | restored from a backup, everything back |
-| Stop with players among monsters, in the order of #2 | clean, 2 of 2 |
-
-## 20 players for two hours (2026-12-24)
-
-20 simulated players at level 60 walked, fought and talked for 125 minutes on a separate copy with 2 cores and 5 GB, at low priority on a machine shared with other work.
+If the server ever feels slow, these are what it did when all was well (December 2026, 2 cores).
 
 | Measured | Result |
 |---|---|
-| Kicks, failed logins, unreadable packets | 0, 0, 0 |
-| Memory of the server | 1.50 GB at the start, 1.56 GB at the end, rising more and more slowly |
-| Memory of the database | about 94 MB |
-| Answer time | usually 31 ms. In 15 of 122 minutes the slowest answer took over 0.1 s, twice about 2 s |
-| Saves, every 15 minutes | 0.20 to 0.52 s |
-| Processor | about 3% of one core, at most 7% |
-
-One 2-second answer came while another test server started on the same machine, the other in a minute with a save of 0.52 s. The cause of the second is not proven.
+| Memory with 20 players, for two hours | game server 1.50 to 1.56 GB, database about 0.1 GB |
+| Processor with 20 players | about 3% of one core, at most 7% |
+| One step on the same ground, set `classic` | level 1: 316 ms, level 100: 226 ms |
+| 30 connections at once to the server itself | from 127.0.0.1, as from the proxy on the real server, all 30 stay open; from another address, also through Docker's gateway, 5 stay open and 25 are closed |
 
 ## Rehearsal on GitHub's machines
 
-`gh workflow run ardora-rehearsal.yml -R davideluque/otserver-canary` builds the server on fresh x86 and ARM machines, runs the quick tests and the C++ unit tests, installs the package as in the [guide](go-live.md), and then plays, crashes, restores, updates and goes back (`ardora/tests/live_test.sh`). It also starts the package on an emulated old processor, because a package must run on any cheap machine. It publishes nothing. The map comes from Canary's public release, with a fixed checksum, and is gone with the machine.
+`gh workflow run ardora-rehearsal.yml -R davideluque/otserver-canary` (it works only while `ardora` is the default branch on GitHub) builds the server on fresh x86 and ARM machines, runs the quick tests and the C++ unit tests, installs the package as in the [guide](go-live.md), and then plays, crashes, restores, updates and goes back (`ardora/tests/live_test.sh`). It also starts the package on an emulated old processor, because a package must run on any cheap machine. It publishes nothing. The map comes from Canary's public release, with a fixed checksum, and is gone with the machine.
 
 ## After a reboot of the machine
 
@@ -125,7 +107,7 @@ Checked without a reboot: these settings, and a server that starts before its da
 1. `git fetch https://github.com/opentibiabr/canary.git main`. Push nothing to our `main`, open no pull request into it, and push no version tags: each of these would start Canary's own workflows, which build for hours and publish packages.
 2. Make a branch from `ardora` and merge the commit you want with `git merge --no-commit FETCH_HEAD`. Canary's workflows can come back with it, so take them out before you commit: `git ls-files .github/workflows | sed '/\/ardora-/d' | xargs -r git rm -qf`, then `git commit`. `ardora/server.sh check` complains if one is left. Push only after that.
 3. Read what changed in `protocolgame.cpp` and `schema.sql`. If Canary fixed one of our changes itself, drop ours.
-4. `ardora/server.sh check`, `ardora/server.sh test`, then build, `ardora/tests/house_items_test.sh`, and log in with 8.60 and 15.25.
+4. `ardora/server.sh check`, `ardora/server.sh test`, then build, `ARDORA_HOME=... bash ardora/tests/house_items_test.sh`, and log in with 8.60 and 15.25.
 5. Back up. Then merge, deploy and restart. Canary updates the database itself, so going back needs the backup.
 
 82 of Canary's 330 commits in the last 12 months touched only data files. A new Tibia version locks out the older 15.x client: then the web client goes first.

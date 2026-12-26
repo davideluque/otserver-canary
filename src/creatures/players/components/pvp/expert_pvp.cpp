@@ -661,7 +661,13 @@ ReturnValue ExpertPvp::refusal(const ExpertPvpDecision &decision, bool targetIsP
 		return RETURNVALUE_NOERROR;
 	}
 
-	return targetIsPlayer ? RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER : RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE;
+	if (!targetIsPlayer) {
+		return RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE;
+	}
+
+	// Ardora: for these reasons the attack is refused only because of secure mode, so say so
+	const bool secureModeIsTheReason = decision.reason == ExpertPvpDecisionReason::Neutral || decision.reason == ExpertPvpDecisionReason::DirectCombat || decision.reason == ExpertPvpDecisionReason::SkulledTarget;
+	return secureMode && secureModeIsTheReason ? RETURNVALUE_TURNSECUREMODETOATTACKUNMARKEDPLAYERS : RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER;
 }
 
 ExpertPvpWalkthroughDecision ExpertPvp::canWalkThrough(const ExpertPvpRelationContext &relationContext) {

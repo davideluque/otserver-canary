@@ -147,7 +147,7 @@ mkdir /root/bad; cp /root/move/* /root/bad/; sed -i 's/^accounts .*/accounts 1 2
 refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/bad <<<"yes"
 cp /root/cut.sql.gz /root/bad/move.sql.gz; refused "a move that was cut off" "not complete" ardora move-in /root/bad <<<"yes"
 expect "the new machine after all that" "$before" "$(state)"
-ardora move-in /root/move <<<"yes" | grep "the same: all"
+ardora move-in /root/move <<<"yes" >/tmp/out 2>&1 || { cat /tmp/out; fail "the move"; }; grep "the same: all" /tmp/out
 moved=$(ls /var/backups/ardora/moved-*.gz); ardora newest-backup | cmp - "$moved"; echo "ok: other computers get the moved world now"
 expect "old passwords in it" "" "$(comm -12 <(passwords "$moved") <(passwords /root/move/move.sql.gz))"
 expect "accounts in it" "$(passwords /root/move/move.sql.gz | wc -l)" "$(passwords "$moved" | wc -l)"

@@ -217,7 +217,7 @@ The first `accounts` writes the list of names, the second takes over the account
 
 1. Install the bots by their guide, but do not run `sudo bots accounts` yet.
 2. In `/srv/otbots/config.toml`, keep only the bots that shall play on. `world` must be the same name as on the old machine, or they remember nobody.
-3. Copy their two memory files, `memory.sqlite` and `wardrobe.txt`, from the old machine into `/srv/otbots/var`, and give them to the bots:
+3. Copy their two memory files, `memory.sqlite` and `wardrobe.txt`, from the old machine into `/srv/otbots/var`. The bots must be stopped there, or the newest part is missing. Then give them to the bots:
 
    ```sh
    sudo chown otbots: /srv/otbots/var/memory.sqlite /srv/otbots/var/wardrobe.txt

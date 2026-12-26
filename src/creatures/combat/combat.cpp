@@ -58,14 +58,6 @@ namespace {
 		}
 	}
 
-	ReturnValue getExpertPvpTargetReturnValue(const ExpertPvpDecision &decision, const std::shared_ptr<Creature> &target) {
-		if (!decision.handled || decision.allowed) {
-			return RETURNVALUE_NOERROR;
-		}
-
-		return target && target->getPlayer() ? RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER : RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE;
-	}
-
 	ReturnValue getExpertPvpCombatReturnValue(ExpertPvpActionKind actionKind, const std::shared_ptr<Creature> &actor, const std::shared_ptr<Creature> &target) {
 		if (!target || !ExpertPvp::isEnabled() || !Combat::isPlayerCombat(target)) {
 			return RETURNVALUE_NOERROR;
@@ -78,7 +70,7 @@ namespace {
 
 		const auto relation = ExpertPvp::classifyRelation(actorPlayer, target);
 		const auto decision = ExpertPvp::evaluateCombatAction(actionKind, relation.facts);
-		return getExpertPvpTargetReturnValue(decision, target);
+		return ExpertPvp::refusal(decision, target->getPlayer() != nullptr, actorPlayer->hasSecureMode());
 	}
 
 	void applyExpertPvpCombatSideEffects(ExpertPvpActionKind actionKind, const std::shared_ptr<Creature> &actor, const std::shared_ptr<Creature> &target) {

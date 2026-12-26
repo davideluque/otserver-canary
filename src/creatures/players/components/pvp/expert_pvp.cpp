@@ -656,6 +656,14 @@ ExpertPvpDecision ExpertPvp::evaluateCombatAction(PvpMode_t actorMode, ExpertPvp
 	return decision;
 }
 
+ReturnValue ExpertPvp::refusal(const ExpertPvpDecision &decision, bool targetIsPlayer, bool secureMode) {
+	if (!decision.handled || decision.allowed) {
+		return RETURNVALUE_NOERROR;
+	}
+
+	return targetIsPlayer ? RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER : RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE;
+}
+
 ExpertPvpWalkthroughDecision ExpertPvp::canWalkThrough(const ExpertPvpRelationContext &relationContext) {
 	if (!isEnabled()) {
 		const auto relation = classifyRelation(relationContext);

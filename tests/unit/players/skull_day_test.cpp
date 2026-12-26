@@ -17,20 +17,25 @@
 class SkullDayTest : public ::testing::Test {
 protected:
 	void SetUp() override {
-		file = std::filesystem::temp_directory_path() / "canary-skull-day.lua";
-		std::ofstream(file) << "dayKillsToRedSkull = 3\nweekKillsToRedSkull = 50\nmonthKillsToRedSkull = 100\n";
+		const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+		file = std::filesystem::temp_directory_path() / ("canary-skull-day-" + std::to_string(now) + ".lua");
 		before = g_configManager().getConfigFileLua();
-		(void)g_configManager().setConfigFileLua(file.string());
-		ASSERT_TRUE(g_configManager().reload());
+		useSettings("dayKillsToRedSkull = 3\nweekKillsToRedSkull = 50\nmonthKillsToRedSkull = 100\n");
 
 		killer->setGroup(std::make_shared<Group>());
 		victim->setGroup(std::make_shared<Group>());
 	}
 
 	void TearDown() override {
+		useSettings(""); // every setting back to its default, because the usual config.lua is not there in the tests
 		(void)g_configManager().setConfigFileLua(before);
-		(void)g_configManager().reload();
 		std::filesystem::remove(file);
+	}
+
+	void useSettings(const std::string &lines) const {
+		std::ofstream(file) << lines;
+		(void)g_configManager().setConfigFileLua(file.string());
+		ASSERT_TRUE(g_configManager().reload());
 	}
 
 	void killedHoursAgo(std::initializer_list<int> hours) const {

@@ -112,7 +112,7 @@ expect "with an old one" 1 "$(seen | grep -c 'hours old')"; refused "fetching an
 mv /root/away/*.gz /var/backups/ardora/
 
 step "another computer fetches the backup" # this one plays both; the login is the one from the guide
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q openssh-server >/dev/null; mkdir -p /run/sshd /root/.ssh /root/Desktop; pgrep -x sshd >/dev/null || /usr/sbin/sshd
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q openssh-server >/dev/null; install -d -m 755 /run/sshd /root/Desktop; mkdir -p -m 700 /root/.ssh; pgrep -x sshd >/dev/null || /usr/sbin/sshd
 ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/ardora_copy
 login() { ssh -i /root/.ssh/ardora_copy -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$@"; }
 refused "the key before it is let in" "permission denied" login ardora_copy@127.0.0.1

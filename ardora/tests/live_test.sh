@@ -154,6 +154,10 @@ bot() { python3 -I -c 'import json; print(json.load(open("/root/moved-bots.json"
 python3 -I "$tests/login.py" 7171 ben <<<"$(bot password)" >/dev/null; echo "ok: a bot that came along can log in again"
 if grep -qF -- "$(bot password)" /tmp/said || journalctl --no-pager 2>/dev/null | grep -qF -- "$(bot password)"; then echo "FAILED: a bot's password was shown or logged"; exit 1; fi
 
+step "a database that was filled on another processor" # made-up accounts, saved on an ARM machine by database_test.sh
+mariadb -e "CREATE DATABASE other CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"; gunzip -c "$tests/moved/move.sql.gz" | mariadb other
+expect "all of it on $(uname -m)" "$(cat "$tests/moved/move.txt")" "$(bash /srv/ardora/current/ardora/scripts/contents.sh mariadb other)"; mariadb -e "DROP DATABASE other"
+
 step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"
 ardora update $second "$(sum $second)"; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"

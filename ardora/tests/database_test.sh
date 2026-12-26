@@ -80,6 +80,16 @@ expect "a different one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT CO
 rm -r "$folder"
 # The list of contents: the same after a backup and a restore, another one after any change.
 contents() { bash "$repo/ardora/scripts/contents.sh" docker exec -i "$name" mariadb -uroot "$1"; }
+# Some of everything that could change on the way to another processor: every byte, large and negative numbers, umlauts, a time, nothing.
+{ echo "SET @every=UNHEX('$(printf '%02x' {0..255})');"; cat <<'S'; } | sql
+INSERT INTO player_items (player_id,pid,sid,itemtype,count,attributes) SELECT id,3,101,2160,100,@every FROM players WHERE name='Anna Bell';
+INSERT INTO player_items (player_id,pid,sid,itemtype,count,attributes) SELECT id,101,102,2148,-1,'' FROM players WHERE name='Anna Bell';
+INSERT INTO houses (id,owner,name,town_id) SELECT 1,id,'Größe 1',3 FROM players WHERE name='Anna Bell';
+INSERT INTO coins_transactions (account_id,type,amount,description,timestamp) SELECT id,1,4000000000,'x','2026-03-29 02:30:00' FROM accounts WHERE name='friend';
+INSERT INTO tile_store (house_id,data) SELECT id,REPEAT(@every,300) FROM houses LIMIT 1;
+INSERT INTO kv_store (key_name,timestamp,value) VALUES ('größe.ß',9007199254740993,REVERSE(@every)),('small',-1,'');
+UPDATE players SET balance=9007199254740993, conditions=@every, posx=65535 WHERE name='Anna Bell';
+S
 contents ardora >/tmp/contents-$$; docker exec "$name" sh -c 'mariadb -uroot -e "CREATE DATABASE moved"; mariadb-dump -uroot --routines --triggers ardora | mariadb -uroot moved'
 expect "contents after a move" "$(cat /tmp/contents-$$)" "$(contents moved)"
 sql <<<"UPDATE moved.players SET soul=soul+1 WHERE name='Anna Bell'"
@@ -88,4 +98,8 @@ expect "a trigger that did not come along" "players trigger:oncreate_accounts" "
 expect "a trigger that works at another time" 1 "$(diff /tmp/contents-$$ <(contents moved) | grep -c '^> trigger:ondelete_players')"; rm /tmp/contents-$$
 docker exec "$name" sh -c 'mariadb -uroot -e "CREATE DATABASE nobody; CREATE TABLE nobody.accounts LIKE ardora.accounts"'
 python3 -I "$repo/ardora/scripts/people.py" lock-all -- docker exec -i "$name" mariadb -uroot nobody || { echo "FAILED: a server without accounts cannot move" >&2; exit 1; }
+# For the live test on another processor: ARDORA_FIXTURE=ardora/tests/moved bash ardora/tests/database_test.sh, on an ARM machine
+if [ -n "${ARDORA_FIXTURE:-}" ]; then
+  mkdir -p "$ARDORA_FIXTURE"; docker exec "$name" mariadb-dump -uroot --routines --triggers ardora | gzip -n >"$ARDORA_FIXTURE/move.sql.gz"; contents ardora >"$ARDORA_FIXTURE/move.txt"
+fi
 echo "database: ok"

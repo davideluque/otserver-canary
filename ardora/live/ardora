@@ -110,6 +110,7 @@ case $cmd in
     api /v1/health | python3 -I -c 'import json,sys
 try: h=json.load(sys.stdin)
 except ValueError: sys.exit("API                  no answer")
+if h["players_online"] is None: sys.exit("players in the game  not known yet, in the first minute after a start")
 print("players in the game ", h["players_online"]); print("memory of the game  ", h["memory_mb"], "MB")' || true
     signup_state
     newest=$(newest_backup)
@@ -164,7 +165,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     put_back "$file"; systemctl restart ardora-api
     # From now on the newest backup is this world again, not the one that was just replaced
     (umask 077; cp "$file" "$backups/restored-$(date -u +%Y%m%dT%H%M%SZ).sql.gz") || echo "make a backup soon: sudo ardora backup"
-    if [ "${2:-}" = stopped ]; then echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
+    if [ "${2:-}" = stopped ]; then [ -n "${moving:-}" ] || echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
   move-in)
     folder=$(realpath -e -- "${1:?folder}"); for file in move.sql.gz move.txt history.sqlite; do [ -s "$folder/$file" ] || stop "$folder does not hold $file"; done
     whole "$folder/move.sql.gz" || stop "$folder/move.sql.gz is not complete. Nothing was changed"
@@ -186,7 +187,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       exit 1
     fi
     database=ardora_try people lock-all; dump moved ardora_try; clean=$saved; mariadb -e "DROP DATABASE ardora_try"; exec 9>&-
-    bash "$0" restore "$clean" stopped; systemctl stop ardora-api
+    moving=yes bash "$0" restore "$clean" stopped; systemctl stop ardora-api
     if python3 -I $root/current/ardora/scripts/history.py put "$folder/history.sqlite" /var/lib/ardora-api/api.sqlite /var/lib/ardora/events; then chown -R ardora_api: /var/lib/ardora-api
     else echo "Only the dashboard's history did not come along. Everything in the game did."; fi
     systemctl start ardora-api; start_game; start_signup

@@ -27,7 +27,7 @@ Any provider will do. This is what it must have:
 
 | What | At least | Check on the machine |
 |---|---|---|
-| System | Ubuntu 24.04, fresh, with nothing else on it | `lsb_release -d` |
+| System | Ubuntu 24.04, fresh, with nothing else on it | `grep PRETTY /etc/os-release` |
 | Processor | 2, either x86 or ARM | `nproc`, and `uname -m` for the kind |
 | Memory | 4 GB, for the game, the website and up to 5 bots | `free -m` |
 | Disk | 20 GB, 10 of them free | `df -h /` |
@@ -41,7 +41,7 @@ Any provider will do. This is what it must have:
 ## Before you start
 
 - Two names (domains) that point to the machine: one for the game, one for the dashboard. Check: `getent hosts game.example` shows the machine's address.
-- **Is something else on this machine?** `ls /etc/nginx/sites-enabled /etc/nginx/conf.d` lists sites that go online as soon as nginx starts. Remove the links of those that should stay offline: `sudo rm /etc/nginx/sites-enabled/NAME` (this removes only the link).
+- **Is something else on this machine?** `ls /etc/nginx/sites-enabled /etc/nginx/conf.d` lists sites that go online as soon as nginx starts. "No such file or directory" is good: nothing is there. Otherwise remove the links of those that should stay offline: `sudo rm /etc/nginx/sites-enabled/NAME` (this removes only the link).
 
 **One decision is yours: the protection level.** Below it, players can neither attack players nor be attacked by them.
 

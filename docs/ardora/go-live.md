@@ -1,15 +1,16 @@
 # Put Ardora online
 
-For the owner of the server: step by step, from an empty Ubuntu 24.04 (ARM) to a friend who plays from their own computer. You run these steps; nothing here starts by itself before you do.
+For the owner of the server: step by step, from an empty Ubuntu 24.04 (x86 or ARM) to a friend who plays from their own computer. You run these steps; nothing here starts by itself before you do.
 
 You work as `ubuntu`, a user with `sudo`. Every step says what it does and what you should see. **If you see something else, stop there.** Nothing after it is needed to stay safe.
 
-In every command, replace `VERSION`, `SHA256` and `game.example` / `dashboard.example` with yours. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`.
+In every command, replace `VERSION`, `SHA256` and `game.example` / `dashboard.example` with yours. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each processor type, `x86_64` and `aarch64` (ARM), each with its own SHA256; `uname -m` shows which one your machine has.
 
 | Part | What runs | Its own user | Reachable from outside |
 |---|---|---|---|
 | Game server | `ardora` | `tibia` | no |
 | Game API, read-only | `ardora-api` | `ardora_api` | no |
+| Accounts in the browser, off at first ([more](signup.md)) | `ardora-signup` | `ardora_signup` | only through nginx |
 | Database | `mariadb` | `mysql` | no, not even through a port |
 | Web client's proxy | `otclient-proxy` | `otweb` | only through nginx |
 | Bots | `otbots` | `otbots` | no |
@@ -39,11 +40,11 @@ You can change it at any time (step 3).
 **What it does:** downloads the package, checks that it is the right file, and installs the database, the game and the API. The database is empty and new. It takes some minutes.
 
 ```sh
-cd ~ && curl -fLO https://github.com/davideluque/otserver-canary/releases/download/live-VERSION/ardora-VERSION.tar.gz
-echo "SHA256  ardora-VERSION.tar.gz" | sha256sum -c && tar -xzf ardora-VERSION.tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
+cd ~ && curl -fLO https://github.com/davideluque/otserver-canary/releases/download/live-VERSION/ardora-VERSION-$(uname -m).tar.gz
+echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardora-VERSION-$(uname -m).tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
 ```
 
-**You should see** `ardora-VERSION.tar.gz: OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api` and `ardora-backup.timer` are `active`.
+**You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup` and `ardora-backup.timer` are `active`.
 
 **If it stops,** it says why, and running it again continues. It never touches a database that is already there.
 

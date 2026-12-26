@@ -16,11 +16,12 @@ Every session starts here. This file is public: no passwords, private paths, pla
 
 ## Rules of this repository
 
-- `main` is an exact copy of Canary's `main`. Nothing of ours goes there.
+- `main` is an exact copy of an older `main` of Canary. Nothing goes there, no updates either: a push would start Canary's workflows. [How to update](ardora/server.md#taking-an-update-from-canary).
 - Our work is on **`ardora`**, through small pull requests into `ardora`. The person or session that opens one tests and merges it.
 - Issues and pull requests go only to `davideluque/otserver-canary`, never to the original project. Name the repository in every `gh` command (`-R davideluque/otserver-canary --base ardora`), because `gh` may choose the original for a fork.
 - When 8.60 and today's Tibia differ, follow today's Tibia. The exceptions are the owner's decisions in the [plan](ardora/plan.md): rates, walking speed, PvP, spells by level, and prey, wheel and forge off for now.
 - Our changes stay few and small. Each one makes the next update harder. A new idea becomes an issue first.
+- On `ardora` only our own workflows exist (`.github/workflows/ardora-*`): they may read, use no secrets and publish nothing.
 - Canary runs only in containers, with ports on 127.0.0.1 only. No login of a person ever goes into a container.
 - No GitHub checks run here. Run `ardora/server.sh check` and `ardora/server.sh test` yourself and say so in the pull request.
 
@@ -59,6 +60,7 @@ Settings are not changes to Canary: they are in `ardora/config.lua`. **How fast 
 | Build, start, backups, accounts, updates | [ardora/server.md](ardora/server.md) |
 | Kit and guide for the real server (the owner installs it) | `ardora/live/`, [ardora/go-live.md](ardora/go-live.md) |
 | Read-only game API for the dashboard | [ardora/api.md](ardora/api.md), `ardora/api/` |
+| Friends make their own account in the browser, off until the owner switches it on | [ardora/signup.md](ardora/signup.md), `ardora/signup/` |
 | Settings | `ardora/config.lua`; the pace of the game in `ardora/pace.lua` |
 
 ## Traps

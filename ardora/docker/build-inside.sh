@@ -14,7 +14,7 @@ if [ ! -x "$VCPKG_ROOT/vcpkg" ]; then
 fi
 arch=$(uname -m); case $arch in aarch64) arch=arm64 ;; x86_64) arch=x64 ;; esac
 triplet=$arch-linux-release # release libraries only; the debug ones are never linked
-options=(-DTOGGLE_BIN_FOLDER=ON -DOPTIONS_ENABLE_SCCACHE=OFF "-DVCPKG_TARGET_TRIPLET=$triplet" "-DVCPKG_HOST_TRIPLET=$triplet")
+options=(-DTOGGLE_BIN_FOLDER=ON -DOPTIONS_ENABLE_SCCACHE=OFF -DOPTIONS_NATIVE=OFF "-DVCPKG_TARGET_TRIPLET=$triplet" "-DVCPKG_HOST_TRIPLET=$triplet")
 case $what in
   server)
     cmake -S /src --preset linux-release -B /build/server "${options[@]}"

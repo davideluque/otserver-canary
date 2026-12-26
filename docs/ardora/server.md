@@ -110,6 +110,10 @@ Step times, attacks and experience in this table are those of the set `classic`.
 
 One 2-second answer came while another test server started on the same machine, the other in a minute with a save of 0.52 s. The cause of the second is not proven.
 
+## Rehearsal on GitHub's machines
+
+`gh workflow run ardora-rehearsal.yml -R davideluque/otserver-canary` builds the server on fresh x86 and ARM machines, runs all tests, installs the package as in the [guide](go-live.md), and then plays, crashes, restores, updates and goes back (`ardora/tests/live_test.sh`). It also starts the package on an emulated old processor, because a package must run on any cheap machine. It publishes nothing. The map comes from Canary's public release, with a fixed checksum, and is gone with the machine.
+
 ## After a reboot of the machine
 
 Rootless Docker must start without a login: `systemctl --user is-enabled docker` says `enabled`, and `loginctl show-user "$USER" -p Linger` says `Linger=yes`. If not: `systemctl --user enable docker` and `sudo loginctl enable-linger "$USER"`. All containers have `restart: unless-stopped`, so they come back unless someone stopped them.

@@ -1,0 +1,90 @@
+#!/bin/bash
+# The whole life of a real server, on a fresh Ubuntu 24.04 that is thrown away afterwards. It installs, plays, breaks and repairs.
+#   sudo bash ardora/tests/live_test.sh <package.tar.gz> throw-this-machine-away
+set -euo pipefail
+package=$(realpath -e -- "${1:?package}") tests=$(cd "$(dirname "$0")" && pwd)
+[ "${2:-}" = throw-this-machine-away ] || { echo "only for a machine that is thrown away afterwards" >&2; exit 2; }
+[ ! -e /srv/ardora ] || { echo "there is a server on this machine already" >&2; exit 2; }
+[ "$(id -u)" = 0 ] || { echo "use sudo" >&2; exit 2; }
+step() { printf '\n######## %s\n' "$*"; }
+fail() { echo "FAILED: $*" >&2; journalctl -u ardora -u ardora-api -n 40 --no-pager -o cat >&2 || true; exit 1; }
+expect() { [ "$2" = "$3" ] || fail "$1: expected '$2', got '$3'"; echo "ok: $1"; }
+refused() { # what, a part of the right reason, the command
+  local what=$1 why=$2; shift 2
+  if "$@" >/tmp/out 2>&1; then cat /tmp/out; fail "$what was accepted"; fi
+  grep -qi -- "$why" /tmp/out || { cat /tmp/out; fail "$what was refused for another reason"; }; echo "ok: $what is refused"
+}
+one() { mariadb -N ardora -e "$1"; }
+running() { cut -d' ' -f1 /srv/ardora/current/version.txt; }
+plays() { python3 -I "$tests/login.py" 7171 anna 7172 "Anna Bell" <<<"Lamp-river-42" | tail -1; }
+as() { local user=$1; shift; setpriv --reuid "$user" --regid "$user" --clear-groups "$@"; }
+
+step "three packages: this one, a newer one, and one that does not start"
+work=$(mktemp -d); mkdir "$work/www"; tar -xzf "$package" -C "$work"
+first=$(basename "$(echo "$work"/ardora-*)"); first=${first#ardora-} second=2099.01.01-2 broken=2099.01.01-3
+for v in $second $broken; do
+  cp -r "$work/ardora-$first" "$work/ardora-$v"; sed -i "s/^[^ ]*/$v/" "$work/ardora-$v/version.txt"
+  [ $v = $second ] || printf '#!/bin/sh\nexit 1\n' >"$work/ardora-$v/canary"
+  mkdir "$work/www/live-$v"; tar -C "$work" -czf "$work/www/live-$v/ardora-$v-$(uname -m).tar.gz" "ardora-$v"
+done
+sum() { sha256sum "$work/www/live-$1/"*.gz | cut -d' ' -f1; }
+export ARDORA_PACKAGES=http://127.0.0.1:8099
+python3 -m http.server 8099 --bind 127.0.0.1 --directory "$work/www" >/dev/null 2>&1 & web=$!; trap 'kill $web' EXIT
+
+step "install"
+bash "$work/ardora-$first/ardora/live/install.sh"
+expect "version" "$first" "$(running)"
+bash "$work/ardora-$first/ardora/live/install.sh" >/dev/null; echo "ok: installing twice changes nothing"
+for unit in mariadb ardora ardora-api ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
+expect "ports open to other machines" "" "$(ss -Hltnp | grep -E 'canary|python3|mariadb' | awk '{print $4}' | grep -v '^127\.0\.0\.1:' || true)"
+expect "users of the game and the API" "tibia ardora_api" "$(ps -o user:20= -p "$(systemctl show -P MainPID ardora),$(systemctl show -P MainPID ardora-api)" | xargs)"
+
+step "an account, playing, saving"
+ardora new-account anna <<<"Lamp-river-42"; ardora new-character anna "Anna Bell" female
+expect "playing" "Anna Bell was in the world" "$(plays)"
+expect "saved" 1 "$(one "SELECT lastlogout>0 FROM players WHERE name='Anna Bell'")"
+refused "a wrong password" "password is not correct" python3 -I "$tests/login.py" 7171 anna <<<"wrong"
+refused "a stranger in the database" "access denied" as www-data mariadb ardora -e "SELECT 1"
+refused "the API reading passwords" "denied" as ardora_api mariadb ardora -e "SELECT password FROM accounts"
+
+step "restart, and a crash"
+ardora restart; expect "playing after a restart" "Anna Bell was in the world" "$(plays)"
+systemctl kill -s KILL ardora; sleep 5; ardora wait; expect "playing after a crash" "Anna Bell was in the world" "$(plays)"
+
+step "backup and restore"
+ardora backup; ardora newest-backup | gzip -t; good=$(ls -t /var/backups/ardora/manual-*.gz | head -1)
+one "DELETE FROM accounts WHERE name='anna'"; refused "a deleted account" "password is not correct" python3 -I "$tests/login.py" 7171 anna <<<"Lamp-river-42"
+ardora restore "$good"; expect "playing after the restore" "Anna Bell was in the world" "$(plays)"
+gunzip -c "$good" | head -c 60000 | gzip >/root/cut.sql.gz; refused "a cut-off backup" "not a complete backup" ardora restore /root/cut.sql.gz
+expect "the game goes on" active "$(systemctl is-active ardora)"
+
+step "update and going back"
+refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"
+ardora update $second "$(sum $second)"; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"
+ardora go-back; expect "version" "$first" "$(running)"; expect "playing in the old version" "Anna Bell was in the world" "$(plays)"
+if ardora update $broken "$(sum $broken)"; then fail "an update that does not start was accepted"; fi
+expect "version after an update that does not start" "$first" "$(running)"; expect "playing after it" "Anna Bell was in the world" "$(plays)"
+
+step "state"
+ardora status; for unit in ardora mariadb ardora-api; do echo "$unit: most memory so far $(($(systemctl show -P MemoryPeak $unit) / 1048576)) MB"; done
+
+step "an old, simple processor" # the package must run on any cheap machine, not only on one like the build machine
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q qemu-user-static gcc >/dev/null
+case $(uname -m) in
+  x86_64) old="qemu-x86_64-static -cpu qemu64" new="-mavx2 -O3" ;;
+  aarch64) old="qemu-aarch64-static -cpu cortex-a53" new="-march=armv8.1-a+lse -mno-outline-atomics -O3" ;;
+esac
+cat >/tmp/new.c <<'C'
+int a[64], b[64]; volatile int n = 64;
+int main(void) { for (int i = 0; i < 64; i++) b[i] = i; for (int i = 0; i < n; i++) a[i] += b[i] * 3; __atomic_fetch_add(&a[1], 1, __ATOMIC_SEQ_CST); return a[1] == 4 ? 0 : 1; }
+C
+gcc -static $new -o /tmp/new /tmp/new.c; refused "a program for a newer processor" "illegal instruction" bash -c "$old /tmp/new; exit \$?"
+gcc -static -O3 -o /tmp/plain /tmp/new.c; $old /tmp/plain; echo "ok: a plain program runs"
+mkdir -p /run/systemd/system/ardora.service.d
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/%s /srv/ardora/current/canary\nSystemCallFilter=\n' "$old" >/run/systemd/system/ardora.service.d/old.conf
+systemctl daemon-reload; systemctl restart ardora
+for _ in 1 2 3 4 5 6; do if ardora wait; then break; fi; done
+expect "restarts on the old processor" 0 "$(systemctl show -P NRestarts ardora)"
+expect "playing on the old processor" "Anna Bell was in the world" "$(plays)"
+rm -r /run/systemd/system/ardora.service.d; systemctl daemon-reload; systemctl restart ardora; ardora wait
+printf '\nthe whole rehearsal passed on %s\n' "$(uname -m)"

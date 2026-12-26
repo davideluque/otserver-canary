@@ -1083,6 +1083,22 @@ test("bounty generation and kill progression persist through KV", function()
 	assert_equal(api.taskState.completed, afterKill.bounty.tasks[1].state)
 end)
 
+test("a monster without a bestiary entry is not looked up there", function()
+	local original, asked = player.isMonsterBestiaryUnlocked, {}
+	player.isMonsterBestiaryUnlocked = function(_, raceId)
+		asked[#asked + 1] = raceId
+		return false
+	end
+	local succeeded, failure = pcall(function()
+		api.rules.onMonsterKilled(player, 0)
+		assert_equal(0, #asked)
+		api.rules.onMonsterKilled(player, 100)
+		assert_equal(1, #asked)
+	end)
+	player.isMonsterBestiaryUnlocked = original
+	assert_true(succeeded, failure)
+end)
+
 test("kill progress saves once and refreshes icons only on completion", function()
 	local originalEnsure = api.state.ensure
 	local originalSave = api.state.save

@@ -69,6 +69,11 @@ ReturnValue HouseTile::queryAdd(int32_t index, const std::shared_ptr<Thing> &thi
 	if (const auto &creature = thing->getCreature()) {
 		if (const auto &player = creature->getPlayer()) {
 			if (!house->isInvited(player)) {
+				// Ardora: a wall is just a wall, only a door or an open place asks for an invitation. A login ignores what blocks the way.
+				const auto &door = getDoorItem();
+				if (hasFlag(TILESTATE_BLOCKSOLID) && !hasBitSet(FLAG_IGNOREBLOCKITEM, tileFlags) && (!door || !Item::items[door->getID()].isDoor())) {
+					return RETURNVALUE_NOTPOSSIBLE;
+				}
 				return RETURNVALUE_PLAYERISNOTINVITED;
 			}
 		} else if (const auto &monster = creature->getMonster()) {

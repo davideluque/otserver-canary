@@ -93,10 +93,11 @@ sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
 Then from another computer, not on this machine:
 
 ```sh
-nc -vz -w 5 game.example 7171; nc -vz -w 5 game.example 7172; nc -vz -w 5 game.example 3306
+for port in 7171 7172 7180 7393 3306; do nc -vz -w 5 SERVER_IP $port; done
+curl -s -o /dev/null -w '%{http_code}\n' -u NAME https://game.example/v1/players
 ```
 
-**You should see** three times a failure or a timeout.
+**You should see** five times a failure or a timeout, and then `404`. Take the machine's address in the first line, not the name: with Cloudflare in front, the name would only test Cloudflare. In the second, `NAME` is the site's user, and it asks for the site's password. That address is the game's read-only API on port 7180: it knows where everybody is, so it must answer nobody outside. If it shows `200`, stop: `sudo systemctl stop nginx`.
 
 ## 4. Try it with the empty world
 

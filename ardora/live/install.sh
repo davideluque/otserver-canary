@@ -52,7 +52,8 @@ say "6/6 Start, now and after every reboot"
 install -m 644 "$here"/ardora/live/*.service "$here"/ardora/live/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable -q ardora ardora-api ardora-signup ardora-backup.timer
-systemctl start ardora ardora-api ardora-signup ardora-backup.timer
+systemctl start ardora ardora-api ardora-backup.timer
 /usr/local/sbin/ardora wait
+systemctl start ardora-signup
 /usr/local/sbin/ardora backup first
 /usr/local/sbin/ardora status

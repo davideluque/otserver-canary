@@ -61,4 +61,4 @@ location = /signup {
 
 ## Test it
 
-`bash ardora/tests/signup_test.sh` tries everything on this page against a database that is thrown away afterwards.
+`bash ardora/tests/signup_test.sh` tries the service against a real database that is thrown away afterwards. The [rehearsal](server.md#rehearsal-on-githubs-machines) tries the whole way on a real Ubuntu: nginx in front with the lines above, the switch, an invented address, and a new friend who logs in at once.

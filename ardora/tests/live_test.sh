@@ -35,9 +35,11 @@ step "install"
 bash "$work/ardora-$first/ardora/live/install.sh"
 expect "version" "$first" "$(running)"
 bash "$work/ardora-$first/ardora/live/install.sh" >/dev/null; echo "ok: installing twice changes nothing"
-for unit in mariadb ardora ardora-api ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
+for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
 expect "ports open to other machines" "" "$(ss -Hltnp | grep -E 'canary|python3|mariadb' | awk '{print $4}' | grep -v '^127\.0\.0\.1:' || true)"
-expect "users of the game and the API" "tibia ardora_api" "$(ps -o user:20= -p "$(systemctl show -P MainPID ardora),$(systemctl show -P MainPID ardora-api)" | xargs)"
+for pair in ardora:tibia ardora-api:ardora_api ardora-signup:ardora_signup; do
+  expect "user of ${pair%:*}" "${pair#*:}" "$(ps -o user:20= -p "$(systemctl show -P MainPID "${pair%:*}")" | xargs)"
+done
 
 step "an account, playing, saving"
 ardora new-account anna <<<"Lamp-river-42"; ardora new-character anna "Anna Bell" female
@@ -46,6 +48,29 @@ expect "saved" 1 "$(one "SELECT lastlogout>0 FROM players WHERE name='Anna Bell'
 refused "a wrong password" "password is not correct" python3 -I "$tests/login.py" 7171 anna <<<"wrong"
 refused "a stranger in the database" "access denied" as www-data mariadb ardora -e "SELECT 1"
 refused "the API reading passwords" "denied" as ardora_api mariadb ardora -e "SELECT password FROM accounts"
+
+step "a friend makes an account in the browser" # through nginx, with the lines from docs/ardora/signup.md
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q nginx >/dev/null
+printf 'server {\nlisten 127.0.0.1:8098;\n%s\n}\n' "$(sed -n '/^```nginx/,/^```/p' "$tests/../../docs/ardora/signup.md" | sed '/^```/d')" >/etc/nginx/conf.d/signup.conf
+nginx -t -q; systemctl restart nginx
+site() { curl -s -m 20 "$@" http://127.0.0.1:8098/signup; }
+form() { printf '{"account": "%s", "password": "%s", "character": "%s", "sex": "male"}' "$1" "$2" "$3"; }
+sign_up() { site -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8098' -H "X-Real-IP: 203.0.113.$RANDOM" -d "$(form "$@")"; } # an invented address
+says() { python3 -I -c 'import json,sys; print(json.load(sys.stdin).get(sys.argv[1]))' "$1"; }
+expect "at first it is off" False "$(site | says open)"; expect "and refuses" closed "$(sign_up ben Lamp-river-43 "Ben Friend" | says error)"
+ardora signup on; expect "switched on" True "$(site | says open)"
+before=$(one "CHECKSUM TABLE accounts, players")
+expect "a taken name" account_taken "$(sign_up anna Lamp-river-43 "Ben Friend" | says error)"
+expect "a name that is not allowed" character_invalid "$(sign_up ben Lamp-river-43 "ben" | says error)"
+expect "a short password" password_short "$(sign_up ben Lamp "Ben Friend" | says error)"
+expect "nothing changed by that" "$before" "$(one "CHECKSUM TABLE accounts, players")"
+expect "a new account" True "$(sign_up ben Lamp-river-43 "Ben Friend" | says ok)"
+expect "the friend plays at once" "Ben Friend was in the world" "$(python3 -I "$tests/login.py" 7171 ben 7172 "Ben Friend" <<<"Lamp-river-43" | tail -1)"
+for _ in $(seq 20); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
+expect "an invented address does not escape the limit" too_many_tries "$last"
+refused "the account service reading names" "denied" as ardora_signup mariadb -e "SELECT name FROM ardora.accounts"
+if journalctl -u ardora-signup -o cat | grep -E 'Lamp|ben'; then fail "the log holds what somebody typed"; fi; echo "ok: its log holds nothing somebody typed"
+ardora signup off; expect "switched off" False "$(site | says open)"; systemctl disable -q --now nginx
 
 step "restart, and a crash"
 ardora restart; expect "playing after a restart" "Anna Bell was in the world" "$(plays)"
@@ -66,7 +91,7 @@ if ardora update $broken "$(sum $broken)"; then fail "an update that does not st
 expect "version after an update that does not start" "$first" "$(running)"; expect "playing after it" "Anna Bell was in the world" "$(plays)"
 
 step "state"
-ardora status; for unit in ardora mariadb ardora-api; do echo "$unit: most memory so far $(($(systemctl show -P MemoryPeak $unit) / 1048576)) MB"; done
+ardora status; for unit in ardora mariadb ardora-api ardora-signup; do echo "$unit: most memory so far $(($(systemctl show -P MemoryPeak $unit) / 1048576)) MB"; done
 
 step "an old, simple processor" # the package must run on any cheap machine, not only on one like the build machine
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q qemu-user-static gcc >/dev/null

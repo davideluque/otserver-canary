@@ -10,6 +10,7 @@ In every command, replace `VERSION`, `SHA256` and `game.example` / `dashboard.ex
 |---|---|---|---|
 | Game server | `ardora` | `tibia` | no |
 | Game API, read-only | `ardora-api` | `ardora_api` | no |
+| Accounts in the browser, off at first ([more](signup.md)) | `ardora-signup` | `ardora_signup` | only through nginx |
 | Database | `mariadb` | `mysql` | no, not even through a port |
 | Web client's proxy | `otclient-proxy` | `otweb` | only through nginx |
 | Bots | `otbots` | `otbots` | no |
@@ -43,7 +44,7 @@ cd ~ && curl -fLO https://github.com/davideluque/otserver-canary/releases/downlo
 echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardora-VERSION-$(uname -m).tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
 ```
 
-**You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api` and `ardora-backup.timer` are `active`.
+**You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup` and `ardora-backup.timer` are `active`.
 
 **If it stops,** it says why, and running it again continues. It never touches a database that is already there.
 

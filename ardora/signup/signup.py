@@ -180,9 +180,12 @@ def handler(service):
         def form(self):
             length = self.headers.get("Content-Length", "")
             origin = self.headers.get("Origin")
+            try:
+                foreign = origin is not None and urlsplit(origin).netloc != self.headers.get("Host")  # another website, through a friend's browser
+            except ValueError:
+                foreign = True
             if (self.headers.get_content_type() != "application/json" or "Content-Type" not in self.headers or "Transfer-Encoding" in self.headers
-                    or not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > BODY_MAX
-                    or origin is not None and urlsplit(origin).netloc != self.headers.get("Host")):  # another website, through a friend's browser
+                    or not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > BODY_MAX or foreign):
                 raise Refused("bad_request")
             try:
                 form = json.loads(self.rfile.read(int(length)))
@@ -224,7 +227,8 @@ def handler(service):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(data)
+            if self.command != "HEAD":
+                self.wfile.write(data)
             self.close_connection = True
 
         def finish(self):  # reads what was not wanted, or the other side may lose our answer

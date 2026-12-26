@@ -84,6 +84,8 @@ class SignupTest(unittest.TestCase):
     def test_makes_the_account_and_its_character(self):
         self.assertEqual(self.make(), (201, {"ok": True, "account": "ben", "character": "Ben Friend"}))
         password, kind = ask("SELECT password,type FROM ardora.accounts WHERE name='ben'")[0]
+        owner = ask("SELECT a.name FROM ardora.players p JOIN ardora.accounts a ON a.id=p.account_id WHERE p.name='Ben Friend'")
+        self.assertEqual(owner, (("ben",),))
         self.assertEqual((password, kind), (hashlib.sha1(b"Lamp-river-42").hexdigest(), 1))
 
     def test_a_new_character_is_the_same_as_one_made_by_hand(self):
@@ -142,7 +144,7 @@ class SignupTest(unittest.TestCase):
     def test_only_a_proper_request_from_our_own_page(self):
         good = json.dumps(GOOD)
         for body, headers in ((good, {"Content_Type": "text/plain"}), (good, {"Content_Type": None}), (good, {"Origin": "https://evil.example"}),
-                              (good, {"Origin": "null"}), ("{", {}), ("[]", {}), ("null", {}), ("\xff", {}), ("[" * 1500, {}),
+                              (good, {"Origin": "null"}), (good, {"Origin": "https://["}), ("{", {}), ("[]", {}), ("null", {}), ("\xff", {}), ("[" * 1500, {}),
                               (json.dumps({**GOOD, "type": 6}), {}), (json.dumps({**GOOD, "account": 5}), {}), (json.dumps({"account": "ben"}), {}),
                               (json.dumps({**GOOD, "password": "x" * 3000}), {}), (good, {"Content_Length": "-1"}), (good, {"Content_Length": "x"}),
                               (good, {"Transfer_Encoding": "chunked"})):
@@ -156,6 +158,14 @@ class SignupTest(unittest.TestCase):
         for method, path in (("GET", "/"), ("GET", "/signup/x"), ("POST", "/"), ("PUT", "/signup"), ("DELETE", "/signup")):
             status, answer = self.request(method, "{}", path)
             self.assertEqual((status, answer["error"]), (404, "bad_request"), (method, path))
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        connection.request("HEAD", "/signup")
+        self.assertEqual(connection.sock.recv(4096).partition(b"\r\n\r\n")[2], b"")
+        connection.close()
+
+    def test_only_this_machine_can_reach_it(self):
+        with signup.server(None, 0) as server:
+            self.assertEqual(server.server_address[0], "127.0.0.1")
 
     # --- limits
 
@@ -180,6 +190,11 @@ class SignupTest(unittest.TestCase):
             self.make({"X_Real_IP": f"2001:db8:1:2::{n:x}"}, sex="x")
         self.assertEqual(self.make({"X_Real_IP": "2001:db8:1:2:ffff::1"})[0], 429)
         self.assertEqual(self.make({"X_Real_IP": "2001:db8:1:3::1"})[0], 201)
+
+    def test_only_the_address_from_our_own_web_server_counts(self):
+        for n in range(signup.TRIES):
+            self.make({"X_Forwarded_For": f"198.51.100.{n}", "CF_Connecting_IP": f"198.51.100.{n}", "Forwarded": f"for=198.51.100.{n}"}, sex="x")
+        self.assertEqual(self.make({"X_Forwarded_For": "198.51.100.99"})[0], 429)
 
     def test_an_address_that_makes_no_sense_does_not_escape_the_limit(self):
         for n in range(signup.TRIES):

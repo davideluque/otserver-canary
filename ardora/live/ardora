@@ -58,7 +58,9 @@ dump() { # the file's name is in $saved. Never inside $( ): there, a failure wou
   mv "$saved.part" "$saved"; umask 022
 }
 unpack() { # a release from an unpacked package, with the map
-  local from=$1 version; version=$(cut -d' ' -f1 "$from/version.txt")
+  local from=$1 version built_for; version=$(cut -d' ' -f1 "$from/version.txt")
+  built_for=$(bash "$from/ardora/live/built-for.sh" "$from/canary")
+  [ "$built_for" = "$(uname -m)" ] || stop "this package is for $built_for, this machine is $(uname -m). Nothing was changed"
   if ! echo "$map_sha  $root/map/otservbr.otbm" | sha256sum -c --status 2>/dev/null; then
     echo "downloading the map (185 MB) from Canary's release"
     curl -fL --retry 3 -sS -o "$root/map/otservbr.otbm.part" "$map_url"

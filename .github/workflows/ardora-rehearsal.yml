@@ -1,4 +1,4 @@
-# Builds the server on GitHub's machines, for x86 and ARM, runs all tests, and rehearses the real installation on them.
+# Builds the server on GitHub's machines, for x86 and ARM, runs the quick and the C++ unit tests, and rehearses the real installation on them.
 # Started by hand. It publishes nothing and keeps nothing but the compiled libraries: no package, no map, no database.
 name: Ardora rehearsal
 on: workflow_dispatch

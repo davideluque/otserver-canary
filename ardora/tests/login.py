@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Logs in like an 8.60 client: login.py <login port> <account> [<game port> <character>]; the password comes from the input.
 
-Prints the characters. With a game port and a character it also enters the world, stays a moment and logs out.
+Prints the characters, each with the port of the world as the server tells it to a client. With a game port and a character it also enters the world, stays a moment and logs out.
 Needs nothing but Python, openssl and this repository. Exit 0: it worked. Exit 1: the server's refusal.
 """
 import os
@@ -96,8 +96,8 @@ def characters(port, account, password):
             for _ in range(count):
                 name, at = string(data, at)
                 _, at = string(data, at)
-                at += 6  # address and port
-                names.append(name)
+                names.append((name, struct.unpack_from("<H", data, at + 4)[0]))  # after the address: the world's port
+                at += 6
             return names
         else:
             sys.exit(f"unknown answer 0x{kind:02x}")
@@ -124,8 +124,11 @@ def visit(port, account, password, character):
 
 def main():
     account, password = sys.argv[2], sys.stdin.readline().rstrip("\n")
-    print("\n".join(characters(int(sys.argv[1]), account, password)))
+    listed = characters(int(sys.argv[1]), account, password)
+    print("\n".join(f"{name} {port}" for name, port in listed))
     if len(sys.argv) > 4:
+        if sys.argv[4] not in dict(listed):
+            sys.exit(f"this account has no character {sys.argv[4]}")
         visit(int(sys.argv[3]), account, password, sys.argv[4])
         print(f"{sys.argv[4]} was in the world")
 

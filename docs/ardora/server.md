@@ -112,7 +112,7 @@ One 2-second answer came while another test server started on the same machine, 
 
 ## Rehearsal on GitHub's machines
 
-`gh workflow run ardora-rehearsal.yml -R davideluque/otserver-canary` builds the server on fresh x86 and ARM machines, runs all tests, installs the package as in the [guide](go-live.md), and then plays, crashes, restores, updates and goes back (`ardora/tests/live_test.sh`). It also starts the package on an emulated old processor, because a package must run on any cheap machine. It publishes nothing. The map comes from Canary's public release, with a fixed checksum, and is gone with the machine.
+`gh workflow run ardora-rehearsal.yml -R davideluque/otserver-canary` builds the server on fresh x86 and ARM machines, runs the quick tests and the C++ unit tests, installs the package as in the [guide](go-live.md), and then plays, crashes, restores, updates and goes back (`ardora/tests/live_test.sh`). It also starts the package on an emulated old processor, because a package must run on any cheap machine. It publishes nothing. The map comes from Canary's public release, with a fixed checksum, and is gone with the machine.
 
 ## After a reboot of the machine
 

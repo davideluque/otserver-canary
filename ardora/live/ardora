@@ -14,6 +14,8 @@ usage: sudo ardora <command>
   logs                                             the last lines of the game's log
   new-account <account>                            an account; asks for the password
   new-character <account> "<Name>" <male|female>   a level 1 character in Rookgaard
+  new-password <account>                           a new password for an account that is there
+  lock <account> [<account> ...]                   random passwords nobody knows, for accounts nobody should use; characters stay
   signup on | off                                  may friends make their own account on the website
   new-bots <list> <output>                         accounts for the bots, see their guide
   backup                                           a backup now
@@ -108,7 +110,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [ -e /etc/ardora/signup.conf ] || install -m 644 $root/current/ardora/live/signup.conf /etc/ardora/signup.conf
     grep -qE '^\s*open\s*=' /etc/ardora/signup.conf || echo "open = no" >>/etc/ardora/signup.conf
     sed -i -E "s/^\s*open\s*=.*/open = $open/" /etc/ardora/signup.conf; signup_state ;;
-  new-account | new-character) people "$cmd" "$@" ;;
+  new-account | new-character | new-password | lock) people "$cmd" "$@" ;;
   new-bots) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$2"; fi ;;
   backup)
     alone; dump "${1:-manual}"; echo "$saved"

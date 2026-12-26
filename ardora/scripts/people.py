@@ -3,6 +3,8 @@
 
 new-account <account>                                   asks for the password (or reads it from its input)
 new-character <account> "<Name>" <male|female>          level 1, no vocation, in Rookgaard: to the Oracle at level 8
+new-password <account>                                  asks for the new password of an account that is there
+lock <account> [<account> ...]                          gives them random passwords that nobody knows; their characters stay
 new-bots <list> <output>                                level 8 or more, with new random passwords, written only to <output>
   list: account, character, sex, vocation, town, level, with tabs between them
 """
@@ -60,7 +62,7 @@ def person(name, sex, vocation=0, level=1, town=ROOKGAARD):
 
 
 def new_password():
-    first = getpass.getpass("Password for the new account (you will not see it): ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
+    first = getpass.getpass("New password (you will not see it): ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
     if sys.stdin.isatty() and getpass.getpass("Again: ") != first:
         stop("the two passwords are different.")
     if not re.fullmatch(r"[\x21-\x7e]{8,29}", first):  # the 8.60 login window takes 29 characters
@@ -68,9 +70,16 @@ def new_password():
     return first
 
 
+def digest(password):
+    return hashlib.sha1(password.encode()).hexdigest()  # the only form Canary's 8.60 login reads
+
+
 def account_sql(name, password):
-    digest = hashlib.sha1(password.encode()).hexdigest()  # the only form Canary's 8.60 login reads
-    return f"INSERT INTO accounts (name,email,password,type,creation) VALUES ('{name}','{name}@ardora.invalid','{digest}',1,UNIX_TIMESTAMP());"
+    return f"INSERT INTO accounts (name,email,password,type,creation) VALUES ('{name}','{name}@ardora.invalid','{digest(password)}',1,UNIX_TIMESTAMP());"
+
+
+def password_sql(name, password):
+    return f"UPDATE accounts SET password='{digest(password)}' WHERE name='{name}';"
 
 
 def character_sql(account, made):
@@ -97,6 +106,12 @@ def main():
             if wanted and (known := taken(table, wanted)):
                 stop(f"already there: {', '.join(known)}.")
 
+    def need_accounts(names):
+        # older accounts may have a shorter name than new ones, such as gm
+        unusual = {name for name in names if not re.fullmatch(r"[a-z0-9]{1,32}", name)}
+        if missing := unusual or set(names) - set(taken("accounts", names)):
+            stop(f"there is no account '{', '.join(sorted(missing))}'.")
+
     match arguments:
         case ["new-account", account]:
             refuse_taken([check_account(account)], [])
@@ -104,11 +119,18 @@ def main():
             print(f"Account '{account}' is ready. Now make a character for it.")
         case ["new-character", account, name, sex]:
             made = person(name, choice(sex, SEXES, "sex"))
-            if not taken("accounts", [check_account(account)]):
-                stop(f"there is no account '{account}'.")
+            need_accounts([account])
             refuse_taken([], [name])
             run(character_sql(account, made))
             print(f"'{name}' starts in Rookgaard at level 1. Log in with the account '{account}'.")
+        case ["new-password", account]:
+            need_accounts([account])
+            run(password_sql(account, new_password()))
+            print(f"Account '{account}' has the new password. Who is in the game with it stays there until they log out.")
+        case ["lock", *accounts] if accounts:
+            need_accounts(accounts)
+            run("\n".join(["START TRANSACTION;", *(password_sql(name, secrets.token_urlsafe(18)) for name in accounts), "COMMIT;"]))
+            print(f"Nobody knows the password of {', '.join(accounts)} any more. To open one again: new-password.")
         case ["new-bots", source, output]:
             towns = {name.lower(): int(number) for number, name in (line.split("\t") for line in run("SELECT id,name FROM towns;"))}
             rows, sql = [], ["START TRANSACTION;"]

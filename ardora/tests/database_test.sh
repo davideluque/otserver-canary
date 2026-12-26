@@ -41,5 +41,17 @@ expect "the bots' passwords" 2 "$(python3 -I -c 'import hashlib,json,sys
 for row in json.load(open(sys.argv[1])): print(hashlib.sha1(row["password"].encode()).hexdigest())' "$folder/out" | while read -r p; do sql <<<"SELECT name FROM accounts WHERE password='$p'"; done | wc -l)"
 expect "who can read them" 600 "$(stat -c %a "$folder/out")"
 refused new-bots "$folder/list" "$folder/again"; [ ! -e "$folder/again" ] || { echo "FAILED: a password file without accounts" >&2; exit 1; }
+# New passwords: one that somebody types, and random ones for accounts that nobody should open with their old one.
+hash_of() { sql <<<"SELECT password FROM accounts WHERE name='$1'"; }
+others() { sql <<<"SELECT SUM(CRC32(CONCAT_WS('|',id,name,password,type,creation))) FROM accounts WHERE name NOT IN ('friend','robot1','gm')"; }
+before=$(others) old1=$(hash_of robot1) old2=$(hash_of gm)
+people new-password friend <<<"another-long-one" >/dev/null
+expect "changed password" "$(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of friend)"
+refused new-password nobody; refused new-password "x'; --"; ! people new-password friend <<<"short" >/dev/null 2>&1 || { echo "FAILED: a short new password was accepted" >&2; exit 1; }
+expect "password after a refusal" "$(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of friend)"
+refused lock robot1 nobody; expect "after a list with a mistake" "$old1" "$(hash_of robot1)"
+people lock robot1 gm >"$folder/said"
+[ "$(hash_of robot1)" != "$old1" ] && [ "$(hash_of gm)" != "$old2" ] && [ "$(hash_of gm)" != "$(hash_of robot1)" ] || { echo "FAILED: locked accounts keep a password" >&2; exit 1; }
+expect "other accounts after that" "$before" "$(others)"
 rm -r "$folder"
 echo "database: ok"

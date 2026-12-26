@@ -89,8 +89,9 @@ case $cmd in
   sql) sql "$@" ;;
   move-out)
     folder=$(realpath -m -- "${1:?folder}"); umask 077; mkdir -p "$folder"; [ -z "$(ls -A "$folder")" ] || { echo "$folder is not empty" >&2; exit 1; }
-    compose stop -t 300 server; game=$(compose ps -aq server)
+    begin=$(date -u +%Y-%m-%dT%H:%M:%SZ); compose stop -t 300 server; game=$(compose ps -aq server)
     [ -n "$game" ] && [ "$(docker inspect -f '{{.State.ExitCode}}' "$game")" = 0 ] || { echo "The game did not end by itself, so the last minutes may not be saved. Start it (ardora/server.sh start), wait until it is up, and do this again." >&2; exit 1; }
+    ! docker logs --since "$begin" "$game" 2>&1 | grep -E 'Failed to save|occurred saving' || { echo "The game could not save everything, see the lines above. Start it (ardora/server.sh start), and look at the log before you try again." >&2; exit 1; }
     compose up -d --wait db; compose up -d api
     dump "$folder/move.sql.gz"; bash "$repo/ardora/scripts/contents.sh" bash "$repo/ardora/server.sh" sql >"$folder/move.txt"
     python3 -I "$repo/ardora/scripts/history.py" save "$ARDORA_HOME/api/api.sqlite" "$ARDORA_HOME/events" "$folder/history.sqlite"

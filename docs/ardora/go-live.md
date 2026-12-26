@@ -66,17 +66,16 @@ Copy that folder to the new machine. It holds all accounts, so send it only over
 sudo ardora move-in ~/move
 ```
 
-**You should see** `the same: all ... tables, line by line`. It compares everything: characters, items, depots, banks, houses, quests and friends. If it says `NOT the same`, it names what differs and what to do next; the old machine still has everything.
+**You should see** `the same: all ... tables, line by line`. It compares everything: characters, items, depots, banks, houses, quests and friends. If it says `NOT the same`, it names what differs and what to do next. Nothing was changed on the new machine then, and the old one still has everything.
 
-**Which of the two worlds counts?** From the moment it says `the same`, the new one. `move-out` changes nothing on the old machine except that the game there is stopped, and it stays stopped, also after a reboot. Do not start it again unless you want to go back.
+**Which of the two worlds counts?** From the moment it says `the same`, the new one. `move-out` changes no character and no password on the old machine. The game there is stopped, and it stays stopped, also after a reboot; its database and its API go on running. Do not start it again unless you want to go back.
 
 **Going back** is always possible: `sudo ardora stop` here, `ardora/server.sh start` there. The old world is then exactly as it was at `move-out`, with the old passwords. **What was played on the new machine since then is not in it.** Those hours stay in the new machine's backups, but the two worlds cannot be joined.
 
-**Now the passwords.** No simple or old password may come along, so `move-in` has just replaced every one with a random password that nobody knows. The characters are not touched. Give your own account a new one, and start the game:
+**Now the passwords.** No simple or old password may come along, so `move-in` has just replaced every one with a random password that nobody knows. The characters are not touched. The game already runs. Give your own account a new one:
 
 ```sh
 sudo ardora new-password owner
-sudo ardora start
 ```
 
 `owner` is your account from the trial server. A friend's account gets a new password in the same way; tell it to your friend. The bots get theirs in step 6. All others, such as the game master `gm`, stay closed until you do that for them.

@@ -64,6 +64,31 @@ class History(unittest.TestCase):
         self.assertIn("not counted", tool("save", self.old, self.path("old"), self.moved).stderr)
         self.assertFalse(os.path.exists(self.moved))
 
+    def test_the_api_may_still_be_starting(self):
+        self.events("old", 1)
+        self.assertIn("not counted", tool("save", self.old, self.path("old"), self.moved).stderr)
+        self.store(self.old).follow(self.path("old"))
+        self.assertEqual(tool("save", self.old, self.path("old"), self.moved).returncode, 0)
+
+    def test_a_folder_that_cannot_be_read_stops_it(self):
+        self.store(self.old)
+        self.assertNotEqual(tool("save", self.old, self.path("nowhere"), self.moved).returncode, 0)
+
+    def test_the_history_that_was_there_is_kept(self):
+        self.store(self.old)
+        self.assertEqual(tool("save", self.old, self.path("old"), self.moved).returncode, 0)
+        new = self.store(self.new)
+        new.db.execute("INSERT INTO events(time,type,player) VALUES(1,'death','Ben')")
+        new.db.commit()
+        for part in ("", "-wal"):  # as after a crash: the last changes are only in the second file
+            with open(self.new + part, "rb") as file, open(self.path("crashed") + part, "wb") as out:
+                out.write(file.read())
+        self.assertEqual(tool("put", self.moved, self.path("crashed"), self.path("new")).returncode, 0)
+        kept = sqlite3.connect(self.path("crashed.before-move"))
+        self.addCleanup(kept.close)
+        self.assertEqual(kept.execute("SELECT player FROM events").fetchall(), [("Ben",)])
+        self.assertFalse(os.path.exists(self.path("crashed-wal")))
+
     def test_a_damaged_file_changes_nothing(self):
         self.store(self.new).db.close()
         with open(self.new, "rb") as file:

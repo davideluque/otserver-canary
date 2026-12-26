@@ -84,5 +84,8 @@ contents ardora >/tmp/contents-$$; docker exec "$name" sh -c 'mariadb -uroot -e 
 expect "contents after a move" "$(cat /tmp/contents-$$)" "$(contents moved)"
 sql <<<"UPDATE moved.players SET soul=soul+1 WHERE name='Anna Bell'"
 expect "tables that differ after a change" players "$(diff /tmp/contents-$$ <(contents moved) | awk '/^>/ {print $2}')"; docker exec "$name" mariadb -uroot moved -e "DROP TRIGGER oncreate_accounts"
-expect "a trigger that did not come along" "players trigger:oncreate_accounts" "$(diff /tmp/contents-$$ <(contents moved) | awk '/^[<>]/ {print $2}' | sort -u | xargs)"; rm /tmp/contents-$$
+expect "a trigger that did not come along" "players trigger:oncreate_accounts" "$(diff /tmp/contents-$$ <(contents moved) | awk '/^[<>]/ {print $2}' | sort -u | xargs)"; { echo "DROP TRIGGER ondelete_players;"; echo "DELIMITER //"; sed -n '/CREATE TRIGGER `ondelete_players`/,/^END$/p' "$repo/schema.sql" | sed 's/BEFORE DELETE/BEFORE UPDATE/'; echo "//"; } | docker exec -i "$name" mariadb -uroot moved
+expect "a trigger that works at another time" 1 "$(diff /tmp/contents-$$ <(contents moved) | grep -c '^> trigger:ondelete_players')"; rm /tmp/contents-$$
+docker exec "$name" sh -c 'mariadb -uroot -e "CREATE DATABASE nobody; CREATE TABLE nobody.accounts LIKE ardora.accounts"'
+python3 -I "$repo/ardora/scripts/people.py" lock-all -- docker exec -i "$name" mariadb -uroot nobody || { echo "FAILED: a server without accounts cannot move" >&2; exit 1; }
 echo "database: ok"

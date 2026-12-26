@@ -90,6 +90,7 @@ one "DELETE FROM accounts WHERE name='anna'"; refused "a deleted account" "passw
 ardora restore "$good"; expect "playing after the restore" "Anna Bell was in the world" "$(plays)"
 gunzip -c "$good" >/tmp/whole.sql; head -c $(($(stat -c %s /tmp/whole.sql) / 2)) /tmp/whole.sql | gzip >/root/cut.sql.gz; refused "a cut-off backup" "not a complete backup" ardora restore /root/cut.sql.gz
 expect "the game goes on" active "$(systemctl is-active ardora)"
+systemctl stop ardora; one "SET FOREIGN_KEY_CHECKS=0; DROP TABLE players"; ardora restore "$good" >/dev/null; expect "playing after a restore over a damaged database" "Anna Bell was in the world" "$(plays)"
 
 step "a failed backup is noticed"
 seen() { run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA || true; } # what the owner sees at login
@@ -118,25 +119,34 @@ refused "a tunnel through that login" "prohibited\|refused\|failed" login -o Exi
 refused "more rights with sudo" "password\|not allowed" as ardora_copy sudo -n /usr/local/sbin/ardora backup
 copy() { sh /srv/ardora/current/ardora/live/copy-backup.sh ardora_copy@127.0.0.1 /root/copies -i /root/.ssh/ardora_copy; }
 rm -f /var/backups/ardora/last-copy; touch -d '4 days ago' /var/lib/ardora-copy/.ssh/authorized_keys; expect "when nobody ever fetched one" 1 "$(seen | grep -c 'no other computer')"
-copy; cmp /root/copies/ardora-*.sql.gz "$newest"; echo "ok: the copy is the newest backup"
+ardora newest-backup >/dev/null; expect "when only the owner reads one here" 1 "$(seen | grep -c 'no other computer')"
+copy; expect "after the first copy" "" "$(seen)"; cmp /root/copies/ardora-*.sql.gz "$newest"; echo "ok: the copy is the newest backup"
 touch -d '4 days ago' /var/backups/ardora/last-copy; expect "when nobody fetches any more" 1 "$(seen | grep -c 'no other computer')"
 copy; expect "and when somebody does again" "" "$(seen)"
-ardora backup-login off; refused "copying after it is switched off" "permission denied" copy
+touch -d '4 days ago' /var/backups/ardora/last-copy; ardora backup-login off; expect "no warning when it is switched off" "" "$(seen)"
+refused "copying after it is switched off" "permission denied" copy
 expect "note on the other computer" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAILED.txt ] && echo yes)"
 
 step "everything moves to a new machine" # this one plays both here too
 systemctl stop ardora ardora-signup; mkdir /root/move; ardora backup move >/dev/null; mv /var/backups/ardora/move-*.gz /root/move/move.sql.gz; ardora contents >/root/move/move.txt
-history=/srv/ardora/current/ardora/scripts/history.py; python3 -I $history save /var/lib/ardora-api/api.sqlite /var/lib/ardora/events /root/move/history.sqlite
-one "DELETE FROM accounts WHERE name='anna'"; refused "a move without a clear yes" "nothing was changed" ardora move-in /root/move <<<"no"
+past() { python3 -I -c 'import sqlite3,sys; db=sqlite3.connect("/var/lib/ardora-api/api.sqlite"); print(db.execute(sys.argv[1]).fetchall()); db.commit()' "$1"; }
+passwords() { gunzip -c "$1" | grep -a "INSERT INTO .accounts." | grep -oE "[0-9a-f]{40}" | sort; }
+systemctl stop ardora-api; past "INSERT INTO events(time,type,player) VALUES(9999999999,'death','From The Old Machine')" >/dev/null
+python3 -I /srv/ardora/current/ardora/scripts/history.py save /var/lib/ardora-api/api.sqlite /var/lib/ardora/events /root/move/history.sqlite
+past "DELETE FROM events WHERE player='From The Old Machine'" >/dev/null; ardora start # from here on this is the new machine, with an account of its own
+one "UPDATE accounts SET name='another' WHERE name='anna'"; state() { ardora contents | md5sum; systemctl is-active ardora; past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'"; mariadb -N -e "SHOW DATABASES LIKE 'ardora_try'"; }; before=$(state)
+refused "a move without a clear yes" "nothing was changed" ardora move-in /root/move <<<"no"
 mkdir /root/bad; cp /root/move/* /root/bad/; sed -i 's/^accounts .*/accounts 1 2/' /root/bad/move.txt
 refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/bad <<<"yes"
-expect "the game after such a move, also after a reboot" "inactive disabled" "$(systemctl is-active ardora || true) $(systemctl is-enabled ardora || true)"
+cp /root/cut.sql.gz /root/bad/move.sql.gz; refused "a move that was cut off" "not complete" ardora move-in /root/bad <<<"yes"
+expect "the new machine after all that" "$before" "$(state)"
 ardora move-in /root/move <<<"yes" | grep "the same: all"
-expect "the first backup after it has the characters" 1 "$(ardora newest-backup | gunzip | grep -c "INSERT INTO .players. .*Anna Bell")"
-ardora start; expect "after a reboot" enabled "$(systemctl is-enabled ardora)"
+moved=$(ls /var/backups/ardora/moved-*.gz); expect "the backup other computers get now" "$moved" "$(ls -t /var/backups/ardora/*.gz | head -1)"
+expect "old passwords in it" "" "$(comm -12 <(passwords "$moved") <(passwords /root/move/move.sql.gz))"
+expect "accounts in it" "$(passwords /root/move/move.sql.gz | wc -l)" "$(passwords "$moved" | wc -l)"
+expect "the dashboard's history" 1 "$(past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'" | tr -dc 0-9)"
 refused "the password from the old machine" "password is not correct" plays
-ardora new-password anna <<<"Lamp-river-42" >/dev/null
-expect "playing after the move" "Anna Bell was in the world" "$(plays)"
+ardora new-password anna <<<"Lamp-river-42" >/dev/null; expect "playing after the move" "Anna Bell was in the world" "$(plays)"
 expect "the friend is still there" "Ben Friend" "$(one "SELECT p.name FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.name='ben'")"
 refused "the friend's old password" "password is not correct" python3 -I "$tests/login.py" 7171 ben <<<"Lamp-river-43"
 ardora bot-passwords /root/moved-bots.json ben >/tmp/said; expect "file with the bots' new passwords" 600 "$(stat -c %a /root/moved-bots.json)"

@@ -56,11 +56,11 @@ start_game() { systemctl reset-failed ardora 2>/dev/null || true; systemctl star
 alone() { exec 9>/run/ardora.lock; flock -w 900 9 || stop "another backup, restore or update is still running"; }
 db_version() { local v; v=$(mariadb -N ardora -e "SELECT value FROM server_config WHERE config='db_version'") && [ -n "$v" ] && echo "$v"; }
 whole() { # a finished backup: the two tables that matter most, and the last line
-  gzip -t "$1" 2>/dev/null && [ "$(gunzip -c "$1" | grep -acE '^(CREATE TABLE `(accounts|players)`|-- Dump completed)')" = 3 ]
+  gzip -t "$1" 2>/dev/null && [ "$(gunzip -c "$1" | grep -aoE '^(CREATE TABLE `(accounts|players)`|-- Dump completed)' | cut -d' ' -f3 | xargs)" = '`accounts` `players` completed' ]
 }
 dump() { # the file's name is in $saved. Never inside $( ): there, a failure would go unseen
   umask 077; saved=$backups/$1-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
-  mariadb-dump --single-transaction --routines --triggers ardora | gzip >"$saved.part" || stop "the backup failed. Nothing was changed"
+  mariadb-dump --single-transaction --routines --triggers "${2:-ardora}" | gzip >"$saved.part" || stop "the backup failed. Nothing was changed"
   whole "$saved.part" || stop "the backup is not complete. Nothing was changed"
   mv "$saved.part" "$saved"; umask 022
 }
@@ -84,10 +84,13 @@ unpack() { # a release from an unpacked package, with the map
 }
 switch() { ln -sfn "releases/$1" $root/current.next && mv -Tf $root/current.next $root/current; }
 units() { install -m 644 $root/current/ardora/live/*.service $root/current/ardora/live/*.timer /etc/systemd/system/; systemctl daemon-reload; }
-put_back() { # tries the backup in a database of its own first; the caller has saved the current one
+try_out() { # a backup, in the database ardora_try that nothing else uses
   whole "$1" || stop "$1 is not a complete backup. Nothing was changed"
   mariadb -e "DROP DATABASE IF EXISTS ardora_try; CREATE DATABASE ardora_try CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
   gunzip -c "$1" | mariadb ardora_try && mariadb ardora_try -e "SELECT COUNT(*) FROM players, server_config" >/dev/null || { mariadb -e "DROP DATABASE ardora_try"; stop "$1 cannot be read back. Nothing was changed"; }
+}
+put_back() { # tries the backup in a database of its own first; the caller has saved the current one
+  try_out "$1"
   mariadb -e "DROP DATABASE ardora_try; DROP DATABASE ardora" && mariadb <$root/current/ardora/live/database.sql && gunzip -c "$1" | mariadb ardora || stop "putting the backup back failed half way. The state from before is in $saved: sudo ardora restore $saved"
 }
 pace() { # /etc/ardora/pace.lua belongs to you: an update replaces it only if you never changed it
@@ -96,7 +99,7 @@ pace() { # /etc/ardora/pace.lua belongs to you: an update replaces it only if yo
   lacks=$(comm -13 <(grep -oE $'^\t[a-zA-Z]+ =' "$mine" | sort -u) <(grep -oE $'^\t[a-zA-Z]+ =' "$new" | sort -u) | tr -d '\t=' | xargs)
   [ -z "$lacks" ] || stop "your /etc/ardora/pace.lua does not have these new settings yet: $lacks. Copy their lines from $new into both sets, then update again. Nothing was changed"
 }
-people() { python3 -I $root/current/ardora/scripts/people.py "$@" -- mariadb ardora; }
+people() { python3 -I $root/current/ardora/scripts/people.py "$@" -- mariadb "${database:-ardora}"; }
 cmd=${1:-}; shift || true
 case $cmd in
   status)
@@ -113,7 +116,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     if [ -z "$newest" ]; then echo "backup               NONE YET"; else echo "newest backup        $(hours "$newest") hours old"; fi
     if [ -e $backups/last-copy ]; then echo "last fetched         $(hours $backups/last-copy) hours ago, by another computer"; else echo "last fetched         never by another computer"; fi
     ardora_problems=$(bash "$0" problems); [ -z "$ardora_problems" ] || printf '\n%s\n' "$ardora_problems" ;;
-  start) systemctl enable -q ardora; systemctl start mariadb ardora ardora-api; wait_online; start_signup ;;
+  start) systemctl start mariadb ardora ardora-api; wait_online; start_signup ;;
   stop) systemctl stop ardora; echo "the game is stopped" ;;
   restart) systemctl restart ardora; wait_online ;;
   wait) wait_online ;;
@@ -133,7 +136,8 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
   newest-backup)
     newest=$(newest_backup); [ -n "$newest" ] || stop "there is no backup"
     [ "$(hours "$newest")" -lt 26 ] || stop "the newest backup is $(hours "$newest") hours old. See: sudo ardora status"
-    whole "$newest" || stop "$newest is not complete"; cat "$newest"; touch $backups/last-copy ;;
+    whole "$newest" || stop "$newest is not complete"; cat "$newest"
+    [ "${SUDO_USER:-}" != ardora_copy ] || touch $backups/last-copy ;;
   problems)
     for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do systemctl is-active -q "$unit" || echo "ARDORA: $unit is not running"; done
     ! systemctl is-failed -q ardora-backup || echo "ARDORA: the last daily backup FAILED: sudo journalctl -u ardora-backup"
@@ -148,7 +152,12 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk" ;;
   restore)
     file=$(realpath -e -- "${1:?which backup? See: sudo ardora backups}"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
-    alone; systemctl stop ardora ardora-signup; dump before-restore; echo "saved the current state: $saved"
+    alone; systemctl stop ardora ardora-signup
+    if [ "$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ardora' AND table_name IN ('accounts','players')")" = 2 ]; then
+      dump before-restore; echo "saved the current state: $saved"
+    else # after a restore that failed half way: there is nothing whole to save, and it must not stop the next one
+      saved=$file; echo "the database here is damaged, so its state is not saved"
+    fi
     put_back "$file"; systemctl restart ardora-api
     if [ "${2:-}" = stopped ]; then echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
   move-in)
@@ -159,22 +168,25 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       echo "These accounts are on this machine now and would be replaced, with their characters: $here"; echo -n "Type 'yes' to go on: "
       read -r answer || true; [ "$answer" = yes ] || stop "nothing was changed"
     fi
-    # Not even a reboot may start the game before all is well: "ardora start" switches that on again.
-    alone; systemctl disable -q ardora; systemctl stop ardora ardora-signup ardora-api; dump before-restore; echo "saved the current state: $saved"
-    put_back "$folder/move.sql.gz"; now=$(mktemp); bash $root/current/ardora/scripts/contents.sh mariadb ardora >"$now"
-    people lock-all # no password from the old machine may ever work here, and none comes back with a backup from here
-    python3 -I $root/current/ardora/scripts/history.py put "$folder/history.sqlite" /var/lib/ardora-api/api.sqlite /var/lib/ardora/events
-    chown ardora_api: /var/lib/ardora-api/api.sqlite; systemctl start ardora-api
+    # All of it in a database of its own first. No password from the old machine ever reaches the real one or a backup.
+    alone; now=$(mktemp); try_out "$folder/move.sql.gz"
+    bash $root/current/ardora/scripts/contents.sh mariadb ardora_try >"$now" || { mariadb -e "DROP DATABASE ardora_try"; stop "the tables cannot be compared. Nothing was changed"; }
     if ! diff "$folder/move.txt" "$now" >"$now.diff"; then
+      mariadb -e "DROP DATABASE ardora_try"
       echo "NOT the same as on the old machine. These tables differ: $(awk '/^[<>]/ {print $2}' "$now.diff" | sort -u | xargs)"
-      echo "Nothing is lost: the old machine still has everything, and the game here stays stopped. What to do:"
+      echo "Nothing was changed here, and the old machine still has everything. What to do:"
       echo "  1. Copy the folder from the old machine again, and run this command again."
       echo "  2. Still not the same? Then play on the old machine for now, there: ardora/server.sh start"
-      echo "     Keep $folder and the text above, and have it looked at. Do not start the game here."
+      echo "     Keep $folder and the text above, and have it looked at."
       exit 1
     fi
-    dump moved; echo "the same: all $(grep -vc '^trigger:' "$now") tables, line by line. A backup of it: $saved"
-    echo "No old password works any more. Now yours: sudo ardora new-password owner" ;;
+    database=ardora_try people lock-all; dump moved ardora_try; clean=$saved; mariadb -e "DROP DATABASE ardora_try"; exec 9>&-
+    bash "$0" restore "$clean" stopped; systemctl stop ardora-api
+    if python3 -I $root/current/ardora/scripts/history.py put "$folder/history.sqlite" /var/lib/ardora-api/api.sqlite /var/lib/ardora/events; then chown -R ardora_api: /var/lib/ardora-api
+    else echo "Only the dashboard's history did not come along. Everything in the game did."; fi
+    systemctl start ardora-api; start_game; start_signup
+    echo "the same: all $(grep -vc '^trigger:' "$now") tables, line by line. A backup of it: $clean"
+    echo "The game runs. No old password works any more. Now yours: sudo ardora new-password owner" ;;
   backup-login)
     home=${copy_key%/.ssh/*} rule=/etc/sudoers.d/ardora-copy
     if [ "${1:-}" = off ]; then rm -f $rule $copy_key $backups/last-copy; echo "no other computer can fetch backups"; exit 0; fi
@@ -184,7 +196,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     usermod -p '*' ardora_copy # no password at all, only the key
     install -d -m 755 $home $home/.ssh # belongs to root: the login cannot change its own rights
     echo "ardora_copy ALL=(root) NOPASSWD: /usr/local/sbin/ardora newest-backup" >$rule.new; chmod 440 $rule.new; visudo -cqf $rule.new || stop "sudo does not accept the rule"
-    mv $rule.new $rule; echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >$copy_key
+    mv $rule.new $rule; rm -f $backups/last-copy; echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >$copy_key
     echo "the computer with this key can fetch the newest backup as ardora_copy, and do nothing else" ;;
   contents) bash $root/current/ardora/scripts/contents.sh mariadb ardora ;;
   unpack) unpack "$1" ;;

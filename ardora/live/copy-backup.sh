@@ -14,7 +14,7 @@ On the server: sudo ardora status"
 (umask 077; mkdir -p "$folder") && new=$(mktemp "$folder/.new.XXXXXX") || failed "cannot write in $folder"
 why=$(ssh -o BatchMode=yes -o ConnectTimeout=30 "$@" "$server" sudo ardora newest-backup 2>&1 >"$new") || failed "$why"
 gzip -t "$new" 2>/dev/null || failed "the file is damaged or cut off"
-[ "$(gunzip -c "$new" | grep -acE '^(CREATE TABLE `(accounts|players)`|-- Dump completed)')" = 3 ] || failed "the file is not a whole backup"
+[ "$(gunzip -c "$new" | grep -aoE '^(CREATE TABLE `(accounts|players)`|-- Dump completed)' | cut -d' ' -f3 | xargs)" = '`accounts` `players` completed' ] || failed "the file is not a whole backup"
 good=$folder/ardora-$(date +%F).sql.gz
 mv "$new" "$good" || failed "cannot write $good"
 rm -f "$HOME/Desktop/$name" "$HOME/$name" "/tmp/$name" 2>/dev/null; echo "good: $good"

@@ -3,15 +3,16 @@
 history.py save <api.sqlite> <folder with events> <new file>    a whole copy, also while the API runs
 history.py put <file> <api.sqlite> <folder with events>         in its place; only while the API is stopped
 """
-import glob
 import os
+import re
 import sqlite3
 import sys
 import time
 
 
 def sizes(folder):
-    return {os.path.basename(path): os.path.getsize(path) for path in glob.glob(os.path.join(folder, "events-*.jsonl"))}
+    with os.scandir(folder) as files:
+        return {file.name: file.stat().st_size for file in files if re.fullmatch(r"events-.*\.jsonl", file.name)}
 
 
 def copy(source, target):
@@ -30,12 +31,16 @@ def copy(source, target):
 
 
 def uncounted(source, folder):
-    known = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+    there, read = sizes(folder), {}
     try:
-        read = dict(known.execute("SELECT name,offset FROM files"))
-    finally:
-        known.close()
-    return [name for name, size in sizes(folder).items() if read.get(name, 0) < size]
+        known = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+        try:
+            read = dict(known.execute("SELECT name,offset FROM files"))
+        finally:
+            known.close()
+    except sqlite3.OperationalError:  # the API is just starting for the first time
+        there = there or {"anything": 1}
+    return [name for name, size in there.items() if read.get(name, 0) < size]
 
 
 def save(source, folder, target):
@@ -55,9 +60,11 @@ def put(source, target, folder):
         new.execute("DELETE FROM files")
         new.executemany("INSERT INTO files VALUES(?,?)", sizes(folder).items())
     new.close()
-    for rest in ("-wal", "-shm"):
-        if os.path.exists(target + rest):
-            os.unlink(target + rest)
+    if os.path.exists(target):  # what was here stays next to it, whole: its last changes may still be in a second file
+        before = sqlite3.connect(target)
+        before.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        before.close()
+        os.rename(target, target + ".before-move")
     os.rename(target + ".part", target)
 
 

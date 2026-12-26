@@ -161,8 +161,8 @@ def main():
             print(f"\nLocked: {len(accounts)}. To open one again: new-password.")
         case ["lock-all"]:
             accounts = run("SELECT name FROM accounts ORDER BY id;")
-            need_accounts(accounts)
-            run("\n".join(["START TRANSACTION;", *(password_sql(name, secrets.token_urlsafe(18)) for name in accounts), "COMMIT;"]))
+            if accounts:
+                run("\n".join(["START TRANSACTION;", *(password_sql(name, secrets.token_urlsafe(18)) for name in accounts), "COMMIT;"]))
         case ["new-bots", source, output]:
             towns = {name.lower(): int(number) for number, name in (line.split("\t") for line in run("SELECT id,name FROM towns;"))}
             rows, sql = [], ["START TRANSACTION;"]

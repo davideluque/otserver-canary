@@ -1,6 +1,6 @@
 # Status of Ardora on Canary
 
-Every session starts here. This file is public: no passwords, private paths, player data or Tibia graphics.
+Where things stand and what comes next. The rules and traps for working here are in [CLAUDE.md](../CLAUDE.md).
 
 **The goal:** Ardora is the real Tibia world of today, only faster, for the owner and a few friends. They play in the browser.
 
@@ -20,17 +20,6 @@ Every session starts here. This file is public: no passwords, private paths, pla
 - **The old 8.60 server's database is kept.** Everybody started again here, and nothing of the old one is deleted.
 - **Off until their windows exist:** prey, hunting tasks, wheel, forge, boosted boss, loyalty.
 - **15.25:** the web client learns it one day; until then everything speaks 8.60. No additions of our own to the 8.60 messages without need: each one makes every update of Canary harder.
-
-## Rules of this repository
-
-- `main` is an exact copy of an older `main` of Canary. Nothing goes there, no updates either: a push would start Canary's workflows. [How to update](ardora/server.md#taking-an-update-from-canary).
-- Our work is on **`ardora`**, through small pull requests into `ardora`. The person or session that opens one tests and merges it.
-- Issues and pull requests go only to `davideluque/otserver-canary`, never to the original project. Name the repository in every `gh` command (`-R davideluque/otserver-canary --base ardora`), because `gh` may choose the original for a fork.
-- When 8.60 and today's Tibia differ, follow today's Tibia. The exceptions are the owner's decisions above.
-- Our changes stay few and small. Each one makes the next update harder. A new idea becomes an issue first.
-- On `ardora` only our own workflows exist (`.github/workflows/ardora-*`): they may read, use no secrets and publish nothing.
-- On this trial machine Canary runs only in containers, with ports on 127.0.0.1 only. No login of a person ever goes into a container.
-- GitHub runs no checks by itself here. Run `ardora/server.sh check` and `ardora/server.sh test` yourself and say so in the pull request.
 
 ## What we changed in Canary
 
@@ -75,21 +64,6 @@ Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/
 | Read-only game API for the dashboard | [ardora/api.md](ardora/api.md), `ardora/api/` |
 | Friends make their own account in the browser, off until the owner switches it on | [ardora/signup.md](ardora/signup.md), `ardora/signup/` |
 | Settings | `ardora/config.lua`; the pace of the game in `ardora/pace.lua` |
-
-## Traps
-
-- **Licences.** Canary is GPL-2.0: do not copy its code into the web client, which is MIT. OTClient is MIT too, but its module `game_wheel` has a closed licence and the origin of its pictures is unclear: use neither.
-- **For a 15.25 client one day:** set `packetCompressionLevel = 0`, because the TV's old browser cannot unpack it, and check every packet against recordings to its last byte. Git keeps the old plan for it: `git show e8d10016d:docs/ardora/plan.md`.
-- **Never switch the branch in the folder the running server was started from.** Its containers read `ardora/docker` from there. Keep it on `ardora` and work in a separate worktree.
-- **`backup` comes before `stop`:** `stop` stops the database too, and a backup after it fails.
-- Without `ARDORA_HOME`, `ardora/server.sh` means the folder `ardora-server` beside the repository. In a worktree next to the main one that is the **running** server. For a test copy set `ARDORA_HOME`, `ARDORA_PROJECT` and the four `PORT_...` variables of `ardora/docker/compose.yml`, and unset them afterwards.
-- For the first minute after a start, the game API says `server_online: false`.
-- Harmless in the log: "Player parameter for npc ... is missing" (somebody logged out before the answer), "executed as root user" (the root of a rootless container), and `io_uring` at the database's start.
-- A connection that sends more than 25 packets a second is closed. Simulated players at the fast pace stayed at 12 or less.
-- With today's graphics, coins are changed by using them **on themselves**; a plain use is refused.
-- A character whose connection dies in a fight stays in the game until the idle timer removes it.
-- A tool that raises skills must stop at the server's maximum: an endless loop there hangs the whole server.
-- GitHub needs a moment after a push before a pull request can be merged, and about a minute before a new release file can be downloaded.
 
 ## What is next
 

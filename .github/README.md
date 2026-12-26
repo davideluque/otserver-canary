@@ -18,7 +18,8 @@ You need Linux with Git, Docker with Compose, `rsync` and Python 3.10 or newer, 
 
 | You want to | Read |
 |---|---|
-| know where things stand, and the rules for working here | [STATUS](../docs/STATUS.md) |
+| know where things stand | [STATUS](../docs/STATUS.md) |
+| work on it, as a person or an agent | [CLAUDE](../CLAUDE.md) |
 | put the server online | [go-live](../docs/ardora/go-live.md) |
 | write a client or a bot for it | [canary-profile](../docs/ardora/canary-profile.md) and the [recorded messages](../docs/ardora/messages) |
 | read what happens in the game | [the game API](../docs/ardora/api.md) |

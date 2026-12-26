@@ -51,6 +51,8 @@ public:
 	}
 
 	void collectGarbage() const;
+	/** Ardora: the same work, about 1 ms at a time, so that the game does not stop. */
+	void collectGarbageInSlices(int passes = 2);
 
 private:
 	void executeTimerEvent(uint32_t eventIndex);

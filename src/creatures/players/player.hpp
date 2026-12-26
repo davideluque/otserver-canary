@@ -1614,6 +1614,9 @@ private:
 	void updateSerenityState();
 
 	void setNextWalkActionTask(const std::shared_ptr<Task> &task);
+	[[nodiscard]] bool hasWalkActionTask() const {
+		return walkTask != nullptr;
+	}
 	void setNextWalkTask(const std::shared_ptr<Task> &task);
 	void setNextActionTask(const std::shared_ptr<Task> &task, bool resetIdleTime = true);
 	void setNextActionPushTask(const std::shared_ptr<Task> &task);

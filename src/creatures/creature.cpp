@@ -245,6 +245,12 @@ void Creature::onCreatureWalk() {
 					if (const auto &player = getPlayer()) {
 						player->sendCancelMessage(ret);
 						player->sendCancelWalk();
+
+						// Ardora: the time of the last step is over and this one was not walked, so the next one need not wait for
+						// a whole step again. Not when something else still waits for the end of this walk.
+						if (listWalkDir.empty() && !player->hasWalkActionTask() && !hasCondition(CONDITION_FEARED) && !hasCondition(CONDITION_DRUNK)) {
+							stopEventWalk();
+						}
 					}
 
 					forceUpdateFollowPath = true;

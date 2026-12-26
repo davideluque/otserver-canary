@@ -99,7 +99,7 @@ private:
 	void allowExtra(uint32_t accountId, int64_t now, int count) {
 		const std::scoped_lock guard(lock);
 		Entry &entry = accounts.try_emplace(accountId, Entry { .since = now }).first->second;
-		entry.extra = now < entry.extraUntil ? std::max(entry.extra, count) : count;
+		entry.extra = count; // the first right password ends the many extras after a lost connection
 		entry.extraUntil = now + EXTRA_FOR;
 	}
 

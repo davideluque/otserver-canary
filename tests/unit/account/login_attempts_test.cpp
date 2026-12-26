@@ -104,6 +104,19 @@ TEST(LoginAttemptsTest, TheExtraAttemptsAreFew) {
 	EXPECT_EQ(LoginAttempts::EXTRA_AFTER_LOST, looked);
 }
 
+TEST(LoginAttemptsTest, BackInTheGameTheManyExtrasEnd) {
+	LoginAttempts attempts(7);
+	reachLimit(attempts, anna, 0);
+	attempts.connectionLost(anna, 0);
+	ASSERT_TRUE(attempts.mayTry(anna, 1));
+	attempts.right(anna, 1);
+	int looked = 0;
+	for (int i = 0; i < 1000; ++i) {
+		looked += guess(attempts, anna, 2) ? 1 : 0;
+	}
+	EXPECT_EQ(LoginAttempts::EXTRA_AFTER_LOGIN, looked);
+}
+
 // Somebody tries every 2 seconds, as often as the web client's proxy lets one address through, and a player every 3 seconds.
 TEST(LoginAttemptsTest, NobodyIsKeptOutForLong) {
 	std::vector<int64_t> waits;

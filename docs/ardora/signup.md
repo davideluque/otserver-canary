@@ -16,6 +16,7 @@ Both work at once, without a restart. The highest number of accounts, bots inclu
 - It makes one account together with one level 1 character in Rookgaard, the same as `sudo ardora new-account` and `new-character`. Either both are made or nothing.
 - Its database user has one right: to call that one step. It cannot read, change or delete anything, and it cannot make a game master.
 - It asks for no e-mail address, and it never writes down what somebody typed. A forgotten password cannot be looked up.
+- It says when a name is taken, as Tibia does. That is a decision: a friend must know why to choose another one, and the site password and the limit on tries keep strangers from collecting names.
 - It allows 20 tries in 10 minutes and 5 new accounts a day from one address. The counting starts again when the service restarts; the highest number of accounts always holds.
 
 ## For the website

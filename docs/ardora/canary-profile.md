@@ -13,6 +13,7 @@ Kinds: **protocol**, **data** (files), **rules**.
 | Signatures at login | 0, 0, 0 | Any value. The server always uses 16-bit effects | protocol | no change |
 | Ports | Login and game | Login 7571, game for 8.60 7575 (named in the character list), game for 15.25 7572 | protocol | both |
 | Quick logins | No such limit found | Blocked for 3 s after more than 5 quick connections from one address. 700 ms between two connections is enough | rules | both |
+| Wrong passwords | No such limit found | After more than 10 wrong ones for an account, a login may be answered with "Too many login attempts for this account. Please wait a few seconds and try again." Wait and try again; the password may be right | rules | both |
 | Packets per second | Own limit | At most 25 from one client, else it is disconnected | rules | both |
 | Account | Name and password | Same | protocol | no change |
 | RSA key | Stock key or own | From `key.pem` | protocol | both (a setting) |

@@ -10,6 +10,7 @@
 #include "lua/scripts/lua_environment.hpp"
 
 #include "declarations.hpp"
+#include "game/scheduling/dispatcher.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 #include "lua/scripts/script_environment.hpp"
 #include "lua/global/lua_timer_event_descr.hpp"
@@ -173,4 +174,21 @@ void LuaEnvironment::collectGarbage() const {
 
 		collecting = false;
 	}
+}
+
+void LuaEnvironment::collectGarbageInSlices(int passes) {
+	if (!luaState) {
+		return;
+	}
+
+	const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(1);
+	do {
+		if (lua_gc(luaState, LUA_GCSTEP, 0) != 0 && --passes <= 0) {
+			return;
+		}
+	} while (std::chrono::steady_clock::now() < end);
+
+	g_dispatcher().scheduleEvent(
+		50, [passes] { g_luaEnvironment().collectGarbageInSlices(passes); }, "Calling GC", DispatcherLane::Maintenance
+	);
 }

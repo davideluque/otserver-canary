@@ -80,6 +80,17 @@ The server runs under gdb, started by `ardora/docker/run-server.sh` inside the c
 
 `ardora/server.sh accounts` makes them and lists them with their characters: one for the owner, two for the web client's tests, twenty for bots and a game master. The passwords are in `$ARDORA_HOME/private.env`, readable only by the user who runs the server.
 
+## Numbers to compare with
+
+If the server ever feels slow, these are what it did when all was well (December 2026, 2 cores).
+
+| Measured | Result |
+|---|---|
+| Memory with 20 players, for two hours | game server 1.50 to 1.56 GB, database about 0.1 GB |
+| Processor with 20 players | about 3% of one core, at most 7% |
+| One step on the same ground, set `classic` | level 1: 316 ms, level 100: 226 ms |
+| 30 connections at once | from this machine (127.0.0.1) all 30 stay open; from another address 5 stay open and 25 are closed |
+
 ## Rehearsal on GitHub's machines
 
 `gh workflow run ardora-rehearsal.yml -R davideluque/otserver-canary` builds the server on fresh x86 and ARM machines, runs the quick tests and the C++ unit tests, installs the package as in the [guide](go-live.md), and then plays, crashes, restores, updates and goes back (`ardora/tests/live_test.sh`). It also starts the package on an emulated old processor, because a package must run on any cheap machine. It publishes nothing. The map comes from Canary's public release, with a fixed checksum, and is gone with the machine.

@@ -16,6 +16,7 @@
 #include "server/network/protocol/transport_codec.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "account/account.hpp"
+#include "account/login_attempts.hpp"
 #include "creatures/players/livestream/livestream.hpp"
 #include "creatures/players/player.hpp"
 #include "io/iologindata.hpp"
@@ -47,12 +48,23 @@ void ProtocolLogin::getCharacterList(const std::string &accountDescriptor, const
 		return;
 	}
 
-	if (account.load() != AccountErrors_t::Ok || !account.authenticate(password)) {
+	const bool known = account.load() == AccountErrors_t::Ok;
+	if (known && !g_loginAttempts().mayTry(account.getID(), OTSYS_TIME())) {
+		disconnectClient(LoginAttempts::WAIT_TEXT);
+		return;
+	}
+
+	if (!known || !account.authenticate(password)) {
+		if (known) {
+			g_loginAttempts().wrong(account.getID(), OTSYS_TIME());
+		}
 		std::ostringstream ss;
 		ss << (oldProtocol ? "Username" : "Email") << " or password is not correct.";
 		disconnectClient(ss.str());
 		return;
 	}
+
+	g_loginAttempts().right(account.getID(), OTSYS_TIME());
 
 	auto output = OutputMessagePool::getOutputMessage();
 	const std::string sessionKey = accountDescriptor + "\n" + password;

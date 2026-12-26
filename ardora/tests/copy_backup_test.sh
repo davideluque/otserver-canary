@@ -22,5 +22,7 @@ chmod 500 ArdoraBackups; bad "a folder that cannot be written" "cannot write"; c
 cp one source; good "it works again"; [ -z "$(ls -A ArdoraBackups | grep '^\.new' || true)" ] || fail "half files are left"
 [ "$(stat -c %a ArdoraBackups)$(stat -c %a "$copy")" = 700600 ] || fail "others can read the copy"
 sh /repo/ardora/live/copy-backup.sh copy@server ~/other -p 2222 >/dev/null; grep -q -- '-p 2222 copy@server' asked || fail "ssh options"
+rm asked $note 2>/dev/null || true; ! ARDORA_COPY_FREE_MB=99999999 sh /repo/ardora/live/copy-backup.sh me@server >/dev/null 2>&1 || fail "no space left: called good"
+[ ! -e asked ] || fail "it asked the server although it had no space: the server would think that the backup is safe"; grep -q "less than" $note || fail "no space left: no note"
 echo "copy of the backup: ok"
 I

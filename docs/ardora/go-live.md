@@ -4,7 +4,7 @@ For the owner of the server: step by step, from an empty Ubuntu 24.04 (x86 or AR
 
 You work as `ubuntu`, a user with `sudo`. Every step says what it does and what you should see. **If you see something else, stop there.** Nothing after it is needed to stay safe.
 
-In every command, replace `VERSION`, `SHA256` and `game.example` / `dashboard.example` with yours. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each processor type, `x86_64` and `aarch64` (ARM), each with its own SHA256; `uname -m` shows which one your machine has.
+In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each processor type, `x86_64` and `aarch64` (ARM), each with its own SHA256; `uname -m` shows which one your machine has.
 
 | Part | What runs | Its own user | Reachable from outside |
 |---|---|---|---|
@@ -60,7 +60,7 @@ On the old machine, in the server's folder and with nobody in the game. It stops
 ardora/server.sh move-out ~/move
 ```
 
-Copy that folder to the new machine. It holds all accounts, so send it only over `ssh`, for example `scp -r ~/move ubuntu@game.example:`. Then on the new machine:
+Copy that folder to the new machine. It holds all accounts, so send it only over `ssh`, for example `scp -r ~/move ubuntu@SERVER_IP:`. Then on the new machine:
 
 ```sh
 sudo ardora move-in ~/move
@@ -184,39 +184,44 @@ nc -vz -w 5 game.example 7171; nc -vz -w 5 game.example 7172; nc -vz -w 5 game.e
 
 ## 9. A copy of the backup on another computer
 
-The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. Another computer fetches it, one that is always on and belongs to another provider. A Linux machine is best: the way below was tried on Linux. It is written for a Mac too, but **not tested there**, and a closed laptop fetches nothing.
+The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. **The old machine, where the trial server was, fetches it once a day.** It is always on and belongs to another provider. The new server never logs in there.
 
-**On the other computer,** make a key that is only for this, and show its public half:
+**On the old machine,** make a key that is only for this, and show its public half:
 
 ```sh
 ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/ardora_copy && cat ~/.ssh/ardora_copy.pub
 ```
 
-**On the server,** let that key in, with the line you just saw between the quotes. It gets a login that can fetch the newest backup and do nothing else. `sudo ardora backup-login off` takes it away again.
+**On the new server,** let that key in, with the line you just saw between the quotes. It gets a login that can fetch the newest backup and do nothing else. `sudo ardora backup-login off` takes it away again.
 
 ```sh
 sudo ardora backup-login "ssh-ed25519 AAAA... name"
 ```
 
-**On the other computer again,** say once that you know this server: answer `yes`. The unreadable signs are thrown away.
+**On the old machine again,** say once that you know this server: answer `yes`. The backup it sends is thrown away this time.
 
 ```sh
-ssh -i ~/.ssh/ardora_copy ardora_copy@game.example > /dev/null
+ssh -i ~/.ssh/ardora_copy ardora_copy@SERVER_IP > /dev/null
 ```
 
-Put the file [`copy-backup.sh`](../../ardora/live/copy-backup.sh) from this repository into the home folder there, and try it:
+Then, in the server's folder there, put the script next to its copies and try it:
 
 ```sh
-sh ~/copy-backup.sh ardora_copy@game.example ~/ArdoraBackups -i ~/.ssh/ardora_copy
+mkdir -p -m 700 ~/ArdoraBackups && cp ardora/live/copy-backup.sh ~/ArdoraBackups/
+sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ssh/ardora_copy
 ```
 
 **You should see** `good:` and the file's name. To do it every day, run `crontab -e` there and add one line:
 
 ```
-0 20 * * * sh ~/copy-backup.sh ardora_copy@game.example ~/ArdoraBackups -i ~/.ssh/ardora_copy
+0 20 * * * sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ssh/ardora_copy
 ```
 
-**If a backup fails, you see it.** The server says so every time you log in there, and in `sudo ardora status`: no fresh backup, a damaged one, or no computer that fetched one for three days. On the other computer, the file `ARDORA-BACKUP-FAILED.txt` appears on the desktop, or in your home folder, until it works again.
+**How many copies stay?** All of them, one file for each day. On the trial server a backup had 65 KB; a year of those is about 24 MB. A damaged or cut-off download never replaces a good copy.
+
+**If something fails, you see it on the new server,** every time you log in there and in `sudo ardora status`: no fresh backup, a damaged one, or nobody fetched one for three days. That also covers a full disk on the old machine: with less than 500 MB free it does not even ask for the backup, so the new server notices. On the old machine, the file `ARDORA-BACKUP-FAILED.txt` says why, on the desktop or in your home folder, until it works again.
+
+**A second copy on your Mac,** if you want one: the same steps there, with the script [from this repository](../../ardora/live/copy-backup.sh). This is written for a Mac but was **not tested on one**, and a closed laptop fetches nothing. The server's warning does not tell the two apart: one of them is enough to keep it quiet.
 
 The file holds the players' (hashed) passwords: keep it private.
 
@@ -268,7 +273,7 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 
 - **The reboot:** does everything come back by itself? Step 10.
 - **Cloudflare, your domain, the certificate, nginx and the firewall:** is only the website open? Step 8.
-- **The other computer that fetches the backups:** its first real copy. Step 9. Until then, only a stand-in for `ssh` was tried, unless a rehearsal is listed above.
+- **The old machine that fetches the backups:** its first real copy. Step 9.
 - **A friend on a new computer.** Step 11.
 
 **Not tested either:**

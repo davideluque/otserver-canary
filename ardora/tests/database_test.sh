@@ -49,10 +49,24 @@ people new-password friend <<<"another-long-one" >/dev/null
 expect "changed password" "$(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of friend)"
 refused new-password nobody; refused new-password "x'; --"; ! people new-password friend <<<"short" >/dev/null 2>&1 || { echo "FAILED: a short new password was accepted" >&2; exit 1; }
 expect "password after a refusal" "$(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of friend)"
-refused lock robot1 nobody; expect "after a list with a mistake" "$old1" "$(hash_of robot1)"
-people lock robot1 gm >"$folder/said"
+owner=$(hash_of owner)
+unlocked() { # what, answer, accounts: nothing may change
+  local what=$1 answer=$2; shift 2; ! people lock "$@" <<<"$answer" >/dev/null 2>&1 || { echo "FAILED: locked: $what" >&2; exit 1; }
+  expect "passwords after: $what" "$old1 $old2 $owner" "$(hash_of robot1) $(hash_of gm) $(hash_of owner)"
+}
+unlocked "an account that is not there" yes robot1 nobody; unlocked "the owner in a list" yes robot1 owner; unlocked "a plain yes for the owner" yes owner
+unlocked "everyone, the owner too" yes everyone-but friend; unlocked "everyone but nobody" yes everyone-but; unlocked "everyone but a wrong name" yes everyone-but owner nobody
+for answer in "" no y Yes; do unlocked "the answer '$answer'" "$answer" robot1 gm; done
+people lock robot1 gm <<<"yes" >"$folder/said"
+grep -q 'robot1: Robo One (level 20)' "$folder/said" && grep -q 'gm: Ardora Tester' "$folder/said" || { echo "FAILED: the list does not show the characters" >&2; exit 1; }
 [ "$(hash_of robot1)" != "$old1" ] && [ "$(hash_of gm)" != "$old2" ] && [ "$(hash_of gm)" != "$(hash_of robot1)" ] || { echo "FAILED: locked accounts keep a password" >&2; exit 1; }
 expect "other accounts after that" "$before" "$(others)"
+number=$(sql <<<"SELECT COUNT(*), SUM(id) FROM accounts"); people lock everyone-but owner friend <<<"yes" >"$folder/said"
+expect "accounts after locking everyone but two" "$number" "$(sql <<<"SELECT COUNT(*), SUM(id) FROM accounts")"
+expect "different passwords, one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT COUNT(DISTINCT password) FROM accounts")"
+expect "the two that stay open" "$owner $(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of owner) $(hash_of friend)"
+grep -q 'STILL OPEN.*owner, friend' "$folder/said" || { echo "FAILED: it does not say who is still open" >&2; exit 1; }
+people lock owner <<<"lock owner" >/dev/null; [ "$(hash_of owner)" != "$owner" ] || { echo "FAILED: the owner's account cannot be locked on purpose" >&2; exit 1; }
 rm -r "$folder"
 # The list of contents: the same after a backup and a restore, another one after any change.
 contents() { bash "$repo/ardora/scripts/contents.sh" docker exec -i "$name" mariadb -uroot "$1"; }

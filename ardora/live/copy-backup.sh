@@ -1,11 +1,20 @@
 #!/bin/sh
-# For your own computer (Mac or Linux): fetches the server's newest backup. sh copy-backup.sh <user@server> [folder]
-# If there is no fresh and complete one, a file on the desktop says so, until it works again.
-server=${1:?user@server} folder=${2:-$HOME/ArdoraBackups} note=$HOME/Desktop/ARDORA-BACKUP-FAILED.txt
-[ -d "$HOME/Desktop" ] || note=$HOME/ARDORA-BACKUP-FAILED.txt
-mkdir -p "$folder" && chmod 700 "$folder" && cd "$folder" || exit 1
-if ssh "$server" sudo ardora newest-backup >new.part 2>why.txt && gunzip -c new.part 2>>why.txt | tail -n 1 | grep -q '^-- Dump completed'; then
-  mv new.part "ardora-$(date +%F).sql.gz"; rm -f "$note" why.txt; echo "good: $folder/ardora-$(date +%F).sql.gz"
-else
-  { date; echo "No good backup from $server. On the server: sudo ardora status"; cat why.txt; } >"$note"; rm -f new.part why.txt; cat "$note"; exit 1
-fi
+# For another computer (Linux or Mac): fetches the server's newest backup. sh copy-backup.sh <user@server> [folder] [ssh options]
+# A copy replaces nothing unless it is whole. If there is no good one, a file says so until it works again.
+server=${1:?user@server} folder=${2:-$HOME/ArdoraBackups}
+[ $# -lt 2 ] && shift || shift 2
+name=ARDORA-BACKUP-FAILED.txt new='' why=''
+failed() {
+  text="$(date)
+No good backup from $server: $1
+On the server: sudo ardora status"
+  for place in "$HOME/Desktop" "$HOME" /tmp; do [ -d "$place" ] && echo "$text" 2>/dev/null >"$place/$name" && break; done
+  echo "$text" >&2; [ -z "$new" ] || rm -f "$new"; exit 1
+}
+(umask 077; mkdir -p "$folder") && new=$(mktemp "$folder/.new.XXXXXX") || failed "cannot write in $folder"
+why=$(ssh -o BatchMode=yes -o ConnectTimeout=30 "$@" "$server" sudo ardora newest-backup 2>&1 >"$new") || failed "$why"
+gzip -t "$new" 2>/dev/null || failed "the file is damaged or cut off"
+gunzip -c "$new" | tail -n 1 | grep -q '^-- Dump completed' || failed "the file is not a whole backup"
+good=$folder/ardora-$(date +%F).sql.gz
+mv "$new" "$good" || failed "cannot write $good"
+rm -f "$HOME/Desktop/$name" "$HOME/$name"; echo "good: $good"

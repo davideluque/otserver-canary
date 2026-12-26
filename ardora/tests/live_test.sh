@@ -92,17 +92,44 @@ gunzip -c "$good" >/tmp/whole.sql; head -c $(($(stat -c %s /tmp/whole.sql) / 2))
 expect "the game goes on" active "$(systemctl is-active ardora)"
 
 step "a failed backup is noticed"
-expect "problems when all is well" "" "$(ardora problems)"; expect "at login" "" "$(run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA || true)"
-mkdir -p /tmp/bin /root/Desktop; printf '#!/bin/sh\nshift 2; exec "$@"\n' >/tmp/bin/ssh; chmod 755 /tmp/bin/ssh # "another computer" that is this one
-copy() { PATH=/tmp/bin:$PATH sh /srv/ardora/current/ardora/live/copy-backup.sh ubuntu@server /root/copies; }
-copy; expect "copies on the other computer" 1 "$(find /root/copies -name 'ardora-*.sql.gz' | wc -l)"
+seen() { run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA || true; } # what the owner sees at login
+expect "at login when all is well" "" "$(seen)"
 mv /usr/bin/mariadb-dump /usr/bin/mariadb-dump.away; refused "a daily backup that cannot work" "failed" systemctl start ardora-backup; mv /usr/bin/mariadb-dump.away /usr/bin/mariadb-dump
-expect "what the owner sees at login" 1 "$(run-parts /etc/update-motd.d 2>/dev/null | grep -c 'backup FAILED')"
-systemctl start ardora-backup; expect "problems after a good one" "" "$(ardora problems)"
-mkdir /root/away; mv /var/backups/ardora/*.gz /root/away/; cp "$good" /var/backups/ardora/; touch -d '3 days ago' /var/backups/ardora/*.gz
-expect "an old backup at login" 1 "$(ardora problems | grep -c 'hours old')"; refused "copying an old backup" "hours old" copy
-expect "note on the desktop" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAILED.txt ] && echo yes)"
-mv /root/away/*.gz /var/backups/ardora/; copy; expect "note after a good copy" "" "$(ls /root/Desktop)"
+expect "at login after that" 1 "$(seen | grep -c 'daily backup FAILED')"
+systemctl start ardora-backup; expect "at login after a good one" "" "$(seen)"
+cp "$good" /root/good.gz; mkdir /root/away; mv /var/backups/ardora/*.gz /root/away/
+expect "without any backup" 1 "$(seen | grep -c 'NO BACKUP')"; refused "fetching none" "no backup" ardora newest-backup
+cp /root/cut.sql.gz /var/backups/ardora/manual-1.sql.gz; expect "with a damaged one" 1 "$(seen | grep -c 'DAMAGED')"; refused "fetching a damaged one" "not complete" ardora newest-backup
+cp /root/good.gz /var/backups/ardora/manual-1.sql.gz; touch -d '3 days ago' /var/backups/ardora/manual-1.sql.gz
+expect "with an old one" 1 "$(seen | grep -c 'hours old')"; refused "fetching an old one" "hours old" ardora newest-backup
+mv /root/away/*.gz /var/backups/ardora/
+
+step "another computer fetches the backup" # this one plays both; the login is the one from the guide
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q openssh-server >/dev/null; mkdir -p /run/sshd /root/.ssh /root/Desktop; pgrep -x sshd >/dev/null || /usr/sbin/sshd
+ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/ardora_copy
+login() { ssh -i /root/.ssh/ardora_copy -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$@"; }
+refused "the key before it is let in" "permission denied" login ardora_copy@127.0.0.1
+refused "nonsense instead of a key" "not a public key" ardora backup-login 'command="sh" ssh-ed25519 AAAA'
+ardora backup-login "$(cat /root/.ssh/ardora_copy.pub)"
+login ardora_copy@127.0.0.1 | gzip -t; echo "ok: it fetches the backup"
+login ardora_copy@127.0.0.1 "cat /etc/passwd" >/tmp/got; gzip -t /tmp/got; echo "ok: whatever it asks for, it gets only the backup"
+refused "a tunnel through that login" "prohibited\|refused\|failed" login -o ExitOnForwardFailure=yes -N -R 9999:127.0.0.1:7171 ardora_copy@127.0.0.1
+refused "more rights with sudo" "password\|not allowed" as ardora_copy sudo -n /usr/local/sbin/ardora backup
+copy() { sh /srv/ardora/current/ardora/live/copy-backup.sh ardora_copy@127.0.0.1 /root/copies -i /root/.ssh/ardora_copy; }
+copy; expect "copies on the other computer" 1 "$(find /root/copies -name 'ardora-*.sql.gz' | wc -l)"
+touch -d '4 days ago' /var/backups/ardora/last-copy; expect "when nobody fetches any more" 1 "$(seen | grep -c 'no other computer')"
+copy; expect "and when somebody does again" "" "$(seen)"
+ardora backup-login off; refused "copying after it is switched off" "permission denied" copy
+expect "note on the other computer" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAILED.txt ] && echo yes)"
+
+step "everything moves to a new machine" # this one plays both here too
+systemctl stop ardora ardora-signup; mkdir /root/move; ardora backup move >/dev/null; mv /var/backups/ardora/move-*.gz /root/move/move.sql.gz; ardora contents >/root/move/move.txt
+one "DELETE FROM accounts WHERE name='anna'"; refused "a move without a clear yes" "nothing was changed" ardora move-in /root/move <<<"no"
+ardora move-in /root/move <<<"yes" | grep "the same: all"
+sed -i 's/^accounts .*/accounts 1 2/' /root/move/move.txt; refused "a move that lost something" "NOT the same" ardora move-in /root/move <<<"yes"
+ardora start; expect "playing after the move" "Anna Bell was in the world" "$(plays)"
+ardora lock everyone-but anna <<<"yes"; refused "a locked account" "password is not correct" python3 -I "$tests/login.py" 7171 ben <<<"Lamp-river-43"
+expect "the one that stayed open" "Anna Bell was in the world" "$(plays)"
 
 step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"

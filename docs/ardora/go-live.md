@@ -33,7 +33,7 @@ None of these users can log in, and none has rights beyond its own folder. No pa
 | 1 | Danger from the first minute, as on the trial server |
 | 20 to 50 | Better if strangers will play |
 
-You can change it at any time (step 3).
+You can change it at any time (step 4).
 
 ## 1. The game server
 
@@ -48,9 +48,40 @@ echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardo
 
 **If it stops,** it says why, and running it again continues. It never touches a database that is already there.
 
-## 2. Your account
+## 2. The characters from the trial server
 
-**What it does:** makes an account and a level 1 character in Rookgaard. It asks twice for a password and shows nothing while you type.
+Only if you want to keep them; otherwise go to step 3. **Do it before you make any account here,** because it replaces all accounts on the new machine. It works between ARM and x86.
+
+On the old machine, in the server's folder and with nobody in the game. It stops the game there and writes two files:
+
+```sh
+ardora/server.sh move-out ~/move
+```
+
+Copy that folder to the new machine. It holds all accounts, so send it only over `ssh`, for example `scp -r ~/move ubuntu@game.example:`. Then on the new machine:
+
+```sh
+sudo ardora move-in ~/move
+```
+
+**You should see** `the same: all ... tables, line by line`. It compares everything: characters, items, depots, banks, houses, quests and friends. If it says `NOT the same`, stop there; the old machine still has everything.
+
+**Now the passwords, before the game starts.** No simple or old password may come along. Close every account except your own. The command shows them with their characters and asks before it does anything. After it nobody can log in with them; their characters stay.
+
+```sh
+sudo ardora lock everyone-but owner
+sudo ardora new-password owner
+```
+
+`owner` is your account from the trial server. If a friend's account came along too, give it a new password in the same way, and tell it to your friend. Then start the game:
+
+```sh
+sudo ardora start
+```
+
+## 3. Your account
+
+**What it does:** makes an account and a level 1 character in Rookgaard. Not needed if your account came along in step 2. It asks twice for a password and shows nothing while you type.
 
 ```sh
 sudo ardora new-account anna
@@ -63,7 +94,7 @@ Take a **long password that you use nowhere else**, above all for your own accou
 
 **Never ban an IP address in the game.** All players come through the website, so the game sees them all as 127.0.0.1, and such a ban would lock out everybody. Ban the account instead.
 
-## 3. Your settings
+## 4. Your settings
 
 | File | What is in it |
 |---|---|
@@ -77,7 +108,7 @@ sudo ardora restart
 
 **You should see** `online` again after about a minute. Updates keep both files.
 
-## 4. The web client
+## 5. The web client
 
 **First, Node 24**, which the web client's proxy runs on. This takes the newest version 24 from nodejs.org and checks it:
 
@@ -93,7 +124,7 @@ curl -fO "$base/$file" && curl -fsS $base/SHASUMS256.txt | grep " $file\$" | sha
 
 **You should see** at `https://game.example/` first a question for name and password, then the login of the game.
 
-## 5. The bots (you can do this later)
+## 6. The bots (you can do this later)
 
 Follow [their guide](https://github.com/davideluque/ot-player-ai/blob/main/docs/DEPLOY.md). When it comes to the accounts:
 
@@ -106,13 +137,13 @@ sudo bots start
 
 The first `accounts` writes the list of names, the second takes over the accounts that were made. In the bots' settings, the server's data is `/srv/ardora/current` and its health address `http://127.0.0.1:7180/v1/health`.
 
-## 6. The dashboard (you can do this later)
+## 7. The dashboard (you can do this later)
 
 Follow [its guide](https://github.com/davideluque/ot-player-dashboard/blob/main/docs/DEPLOY.md). In its settings: the game's API is `http://127.0.0.1:7180`, the bots' is `http://127.0.0.1:7393`. The certificate is made as for the web client, with the dashboard's name.
 
 **You should see** its own login page at `https://dashboard.example`.
 
-## 7. Check that only the website is open
+## 8. Check that only the website is open
 
 ```sh
 sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
@@ -128,53 +159,44 @@ nc -vz -w 5 game.example 7171; nc -vz -w 5 game.example 7172; nc -vz -w 5 game.e
 
 **You should see** three times a failure or a timeout.
 
-## 8. A copy of the backup on another computer
+## 9. A copy of the backup on another computer
 
-The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. On your own computer (a Mac or Linux):
+The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. Another computer fetches it, one that is always on and belongs to another provider. A Linux machine is best: the way below was tried on Linux. It is written for a Mac too, but **not tested there**, and a closed laptop fetches nothing.
+
+**On the other computer,** make a key that is only for this, and show its public half:
 
 ```sh
-ssh ubuntu@game.example cat /srv/ardora/current/ardora/live/copy-backup.sh > ~/copy-backup.sh
-sh ~/copy-backup.sh ubuntu@game.example
+ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/ardora_copy && cat ~/.ssh/ardora_copy.pub
 ```
 
-**You should see** `good:` and the file's name. To do it every day, run `crontab -e` on that computer and add one line:
+**On the server,** let that key in, with the line you just saw between the quotes. It gets a login that can fetch the newest backup and do nothing else. `sudo ardora backup-login off` takes it away again.
+
+```sh
+sudo ardora backup-login "ssh-ed25519 AAAA... name"
+```
+
+**On the other computer again.** The first line asks once whether you know this server; answer `yes`. It then says what it may not do, or shows unreadable signs: that is fine.
+
+```sh
+ssh -i ~/.ssh/ardora_copy ardora_copy@game.example > /dev/null
+ssh -i ~/.ssh/ardora_copy ardora_copy@game.example | gzip -t && echo fine
+```
+
+Then take the file `copy-backup.sh` from the package's folder `ardora/live` to that computer, for example with `scp ubuntu@game.example:/srv/ardora/current/ardora/live/copy-backup.sh ~/`, and try it:
+
+```sh
+sh ~/copy-backup.sh ardora_copy@game.example ~/ArdoraBackups -i ~/.ssh/ardora_copy
+```
+
+**You should see** `good:` and the file's name. To do it every day, run `crontab -e` there and add one line:
 
 ```
-0 20 * * * sh ~/copy-backup.sh ubuntu@game.example
+0 20 * * * sh ~/copy-backup.sh ardora_copy@game.example ~/ArdoraBackups -i ~/.ssh/ardora_copy
 ```
 
-**If a backup fails, you see it in two places.** The server says so when you log in, and in `sudo ardora status`. And if no fresh and complete backup could be fetched, the file `ARDORA-BACKUP-FAILED.txt` lies on your desktop until it works again. The computer must be on at that time; if it was off, nothing is fetched and nothing is said, so look at the newest date in `~/ArdoraBackups` now and then.
+**If a backup fails, you see it.** The server says so every time you log in there, and in `sudo ardora status`: no fresh backup, a damaged one, or no computer that fetched one for three days. On the other computer, the file `ARDORA-BACKUP-FAILED.txt` appears on the desktop, or in your home folder, until it works again.
 
 The file holds the players' (hashed) passwords: keep it private.
-
-## 9. The characters from the trial server
-
-Only if you want to keep them. It works between ARM and x86. On the old machine, with nobody in the game:
-
-```sh
-ardora/server.sh stop && docker start ardora-db-1 && sleep 10
-ardora/server.sh backup ~/move.sql.gz
-ardora/server.sh contents > ~/move.txt
-```
-
-Copy both files to the new machine, into the home folder. There:
-
-```sh
-sudo ardora restore ~/move.sql.gz stopped
-sudo ardora contents | diff ~/move.txt - && echo the same
-```
-
-**You should see** `the same`. This compares every table, line by line: characters, items, depots, banks, houses, quests and friends. If not, stop: `sudo ardora backups` shows the state from before, and `sudo ardora restore` brings it back.
-
-**Now the passwords, before the game starts.** No simple or old password may come along. The first command closes the test accounts and the game master for good: they get passwords that nobody knows, and their characters stay. Then give your own account a new, long password:
-
-```sh
-sudo ardora lock gm owner client1 client2 $(seq -f 'bot%.0f' 20)
-sudo ardora new-password anna
-sudo ardora start
-```
-
-`sudo mariadb ardora -e "SELECT name FROM accounts"` shows which names there are. Leave out the names you still use, and give each of them a `new-password`.
 
 ## 10. Does everything come back after a reboot?
 

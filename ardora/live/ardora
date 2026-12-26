@@ -26,7 +26,7 @@ usage: sudo ardora <command>
   problems                                         says what is wrong, and nothing if all is well (shown when you log in)
   restore <file> [stopped]                         put a backup back (saves the current state first); "stopped": do not start the game yet
   move-in <folder>                                 everything from the trial server, made there with "ardora/server.sh move-out". All passwords become new
-  backup-login <public key> | off                  a login for another computer that can only fetch the newest backup
+  backup-login <public key> | off                  adds a login for another computer that can only fetch the newest backup
   contents                                         every table with its rows and a checksum, to compare two machines
   update <version> <sha256>                        download, check and start a new version; goes back by itself if it does not start
   go-back                                          return to the version before the last update
@@ -196,7 +196,9 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     usermod -p '*' ardora_copy # no password at all, only the key
     install -d -m 755 $home $home/.ssh # belongs to root: the login cannot change its own rights
     echo "ardora_copy ALL=(root) NOPASSWD: /usr/local/sbin/ardora newest-backup" >$rule.new; chmod 440 $rule.new; visudo -cqf $rule.new || stop "sudo does not accept the rule"
-    mv $rule.new $rule; rm -f $backups/last-copy; echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >$copy_key
+    mv $rule.new $rule; 
+    # A second computer is added; "off" takes away all
+    grep -qsF " $key" $copy_key || { rm -f $backups/last-copy; echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >>$copy_key; }
     echo "the computer with this key can fetch the newest backup as ardora_copy, and do nothing else" ;;
   contents) bash $root/current/ardora/scripts/contents.sh mariadb ardora ;;
   unpack) unpack "$1" ;;

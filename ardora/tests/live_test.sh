@@ -111,7 +111,8 @@ ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/ardora_copy
 login() { ssh -i /root/.ssh/ardora_copy -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$@"; }
 refused "the key before it is let in" "permission denied" login ardora_copy@127.0.0.1
 refused "nonsense instead of a key" "not a public key" ardora backup-login 'command="sh" ssh-ed25519 AAAA'
-ardora backup-login "$(cat /root/.ssh/ardora_copy.pub)"
+ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/second; ardora backup-login "$(cat /root/.ssh/ardora_copy.pub)"
+ardora backup-login "$(cat /root/.ssh/second.pub)"; ardora backup-login "$(cat /root/.ssh/second.pub)"; expect "computers that may fetch" 2 "$(wc -l </var/lib/ardora-copy/.ssh/authorized_keys)"
 newest=$(ls -t /var/backups/ardora/*.gz | head -1)
 login ardora_copy@127.0.0.1 >/tmp/got; cmp /tmp/got "$newest"; echo "ok: it fetches the newest backup"
 login ardora_copy@127.0.0.1 "cat /etc/passwd" >/tmp/got; cmp /tmp/got "$newest"; echo "ok: whatever it asks for, it gets only the backup"

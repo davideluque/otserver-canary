@@ -47,6 +47,12 @@ Every session starts here. This file is public: no passwords, private paths, pla
 | Captain Charles in Port Hope answers the first request, and his shortcut works | `charles.lua` | He ignored it after every start (#59) |
 | Secure mode of 8.60 works as today's PvP modes | `cipsoft860.hpp`, `protocolgame.cpp` | Open PvP as in Tibia today |
 | Connections from this machine are never blocked | `ban.cpp` | Web client, bots and dashboard share one address |
+| A house's wall is just a wall, also for somebody who is not invited | `housetile.cpp` | A wall asked for an invitation; now it says "Sorry, not possible" (#62) |
+| Monsters do not drop Canary's example loot | `custom_monster_loot.lua` | Every monster gave Christmas tokens (#63) |
+| Monsters without a bestiary entry cause no error | `taskboard/rules.lua` | They filled the log (#68) |
+| Too many wrong passwords for an account make it wait a few seconds | `login_attempts.hpp`, a few lines in `iologindata.cpp`, `protocollogin.cpp`, `protocolgame.cpp` | Nobody can guess passwords, and the right player still gets in (#67) |
+| Lua's memory is cleaned in small slices | `lua_environment.cpp`, one line in `game.cpp` | The game stopped for 0.1 s every 10 minutes (#65) |
+| A refused step does not cost the time of a whole step | `creature.cpp`, one line in `player.hpp` | In a crowd the character stood still for up to a second (#65) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua`. **How fast the game is** (attacks, damage, walking, experience, skills, loot, gold) is all in one file, `ardora/pace.lua`, with the sets `fast` and `classic`.
 

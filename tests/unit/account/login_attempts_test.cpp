@@ -117,6 +117,28 @@ TEST(LoginAttemptsTest, BackInTheGameTheManyExtrasEnd) {
 	EXPECT_EQ(LoginAttempts::EXTRA_AFTER_LOGIN, looked);
 }
 
+TEST(LoginAttemptsTest, AfterACalmTimeItStartsAfresh) {
+	for (uint32_t seed = 1; seed <= 50; ++seed) {
+		LoginAttempts attempts(seed);
+		reachLimit(attempts, anna, 0);
+		const int64_t later = 60 * LoginAttempts::FORGIVE_EVERY;
+		for (int i = 0; i < LoginAttempts::FREE; ++i) {
+			ASSERT_TRUE(guess(attempts, anna, later));
+		}
+		EXPECT_TRUE(attempts.mayTry(anna, later));
+	}
+}
+
+TEST(LoginAttemptsTest, CalmAccountsAreForgotten) {
+	LoginAttempts attempts(7);
+	for (uint32_t account = 1; account <= 100; ++account) {
+		attempts.right(account, 0);
+	}
+	attempts.wrong(200, LoginAttempts::EXTRA_FOR - 1);
+	attempts.right(300, LoginAttempts::EXTRA_FOR);
+	EXPECT_EQ(2U, attempts.size());
+}
+
 // Somebody tries every 2 seconds, as often as the web client's proxy lets one address through, and a player every 3 seconds.
 TEST(LoginAttemptsTest, NobodyIsKeptOutForLong) {
 	std::vector<int64_t> waits;

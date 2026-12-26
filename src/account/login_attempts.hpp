@@ -11,6 +11,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
+	#include <chrono>
 	#include <cstdint>
 	#include <mutex>
 	#include <random>
@@ -41,6 +42,11 @@ public:
 		return instance;
 	}
 
+	/** Safe in every thread, unlike OTSYS_TIME(), and never steps back. */
+	static int64_t now() {
+		return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+	}
+
 	/** Whether this attempt may be looked at. Ask once for each attempt, before the password is compared. */
 	bool mayTry(uint32_t accountId, int64_t now) {
 		const std::scoped_lock guard(lock);
@@ -51,10 +57,10 @@ public:
 		Entry &entry = it->second;
 		forgive(entry, now);
 		if (entry.wrong < FREE) {
+			entry.nextTurn = 0;
 			return true;
 		}
-		const bool open = now >= entry.nextTurn || entry.nextTurn - now > TURN_TO; // the second: the clock went back
-		if (open && (entry.nextTurn == 0 || std::bernoulli_distribution(0.5)(random))) {
+		if (now >= entry.nextTurn && (entry.nextTurn == 0 || std::bernoulli_distribution(0.5)(random))) {
 			entry.nextTurn = now + std::uniform_int_distribution<int64_t>(TURN_FROM, TURN_TO)(random);
 			return true;
 		}
@@ -67,7 +73,7 @@ public:
 
 	void wrong(uint32_t accountId, int64_t now) {
 		const std::scoped_lock guard(lock);
-		Entry &entry = accounts.try_emplace(accountId, Entry { .since = now }).first->second;
+		Entry &entry = entryOf(accountId, now);
 		forgive(entry, now);
 		entry.wrong = std::min(entry.wrong + 1, MOST);
 	}
@@ -81,6 +87,11 @@ public:
 		allowExtra(accountId, now, EXTRA_AFTER_LOST);
 	}
 
+	size_t size() {
+		const std::scoped_lock guard(lock);
+		return accounts.size();
+	}
+
 private:
 	struct Entry {
 		int wrong = 0;
@@ -90,22 +101,33 @@ private:
 		int64_t extraUntil = 0;
 	};
 
+	/** Before a new entry comes in, those that no longer matter go. */
+	Entry &entryOf(uint32_t accountId, int64_t now) {
+		if (!accounts.contains(accountId)) {
+			std::erase_if(accounts, [now](auto &item) {
+				forgive(item.second, now);
+				return item.second.wrong == 0 && now >= item.second.extraUntil;
+			});
+		}
+		return accounts.try_emplace(accountId, Entry { .since = now }).first->second;
+	}
+
 	static void forgive(Entry &entry, int64_t now) {
 		const int64_t minutes = std::max<int64_t>(0, now - entry.since) / FORGIVE_EVERY;
 		entry.wrong = static_cast<int>(std::max<int64_t>(0, entry.wrong - minutes));
-		entry.since = entry.wrong == 0 || now < entry.since ? now : entry.since + minutes * FORGIVE_EVERY;
+		entry.since = entry.wrong == 0 ? now : entry.since + minutes * FORGIVE_EVERY;
 	}
 
 	void allowExtra(uint32_t accountId, int64_t now, int count) {
 		const std::scoped_lock guard(lock);
-		Entry &entry = accounts.try_emplace(accountId, Entry { .since = now }).first->second;
+		Entry &entry = entryOf(accountId, now);
 		entry.extra = count; // the first right password ends the many extras after a lost connection
 		entry.extraUntil = now + EXTRA_FOR;
 	}
 
 	std::mutex lock;
 	std::minstd_rand random;
-	std::unordered_map<uint32_t, Entry> accounts; // only accounts that exist, so it stays small
+	std::unordered_map<uint32_t, Entry> accounts; // only accounts that exist
 };
 
 constexpr auto g_loginAttempts = LoginAttempts::getInstance;

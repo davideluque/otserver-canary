@@ -36,17 +36,17 @@ bool IOLoginData::gameWorldAuthentication(const std::string &accountDescriptor, 
 			return false;
 		}
 	} else {
-		if (!g_loginAttempts().mayTry(account.getID(), OTSYS_TIME())) {
+		if (!g_loginAttempts().mayTry(account.getID(), LoginAttempts::now())) {
 			if (mustWait) {
 				*mustWait = true;
 			}
 			return false;
 		}
 		if (!account.authenticate(password)) {
-			g_loginAttempts().wrong(account.getID(), OTSYS_TIME());
+			g_loginAttempts().wrong(account.getID(), LoginAttempts::now());
 			return false;
 		}
-		g_loginAttempts().right(account.getID(), OTSYS_TIME());
+		g_loginAttempts().right(account.getID(), LoginAttempts::now());
 	}
 
 	if (!g_accountRepository().getCharacterByAccountIdAndName(account.getID(), characterName)) {

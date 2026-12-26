@@ -927,8 +927,8 @@ void ProtocolGame::release() {
 		player = nullptr;
 	} else if (player && player->client == shared_from_this()) {
 		g_livestream().stopBroadcast(player, true);
-		if (!player->isRemoved()) {
-			g_loginAttempts().connectionLost(player->getAccountId(), OTSYS_TIME());
+		if (!player->isRemoved() && g_game().getPlayerByID(player->getID()) == player) { // still in the game
+			g_loginAttempts().connectionLost(player->getAccountId(), LoginAttempts::now());
 		}
 		player->client.reset();
 		player = nullptr;

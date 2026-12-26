@@ -49,14 +49,14 @@ void ProtocolLogin::getCharacterList(const std::string &accountDescriptor, const
 	}
 
 	const bool known = account.load() == AccountErrors_t::Ok;
-	if (known && !g_loginAttempts().mayTry(account.getID(), OTSYS_TIME())) {
+	if (known && !g_loginAttempts().mayTry(account.getID(), LoginAttempts::now())) {
 		disconnectClient(LoginAttempts::WAIT_TEXT);
 		return;
 	}
 
 	if (!known || !account.authenticate(password)) {
 		if (known) {
-			g_loginAttempts().wrong(account.getID(), OTSYS_TIME());
+			g_loginAttempts().wrong(account.getID(), LoginAttempts::now());
 		}
 		std::ostringstream ss;
 		ss << (oldProtocol ? "Username" : "Email") << " or password is not correct.";
@@ -64,7 +64,7 @@ void ProtocolLogin::getCharacterList(const std::string &accountDescriptor, const
 		return;
 	}
 
-	g_loginAttempts().right(account.getID(), OTSYS_TIME());
+	g_loginAttempts().right(account.getID(), LoginAttempts::now());
 
 	auto output = OutputMessagePool::getOutputMessage();
 	const std::string sessionKey = accountDescriptor + "\n" + password;

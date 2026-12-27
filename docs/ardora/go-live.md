@@ -38,7 +38,7 @@ Any provider will do. This is what it must have:
 
 **The swap file:** the installation tries to make one of 2 GB for short peaks, unless the machine has swap already. The game never uses it. After step 1, `swapon --show` names it: `/ardora.swap`, `2G`. If it shows nothing, there is none: the installation said why, and the game runs without it.
 
-**Security updates:** Ubuntu installs them by itself, usually early in the morning. An update of the database restarts the game too: it saves first, and is back after about a minute.
+**Security updates:** Ubuntu installs them by itself, usually early in the morning. An update of the database restarts the game too: it saves first, and should be back after about a minute. Step 4 tries it.
 
 **If the game stays off:** after ten starts within ten minutes it is not started again by itself, and `sudo ardora status` says `ardora is not running`. Look at `sudo ardora logs`, then `sudo ardora start`.
 
@@ -134,7 +134,18 @@ sudo ardora new-character trytest "Try Test" male
    `FILE` is the newest name that starts with `manual-`. **You should see** `online`. Then `sudo ardora lock secondtry` says `there is no account 'secondtry'`: the restore worked.
 3. **Reboot:** `sudo reboot`. Two minutes later, log in again and run `sudo ardora status`. **You should see** everything `active` and the login port `open`, without having started anything. Log in at the website: "Try Test" stands where you left it.
 
-**If one of the three fails,** do not go on to step 5. Your characters are still on the old machine, and it still runs.
+4. **The database stops and starts,** as in an update that Ubuntu installs by itself at night:
+
+   ```sh
+   sudo systemctl stop mariadb
+   sudo systemctl start mariadb
+   sudo ardora wait
+   sudo ardora status
+   ```
+
+   **You should see** `online` after about a minute, and everything `active`. If `ardora` stays `inactive`, `sudo ardora start` brings the game back, but an update at night would leave it off. Get that repaired before friends play.
+
+**If one of the four fails,** do not go on to step 5. Your characters are still on the old machine, and it still runs.
 
 ## 5. The characters from the trial server
 
@@ -340,12 +351,14 @@ Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a co
 - **The kind of processor and the real systemd,** if the new machine is x86: the first real one is the one you rent. Steps 1 and 4.
 - **Cloudflare, your domain, the certificate, nginx and the firewall:** is only the website open? Step 3.
 - **The reboot:** does everything come back by itself? Step 4.
+- **An update of the database:** does the game start again with it? Step 4.
+- **The limits for the memory and the swap file:** `swapon --show` and `systemctl show ardora -p MemoryMax -p MemorySwapMax -p OOMScoreAdjust` after step 1. The second one must say `2621440000`, `0` and `-500`.
 - **The old machine that fetches the backups:** its first real copy. Step 9.
 - **A friend on a new computer.** Step 10.
 
 **Not tested either:**
 
-- The real systemd: a small stand-in started the services. The service files were only checked with `systemd-analyze verify`. So their limits for the memory were never in force, and no swap file was ever made.
+- The real systemd: a small stand-in started the services. The service files were only checked with `systemd-analyze verify`.
 - The timers over several days, and the daily restart on the real server.
 - Copying the backups to a Mac.
 - The web client and the dashboard together with this installation. Each has its own guide and its own tests.

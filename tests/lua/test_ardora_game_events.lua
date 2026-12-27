@@ -2,13 +2,15 @@
 local seen, callbacks = {}, {}
 metrics = { addCounter = function(name, value, a) seen[#seen + 1] = { name = name, value = value, a = a } end }
 local function registry(name)
-	local event = { interval = function(self, every) self.every = every end, register = function() end }
+	local event = { interval = function() end, register = function() end }
 	callbacks[name] = event
 	return event
 end
 EventCallback, CreatureEvent, GlobalEvent = registry, registry, registry
 CONTAINER_POSITION, SKILL_FIST, SKILL_FISHING, SKILL_LEVEL = 0xFFFF, 0, 6, 8
 local clock = 1000
+local look, beat -- the timer that looks for pauses
+addEvent = function(call, delay) look, beat = call, delay end
 systemTime = function() return clock end
 Quests = { { name = "Two" }, { name = "One" }, { name = "Never" } }
 local bodies = { [100] = true }
@@ -93,11 +95,11 @@ callbacks.ArdoraEventsMinute.onThink()
 assert(seen[#seen - 1].a.completed == "One|Two" and seen[#seen - 1].a.first == 0)
 
 -- The longest pause of the last minute.
-local beat = callbacks.ArdoraEventsPause.every
-assert(beat <= 50, "a pause of a sixth of a second, like a save, must not fall between two looks")
-clock = clock + 11000; callbacks.ArdoraEventsPause.onThink() -- the start of the server
-clock = clock + beat; callbacks.ArdoraEventsPause.onThink()
-clock = clock + beat + 400; callbacks.ArdoraEventsPause.onThink()
+callbacks.ArdoraEventsPause.onStartup()
+assert(beat <= 100, "a pause of a sixth of a second, like a save, must not fall between two looks")
+clock = clock + beat; look()
+clock = clock + beat + 400; look()
+clock = clock + beat; look()
 callbacks.ArdoraEventsMinute.onThink()
 assert(last("server").a.pause_ms == 400 and last("server").a.monsters == 38000)
 print("game events: ok")

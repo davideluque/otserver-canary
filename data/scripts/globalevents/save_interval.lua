@@ -11,7 +11,7 @@ function save.onTime(interval)
 	end
 
 	saveServer()
-	local message = string.format("Server save complete. Next save in %d %ss!", SAVE_INTERVAL_CONFIG_TIME, SAVE_INTERVAL_TYPE)
+	local message = string.format("Server save complete. Next save in %d %s%s!", SAVE_INTERVAL_CONFIG_TIME, SAVE_INTERVAL_TYPE, SAVE_INTERVAL_CONFIG_TIME > 1 and "s" or "")
 	logger.info(message)
 	Webhook.sendMessage("Server save", message, WEBHOOK_COLOR_WARNING)
 	return true

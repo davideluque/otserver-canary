@@ -25,7 +25,10 @@ for turn = 1, 3 do
 end
 assert(#shown == 0, "players see nothing at a normal save")
 assert(#logged == 3 and logged[1]:find("Next save in 15 minutes", 1, true), "the log keeps it")
+SAVE_INTERVAL_CONFIG_TIME = 1
+events.save.onTime(events.save.every)
+assert(logged[4]:find("Next save in 1 minute!", 1, true))
 config.toggleSave = false
 events.save.onTime(events.save.every)
-assert(saves == 3, "switched off")
+assert(saves == 4, "switched off")
 print("save messages: ok")

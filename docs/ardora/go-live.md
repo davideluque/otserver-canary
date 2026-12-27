@@ -34,7 +34,7 @@ Any provider will do. This is what it must have:
 | Address | its own public IPv4 address | on the provider's page |
 | Place | near most of the players: the way there decides how fast the game feels | `ping` from your own computer |
 
-**When memory runs out,** the services protect each other. Each one but the database has a limit; one that wants more is ended and started again, alone. If Linux itself has to end something, it takes the bots and the dashboard first and the database last. The installation also makes a swap file of 2 GB for short peaks. The game never uses it. Build nothing on this machine: it takes more memory than all the rest together.
+**When memory runs out,** the services protect each other. The game may use 2.5 GB, the API and the accounts much less; one that wants more is ended and started again, alone. If Linux itself has to end something, the order is: bots and dashboard, website and API, the game, and the database last. For the bots, the dashboard and the website, their own packages must say so (`OOMScoreAdjust` in their service files). The installation also makes a swap file of 2 GB for short peaks, unless the machine has swap already. The game never uses it. `sudo ardora status` warns when less than 500 MB are left. Build nothing on this machine: it takes more memory than all the rest together.
 
 **The only difference between the two kinds of processor** is the package you download: `uname -m` says `x86_64` (Intel and AMD) or `aarch64` (ARM). The commands below choose the right file by themselves; only its SHA256 you take from the matching line.
 
@@ -339,7 +339,7 @@ Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a co
 
 **Not tested either:**
 
-- The real systemd: a small stand-in started the services. The service files were only checked with `systemd-analyze verify`.
+- The real systemd: a small stand-in started the services. The service files were only checked with `systemd-analyze verify`. So their limits for the memory were never in force, and no swap file was ever made.
 - The timers over several days, and the daily restart on the real server.
 - Copying the backups to a Mac.
 - The web client and the dashboard together with this installation. Each has its own guide and its own tests.

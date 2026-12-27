@@ -16,6 +16,8 @@ Restart=always
 RestartSec=5
 Nice=15
 MemoryMax=256M
+# Without this it would not be ended at its limit, but fill the swap file.
+MemorySwapMax=0
 OOMScoreAdjust=200
 TasksMax=64
 NoNewPrivileges=yes

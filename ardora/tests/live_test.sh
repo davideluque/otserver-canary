@@ -39,9 +39,9 @@ bash "$work/ardora-$first/ardora/live/install.sh" >/tmp/install 2>&1 || { cat /t
 expect "version" "$first" "$(running)"
 for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
 # Asked as each program's own user: in a container, root may not see whose port it is
-for user in tibia mysql ardora_api ardora_signup; do as $user ss -Hltnp | grep users: || true; done >/tmp/ports
+for user in tibia ardora_api ardora_signup; do as $user ss -Hltnp | grep users: || true; done >/tmp/ports
 expect "ports of the game, only on this machine" "$(printf '127.0.0.1:%s ' 7171 7172 7173 7174 7175 | xargs)" "$(awk '/"canary"/ {print $4}' /tmp/ports | sort -u | xargs)"
-expect "ports of the database" "" "$(awk '/mariadbd/ {print $4}' /tmp/ports)"
+expect "the database: no network, no port" "1 0" "$(one "SELECT @@skip_networking") $(ss -Hltn | grep -c ':3306 ')"
 expect "port of the API" "127.0.0.1:7180" "$(awk '/pid='"$(systemctl show -P MainPID ardora-api)"',/ {print $4}' /tmp/ports)"
 expect "port of the account service" "127.0.0.1:7190" "$(awk '/pid='"$(systemctl show -P MainPID ardora-signup)"',/ {print $4}' /tmp/ports)"
 for pair in ardora:tibia ardora-api:ardora_api ardora-signup:ardora_signup; do
@@ -132,7 +132,8 @@ expect "a new account comes back from a backup" "Ben Friend was in the world" "$
 for _ in $(seq 25); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
 expect "an invented address does not escape the limit" too_many_tries "$last"
 refused "the account service reading names" "SELECT command denied" as ardora_signup mariadb -e "SELECT name FROM ardora.accounts"
-if journalctl -u ardora-signup -o cat | grep -E 'Lamp|ben'; then fail "the log holds what somebody typed"; fi; echo "ok: its log holds nothing somebody typed"
+journalctl -u ardora-signup -o cat >/tmp/log; grep -q "Ardora accounts on" /tmp/log || fail "its log cannot be read"
+if grep -E 'Lamp|ben' /tmp/log; then fail "the log holds what somebody typed"; fi; echo "ok: its log holds nothing somebody typed"
 ardora signup off; expect "switched off" False "$(site | says open)"; systemctl disable -q --now nginx
 
 step "restart, and a crash"
@@ -194,7 +195,8 @@ expect "note on the other computer" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAIL
 step "everything moves to a new machine" # this one plays both here too
 systemctl stop ardora ardora-signup; mkdir /root/move; ardora backup move >/dev/null; mv /var/backups/ardora/move-*.gz /root/move/move.sql.gz; ardora contents >/root/move/move.txt
 past() { python3 -I -c 'import sqlite3,sys; db=sqlite3.connect("/var/lib/ardora-api/api.sqlite"); print(db.execute(sys.argv[1]).fetchall()); db.commit()' "$1"; }
-passwords() { gunzip -c "$1" | grep -a "INSERT INTO .accounts." | grep -oE "[0-9a-f]{40}" | sort; }
+passwords() { gunzip -c "$1" | LC_ALL=C sed -n '/^INSERT INTO `accounts`/,/;$/p' | grep -aoE "'[0-9a-f]{40}'" | sort; } # the rows are on their own lines
+accounts=$(awk '$1 == "accounts" {print $2}' /root/move/move.txt); [ "$accounts" -gt 0 ] || fail "no accounts to move"
 systemctl stop ardora-api; past "INSERT INTO events(time,type,player) VALUES(9999999999,'death','From The Old Machine')" >/dev/null
 python3 -I /srv/ardora/current/ardora/scripts/history.py save /var/lib/ardora-api/api.sqlite /var/lib/ardora/events /root/move/history.sqlite
 past "DELETE FROM events WHERE player='From The Old Machine'" >/dev/null; ardora start # from here on this is the new machine, with an account of its own
@@ -204,10 +206,12 @@ mkdir /root/bad; cp /root/move/* /root/bad/; sed -i 's/^accounts .*/accounts 1 2
 refused "a move that lost something" "tables differ: accounts$" ardora move-in /root/bad <<<"yes"
 cp /root/cut.sql.gz /root/bad/move.sql.gz; refused "a move that was cut off" "not complete" ardora move-in /root/bad <<<"yes"
 expect "the new machine after all that" "$before" "$(state)"
+printf 'old=%s\nfile=%s\ndb=0\n' "$first" "$good" >/srv/ardora/before-update # as if there had been an update before
 ardora move-in /root/move <<<"yes" >/tmp/out 2>&1 || { cat /tmp/out; fail "the move"; }; grep "the same: all" /tmp/out
 moved=$(ls /var/backups/ardora/moved-*.gz); ardora newest-backup | cmp - "$moved"; echo "ok: other computers get the moved world now"
+expect "passwords in the old world and in the moved one" "$accounts $accounts" "$(passwords /root/move/move.sql.gz | wc -l) $(passwords "$moved" | wc -l)"
 expect "old passwords in it" "" "$(comm -12 <(passwords "$moved") <(passwords /root/move/move.sql.gz))"
-expect "accounts in it" "$(passwords /root/move/move.sql.gz | wc -l)" "$(passwords "$moved" | wc -l)"
+refused "going back to the world from before the move" "no update to take back" ardora go-back
 expect "the dashboard's history" 1 "$(past "SELECT COUNT(*) FROM events WHERE player='From The Old Machine'" | tr -dc 0-9)"
 refused "the password from the old machine" "password is not correct" plays
 ardora new-password anna <<<"Lamp-river-42" >/dev/null; expect "playing after the move" "Anna Bell was in the world" "$(plays)"
@@ -216,8 +220,23 @@ refused "the friend's old password" "password is not correct" python3 -I "$tests
 ardora bot-passwords /root/moved-bots.json ben >/tmp/said 2>&1; expect "file with the bots' new passwords" 600 "$(stat -c %a /root/moved-bots.json)"
 bot() { python3 -I -c 'import json; print(json.load(open("/root/moved-bots.json"))[0]["'"$1"'"])'; }
 python3 -I "$tests/login.py" 7171 ben <<<"$(bot password)" >/dev/null; echo "ok: a bot that came along can log in again"
-journalctl --no-pager >>/tmp/said 2>&1 || true # into a file: grep -q would end the pipe early, and that looks like "not found"
+journalctl --no-pager >/tmp/log 2>&1 || true; [ -s /tmp/log ] || fail "the log cannot be read"; cat /tmp/log >>/tmp/said # into a file: grep -q would end the pipe early, and that looks like "not found"
 if grep -qF -- "$(bot password)" /tmp/said; then echo "FAILED: a bot's password was shown or logged"; exit 1; fi
+
+step "no database, and one that was filled only half"
+ardora backup whole >/dev/null; kept=$(ls /var/backups/ardora/whole-*.gz); cp /root/move/move.sql.gz /root/bad/
+gone() { systemctl stop ardora; mariadb -e "DROP DATABASE ardora"; }
+systemctl stop ardora; systemctl stop mariadb; refused "a move while the database does not answer" "does not answer" ardora move-in /root/bad; systemctl start mariadb
+gone; refused "a bad move when there is no database" "tables differ: accounts$" ardora move-in /root/bad </dev/null
+top=$work/ardora-$first; cp "$top/schema.sql" /tmp/schema.sql
+sed -i '/^CREATE TABLE IF NOT EXISTS `players`/i \\\\! kill -9 $(ps -o ppid= -p $PPID) $PPID' "$top/schema.sql" # ends the installer and its database client in the middle
+bash "$top/ardora/live/install.sh" >/tmp/install 2>&1 && fail "the installation was not cut off"; cp /tmp/schema.sql "$top/schema.sql"
+expect "a half-filled database" "1 0" "$(one "SELECT SUM(table_name='accounts'), SUM(table_name='players') FROM information_schema.tables WHERE table_schema='ardora'" | tr '\t' ' ')"
+bash "$top/ardora/live/install.sh" >/tmp/install 2>&1 || { cat /tmp/install; fail "installing after that"; }
+expect "filled to the end, and empty" "0 0" "$(one "SELECT (SELECT COUNT(*) FROM accounts), (SELECT COUNT(*) FROM players)" | tr '\t' ' ')"
+gone; ardora restore "$kept" >/dev/null; expect "playing after a restore without any database" "Anna Bell was in the world" "$(plays)"; rm /var/backups/ardora/damaged-*.gz
+one "CREATE TABLE ardora_filling (id INT)"; refused "filling a database with accounts in it again" "Nothing was deleted" bash "$top/ardora/live/install.sh"
+one "DROP TABLE ardora_filling"; expect "and everybody is still there" "Anna Bell was in the world" "$(plays)"
 
 step "a database that was filled on another processor" # made-up accounts, saved on an ARM machine by database_test.sh
 mariadb -e "CREATE DATABASE other CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"; gunzip -c "$tests/moved/move.sql.gz" | mariadb other
@@ -226,9 +245,13 @@ expect "all of it on $(uname -m)" "$(cat "$tests/moved/move.txt")" "$(bash /srv/
 step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"
 ardora update $second "$(sum $second)"; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"
+was=$(grep ^db= /srv/ardora/before-update); sed -i 's/^db=.*/db=0/' /srv/ardora/before-update # as if the update had changed the database
+ardora restore "$good" stopped >/dev/null; refused "going back after a restore, without a word about it" "NOT the backup you put back" ardora go-back
+refused "older data without a clear yes" "nothing was changed" ardora go-back --lose-new-data <<<"no"; sed -i "s/^db=.*/$was/" /srv/ardora/before-update
 ardora go-back; expect "version" "$first" "$(running)"; expect "playing in the old version" "Anna Bell was in the world" "$(plays)"
 refused "an update that does not start" "going back to $first" ardora update $broken "$(sum $broken)"
 expect "it had really been tried" yes "$([ -d /srv/ardora/releases/$broken ] && echo yes)"
+expect "the newest backup after it is this world" "" "$(cmp "$(ls -t /var/backups/ardora/*.sql.gz | head -1)" "$(ls -t /var/backups/ardora/before-update-*.gz | head -1)" 2>&1)"
 expect "version after an update that does not start" "$first" "$(running)"; expect "playing after it" "Anna Bell was in the world" "$(plays)"
 
 step "state"

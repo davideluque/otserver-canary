@@ -75,6 +75,7 @@ people lock owner <<<"lock owner" >/dev/null; [ "$(hash_of owner)" != "$owner" ]
 # After a move: every password is replaced, nothing else
 all() { sql <<<"SELECT COUNT(*), SUM(CRC32(CONCAT_WS('|',id,name,type,creation))) FROM accounts"; }
 number=$(all); sql <<<"SELECT password FROM accounts" >"$folder/old"; people lock-all >/dev/null
+expect "old passwords to look for" "$(cut -f1 <<<"$number")" "$(grep -cE '^[0-9a-f]{40}$' "$folder/old" || true)"
 expect "accounts after a move" "$number" "$(all)"; expect "old passwords after a move" 0 "$(sql <<<"SELECT password FROM accounts" | grep -cFf "$folder/old" || true)"
 expect "a different one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT COUNT(DISTINCT password) FROM accounts")"
 rm -r "$folder"

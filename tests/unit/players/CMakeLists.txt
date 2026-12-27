@@ -1,6 +1,7 @@
 target_sources(
     canary_ut
-    PRIVATE player_depot_test.cpp
+    PRIVATE loot_free_space_test.cpp
+            player_depot_test.cpp
             player_item_batch_test.cpp
             player_speeds_test.cpp
             reward_iteration_test.cpp

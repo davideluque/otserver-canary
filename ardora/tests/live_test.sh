@@ -139,6 +139,10 @@ step "restart, and a crash"
 ardora restart; expect "playing after a restart" "Anna Bell was in the world" "$(plays)"
 systemctl kill -s KILL ardora; sleep 5; ardora wait; expect "playing after a crash" "Anna Bell was in the world" "$(plays)"
 
+step "an update of the database stops it and starts it again"
+if [ $systemd = no ]; then echo "NOT CHECKED HERE: only the real systemd starts the game together with the database"
+else systemctl stop mariadb; expect "the game without its database" inactive "$(systemctl is-active ardora || true)"; systemctl start mariadb; ardora wait; expect "playing after that" "Anna Bell was in the world" "$(plays)"; fi
+
 step "backup and restore"
 ardora backup; ardora newest-backup | gzip -t; good=$(ls -t /var/backups/ardora/manual-*.gz | head -1)
 one "DELETE FROM accounts WHERE name='anna'"; refused "a deleted account" "password is not correct" python3 -I "$tests/login.py" 7171 anna <<<"Lamp-river-42"

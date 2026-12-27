@@ -52,4 +52,5 @@ IPAddressAllow=localhost
 SystemCallFilter=@system-service
 
 [Install]
-WantedBy=multi-user.target
+# Also with the database: an update of it stops the game (Requires) and would leave it off
+WantedBy=multi-user.target mariadb.service

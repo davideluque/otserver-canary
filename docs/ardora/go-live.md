@@ -38,6 +38,8 @@ Any provider will do. This is what it must have:
 
 **The swap file:** the installation tries to make one of 2 GB for short peaks, unless the machine has swap already. The game never uses it. After step 1, `swapon --show` names it: `/ardora.swap`, `2G`. If it shows nothing, there is none: the installation said why, and the game runs without it.
 
+**Security updates:** Ubuntu installs them by itself, usually early in the morning. An update of the database restarts the game too: it saves first, and is back after about a minute.
+
 **If the game stays off:** after ten starts within ten minutes it is not started again by itself, and `sudo ardora status` says `ardora is not running`. Look at `sudo ardora logs`, then `sudo ardora start`.
 
 **The only difference between the two kinds of processor** is the package you download: `uname -m` says `x86_64` (Intel and AMD) or `aarch64` (ARM). The commands below choose the right file by themselves; only its SHA256 you take from the matching line.

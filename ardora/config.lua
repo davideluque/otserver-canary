@@ -51,10 +51,14 @@ statusProtocolPort = 7573
 legacy1100GameProtocolPort = 7574
 legacy860GameProtocolPort = 7575
 
--- Save every 15 minutes.
+-- Save every 15 minutes. What players dropped stays on the floor until the daily restart.
 toggleSaveInterval = true
 saveIntervalType = "minute"
 saveIntervalTime = 15
+toggleSaveIntervalCleanMap = false
+
+-- Nobody loses a house because they were away for a while. Canary takes it after 30 days.
+houseLoseAfterInactivity = 0
 
 -- Nothing is fetched from or sent to the internet.
 toggleDownloadMap = false

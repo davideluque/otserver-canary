@@ -1,42 +1,19 @@
-local isSaveScheduled = false
-
-local function serverSave(interval)
-	isSaveScheduled = false
-	if configManager.getBoolean(configKeys.TOGGLE_SAVE_INTERVAL_CLEAN_MAP) then
-		cleanMap()
-	end
-
-	saveServer()
-	local message = string.format(SAVE_INTERVAL_CONFIG_TIME > 1 and "Server save complete. Next save in %d %ss!" or "Server save complete. Next save in %d %s!", SAVE_INTERVAL_CONFIG_TIME, SAVE_INTERVAL_TYPE)
-	Game.broadcastMessage(message, MESSAGE_GAME_HIGHLIGHT)
-	logger.info(message)
-	Webhook.sendMessage("Server save", message, WEBHOOK_COLOR_WARNING)
-end
-
 local save = GlobalEvent("save")
 
+-- Ardora: players are told nothing. The game waits only a fraction of a second, and nobody has to find a safe place for that.
 function save.onTime(interval)
 	if not configManager.getBoolean(configKeys.TOGGLE_SAVE_INTERVAL) then
 		return true
 	end
 
-	if isSaveScheduled then
-		return true
+	if configManager.getBoolean(configKeys.TOGGLE_SAVE_INTERVAL_CLEAN_MAP) then
+		cleanMap()
 	end
 
-	local warningDuration = 60 * 1000
-	if interval <= warningDuration then
-		serverSave(interval)
-		return true
-	end
-
-	local warningSeconds = math.floor(warningDuration / 1000)
-	local message = "The server will save all accounts within " .. warningSeconds .. " seconds. You might lag or freeze for 5 seconds, please find a safe place."
-	Game.broadcastMessage(message, MESSAGE_GAME_HIGHLIGHT)
+	saveServer()
+	local message = string.format("Server save complete. Next save in %d %ss!", SAVE_INTERVAL_CONFIG_TIME, SAVE_INTERVAL_TYPE)
 	logger.info(message)
-	isSaveScheduled = true
-	addEvent(serverSave, warningDuration, interval)
-
+	Webhook.sendMessage("Server save", message, WEBHOOK_COLOR_WARNING)
 	return true
 end
 

@@ -1,7 +1,7 @@
 -- Tells the read-only game API what happens (docs/ardora/api.md). Every report goes through metrics.addCounter, which
 -- appends a line to a file. Nothing here changes the game, and without the ARDORA_EVENTS folder nothing is written.
 local PLAYER_INTERVAL = 60 * 1000
-local PAUSE_INTERVAL = 1000
+local PAUSE_INTERVAL = 50 -- a pause shorter than this can stay unseen, and a longer one can look up to this much shorter
 
 local function report(name, value, player, attributes)
 	attributes = attributes or {}

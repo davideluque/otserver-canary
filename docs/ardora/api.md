@@ -75,7 +75,7 @@ A shop sale gives two events: `item_sold` and `gold_created`. Add up gold only f
 - **Loot** is what a player takes out of a monster's body. What stays in the body was never created, so it is not counted.
 - **All the gold** (`total_gold`) is noted once an hour and is null for an hour in which the API did not run. Players who are offline count with their last save.
 - **Valuable items** use the best price an NPC pays. Items no NPC buys have value 0 and are left out.
-- `longest_pause_ms` is the longest time in the last minute in which the game did nothing else, for example during a save.
+- `longest_pause_ms` is the longest time in the last minute in which the game did nothing else, for example during a save. It is exact to 50 ms, and shorter pauses can be missing. Older versions looked only once a second and missed most pauses under a second, saves too.
 
 ## Not included, and why
 

@@ -20,7 +20,11 @@ Restart=always
 RestartSec=3
 TimeoutStopSec=120
 UMask=0027
-MemoryMax=5G
+# Limits for a machine with 4 GB. Only a fault could reach this one: then the game starts again, and the machine goes on.
+MemoryMax=2500M
+MemorySwapMax=0
+# If Linux itself has to end something, it prefers this order: bots and dashboard first, then website and API, then the game, the database last.
+OOMScoreAdjust=-500
 TasksMax=512
 LimitNOFILE=8192
 
@@ -48,4 +52,5 @@ IPAddressAllow=localhost
 SystemCallFilter=@system-service
 
 [Install]
-WantedBy=multi-user.target
+# Also with the database: an update of it stops the game (Requires) and would leave it off
+WantedBy=multi-user.target mariadb.service

@@ -15,6 +15,7 @@ usage: ardora/server.sh <command>
   init               make the private password file, the folders and an empty database without default accounts
   new-account <account>                            an account for a person; asks for the password
   new-character <account> "<Name>" <male|female>   a level 1 character in Rookgaard, without a vocation
+  new-password <account>                           a new password for an account that is there
   new-bots <list> <output>                         accounts for bots (ardora/scripts/people.py says how)
   accounts           make the test accounts that do not exist yet
   deploy             copy the built server, data, settings and map into $ARDORA_HOME/run
@@ -22,6 +23,8 @@ usage: ardora/server.sh <command>
   sql                run SQL from standard input
   backup [file]      dump the database
   restore <file>     replace the database with a dump (makes a dump of the current one first)
+  move-out <folder>  stops the game and writes everything that "ardora move-in" needs on the new machine
+  contents           every table with its rows and a checksum, to compare two machines
 U
 }
 secret() { od -An -N18 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -49,7 +52,7 @@ api_user() {
   sed "s/@PASSWORD@/$(sed -n 's/^API_DB_PASSWORD=//p' "$private")/" "$repo/ardora/sql/api-user.sql" | sql
 }
 dump() {
-  local file=$1
+  local file=$1; umask 077 # it holds all accounts
   compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump --single-transaction --routines --triggers -uroot ardora' | gzip >"$file.part"
   gzip -t "$file.part"; mv "$file.part" "$file"; echo "dump: $file"
 }
@@ -72,7 +75,7 @@ case $cmd in
       cat "$repo/schema.sql" "$repo/ardora/sql/remove-default-accounts.sql" | sql
     fi
     no_default_accounts; echo "database ready, no default accounts" ;;
-  new-account|new-character|new-bots) python3 -I "$repo/ardora/scripts/people.py" "$cmd" "$@" -- bash "$repo/ardora/server.sh" sql ;;
+  new-account|new-character|new-bots|new-password) python3 -I "$repo/ardora/scripts/people.py" "$cmd" "$@" -- bash "$repo/ardora/server.sh" sql ;;
   accounts)
     (set -a; . "$private"; python3 -I "$repo/ardora/scripts/accounts.py") | sql
     sql <<<"SELECT a.name account, GROUP_CONCAT(CONCAT(p.name,' (',p.level,')') SEPARATOR ', ') characters FROM accounts a JOIN players p ON p.account_id=a.id GROUP BY a.id" ;;
@@ -84,6 +87,17 @@ case $cmd in
   status) compose ps -a; compose logs --no-log-prefix --tail 5 server ;;
   logs) compose logs --no-log-prefix "$@" server ;;
   sql) sql "$@" ;;
+  move-out)
+    folder=$(realpath -m -- "${1:?folder}"); umask 077; mkdir -p "$folder"; [ -z "$(ls -A "$folder")" ] || { echo "$folder is not empty" >&2; exit 1; }
+    compose stop -t 300 server; game=$(compose ps -aq server)
+    [ -n "$game" ] && [ "$(docker inspect -f '{{.State.ExitCode}}' "$game")" = 0 ] || { echo "The game did not end by itself, so the last minutes may not be saved. Start it (ardora/server.sh start), wait until it is up, and do this again." >&2; exit 1; }
+    # Also the last hour: whoever left the game before this was saved then
+    ! docker logs --since 1h "$game" 2>&1 | grep -E 'Failed to save|occurred saving' || { echo "The game could not save everything, see the lines above. Start it (ardora/server.sh start), log in with that character, check it and log out. An hour after that line this works again." >&2; exit 1; }
+    compose up -d --wait db; compose up -d api
+    dump "$folder/move.sql.gz"; bash "$repo/ardora/scripts/contents.sh" bash "$repo/ardora/server.sh" sql >"$folder/move.txt"
+    python3 -I "$repo/ardora/scripts/history.py" save "$ARDORA_HOME/api/api.sqlite" "$ARDORA_HOME/events" "$folder/history.sqlite"
+    echo "ready: $folder. The game is stopped, so nothing changes any more. To play here again: ardora/server.sh start" ;;
+  contents) bash "$repo/ardora/scripts/contents.sh" bash "$repo/ardora/server.sh" sql ;;
   backup) dump "$(realpath -m -- "${1:-$ARDORA_HOME/backup/manual-$(date -u +%Y%m%dT%H%M%SZ).sql.gz}")" ;;
   restore)
     file=$(realpath -e -- "${1:?which dump?}"); gzip -t "$file"

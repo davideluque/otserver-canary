@@ -33,15 +33,22 @@ local function announce(minutes)
 	Game.broadcastMessage(message, MESSAGE_GAME_HIGHLIGHT)
 end
 
+-- One timer after the other: the restart always comes a whole minute after this message.
+local function lastMinute()
+	announce(1)
+	addEvent(ServerSave, 60000)
+end
+
 local globalServerSave = GlobalEvent("GlobalServerSave")
 
 function globalServerSave.onTime(interval)
-	local minutes = math.max(configManager.getNumber(configKeys.GLOBAL_SERVER_SAVE_NOTIFY_DURATION), 1)
-	announce(minutes)
+	local minutes = configManager.getNumber(configKeys.GLOBAL_SERVER_SAVE_NOTIFY_DURATION)
 	if minutes > 1 then
-		addEvent(announce, (minutes - 1) * 60000, 1)
+		announce(minutes)
+		addEvent(lastMinute, (minutes - 1) * 60000)
+	else
+		lastMinute()
 	end
-	addEvent(ServerSave, minutes * 60000)
 	return not configManager.getBoolean(configKeys.GLOBAL_SERVER_SAVE_SHUTDOWN)
 end
 

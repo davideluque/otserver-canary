@@ -117,7 +117,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     if [ -z "$newest" ]; then echo "backup               NONE YET"; else echo "newest backup        $(hours "$newest") hours old"; fi
     if [ -e $backups/last-copy ]; then echo "last fetched         $(hours $backups/last-copy) hours ago, by another computer"; else echo "last fetched         never by another computer"; fi
     ardora_problems=$(bash "$0" problems); [ -z "$ardora_problems" ] || printf '\n%s\n' "$ardora_problems" ;;
-  start) systemctl start mariadb ardora ardora-api; wait_online; start_signup ;;
+  start) systemctl reset-failed ardora 2>/dev/null || true; systemctl start mariadb ardora ardora-api; wait_online; start_signup ;;
   stop) systemctl stop ardora; echo "the game is stopped" ;;
   restart) systemctl restart ardora; wait_online ;;
   wait) wait_online ;;
@@ -131,7 +131,9 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
   new-bots) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$2"; fi ;;
   bot-passwords) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$1"; fi ;;
   backup)
-    alone; dump "${1:-manual}"; echo "$saved"
+    alone
+    if [ "${1:-}" = first ]; then for file in $backups/*.sql.gz; do ! whole "$file" || { echo "there is a complete backup already: $file"; exit 0; }; done; fi
+    dump "${1:-manual}"; echo "$saved"
     find $backups -name 'daily-*.sql.gz' -mtime +14 -delete; rm -f $backups/*.part ;;
   backups) ls -lht $backups ;;
   newest-backup)
@@ -153,7 +155,13 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk"
     meminfo=${ARDORA_MEMINFO:-/proc/meminfo} # the test brings its own
     [ "$(awk '/^MemAvailable/{print int($2/1024)}' "$meminfo")" -ge 500 ] || echo "ARDORA: less than 500 MB of memory available. Who uses it: sudo systemd-cgtop -m"
-    [ "$(awk '/^SwapTotal/{print $2}' "$meminfo")" -gt 0 ] || systemd-detect-virt -cq || echo "ARDORA: no swap file. This makes it: sudo bash $root/current/ardora/live/install.sh" ;;
+    [ "$(awk '/^SwapTotal/{print $2}' "$meminfo")" -gt 0 ] || systemd-detect-virt -cq || echo "ARDORA: no swap file. This makes it: sudo bash $root/current/ardora/live/install.sh"
+    # Its own memory, without the files it has read: Linux takes those back before it ends the game
+    most=$(systemctl show -P MemoryMax ardora) game=$(systemctl show -P MainPID ardora)
+    used=$(awk '/^RssAnon/{print int($2/1024)}' "${ARDORA_MEMINFO:-/proc/$game/status}" 2>/dev/null) || true
+    if [[ $most =~ ^[0-9]+$ && $used =~ ^[0-9]+$ ]] && [ $((used * 10)) -ge $((most / 1048576 * 9)) ]; then
+      echo "ARDORA: the game uses $used of the $((most / 1048576)) MB it may have. There it would be ended without saving. Better at a quiet time: sudo ardora restart"
+    fi ;;
   restore)
     file=${1:?which backup? See: sudo ardora backups}; [ -e "$file" ] || file=$backups/$file # the name alone is enough
     file=$(realpath -e -- "$file"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"

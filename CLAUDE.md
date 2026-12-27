@@ -16,6 +16,7 @@ This repository is public: no passwords, private paths, player data, game graphi
 
 - `main` is an exact copy of an older `main` of Canary. Nothing goes there, no updates either: a push would start Canary's workflows. [How to update](docs/ardora/server.md#taking-an-update-from-canary).
 - Our work is on **`ardora`**, through small pull requests into `ardora`. The person or session that opens one tests and merges it.
+- Every pull request is merged with "squash and merge", and its branch is deleted afterwards. The exception is a new version of the original Canary: ask the owner first.
 - Issues and pull requests go only to `davideluque/otserver-canary`, never to the original project. Name the repository in every `gh` command (`-R davideluque/otserver-canary --base ardora`), because `gh` may choose the original for a fork.
 - When 8.60 and today's Tibia differ, follow today's Tibia. The exceptions are the owner's decisions in [docs/STATUS.md](docs/STATUS.md).
 - Our changes stay few and small. Each one makes the next update harder. A new idea becomes an issue first.

@@ -1,0 +1,160 @@
+-- Ardora: keeps a player's hotkeys and other choices, so they are the same on every device. docs/ardora/canary-profile.md has the messages.
+-- The client asks first, always; whoever doesn't ask hears nothing of this. The character is the one that is logged in, never one that the client names.
+local MESSAGE = 70 -- our number inside the 0x32 message
+local GREATEST = 3500 -- bytes; the server closes a connection that sends more than 4096 at once
+local EFFORT, SECONDS, ASKING = 20, 10, 5 -- a player may do this much in this time: a save counts 1, asking for everything 5
+local PARTS = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight", "letters" }
+
+local known = {}
+for _, part in ipairs(PARTS) do
+	known[part] = true
+end
+local asked, effort, saved = {}, {}, {}
+
+-- Another device can take over a character that is still in the game, without a login event. Each connection has its own login time.
+local function listens(player)
+	return asked[player:getGuid()] == player:getLastLoginSaved()
+end
+
+local function answer(player, text)
+	-- Not Player.sendExtendedOpcode: that one answers only clients that call themselves OTClient
+	local message = NetworkMessage()
+	message:addByte(0x32)
+	message:addByte(MESSAGE)
+	message:addString(text)
+	message:sendToPlayer(player)
+	message:delete()
+end
+
+local function tooMuch(player, cost)
+	local now, mine = os.time(), effort[player:getGuid()]
+	if not mine or now >= mine.start + SECONDS or now < mine.start then
+		mine = { start = now, used = 0 }
+		effort[player:getGuid()] = mine
+	end
+	mine.used = mine.used + cost
+	return mine.used > EFFORT
+end
+
+-- Seconds that the food still lasts. From 1200 on nothing more can be eaten (data/scripts/actions/items/foods.lua); in Tibia a character is hungry while it can still eat.
+local function sayFood(player)
+	local food = player:getCondition(CONDITION_REGENERATION, CONDITIONID_DEFAULT)
+	answer(player, "food " .. (food and math.floor(food:getTicks() / 1000) or 0))
+end
+
+-- Which parts there are, asked once: a part that isn't there would cost a query each time. Nothing at all when the database can't be read.
+local function partsOf(player)
+	local guid = player:getGuid()
+	if not saved[guid] then
+		local works = db.storeQuery("SELECT 1")
+		if not works then
+			return nil
+		end
+		Result.free(works)
+		saved[guid] = {}
+		for _, part in ipairs(player:kv():scoped("choices"):keys()) do
+			saved[guid][part] = true
+		end
+	end
+	return saved[guid]
+end
+
+-- Number and text; 0 for a part that isn't there, nothing when it can't be read
+local function load(player, part)
+	local parts = partsOf(player)
+	if parts and not parts[part] then
+		return 0, ""
+	end
+	local number, text = tostring(parts and player:kv():scoped("choices"):get(part)):match("^(%d+) (.*)$")
+	return number and tonumber(number), text
+end
+
+local function sendAll(player)
+	local found = {}
+	for _, part in ipairs(PARTS) do
+		local number, text = load(player, part)
+		if not number then
+			return -- "you have nothing" would make the client send an old copy
+		elseif number > 0 then
+			found[#found + 1] = string.format("part %s %.0f %s", part, number, text)
+		end
+	end
+	asked[player:getGuid()] = player:getLastLoginSaved()
+	for _, text in ipairs(found) do
+		answer(player, text)
+	end
+	sayFood(player)
+	answer(player, "end " .. player:getVocation():getBaseId())
+end
+
+local function save(player, part, base, text)
+	if tooMuch(player, 1) then
+		return "refused " .. part .. " wait"
+	elseif not known[part] then
+		return "refused " .. part .. " name"
+	elseif #text > GREATEST then
+		return "refused " .. part .. " size"
+	elseif text:find("[^\32-\126]") then
+		return "refused " .. part .. " text"
+	end
+	local number, current = load(player, part)
+	if not number then
+		return "refused " .. part .. " wait"
+	elseif tonumber(base) ~= number then
+		return string.format("part %s %.0f %s", part, number, current) -- another device was faster
+	end
+	-- The clock in thousandths of a second. The limit above keeps it from running ahead, so after a crash no number comes twice
+	number = math.max(os.time() * 1000, number + 1)
+	player:kv():scoped("choices"):set(part, string.format("%.0f %s", number, text))
+	partsOf(player)[part] = true
+	return string.format("saved %s %.0f", part, number)
+end
+
+local choices = CreatureEvent("PlayerChoices")
+
+function choices.onExtendedOpcode(player, message, text)
+	if message ~= MESSAGE then
+		return
+	end
+	if text == "get" then
+		if not tooMuch(player, ASKING) then
+			sendAll(player)
+		end
+		return
+	end
+	local part, number, value = text:match("^put (%S+) (%d+) (.*)$")
+	if part then
+		answer(player, save(player, part, number, value))
+	end
+end
+
+choices:register()
+
+local login = CreatureEvent("PlayerChoicesLogin")
+
+function login.onLogin(player)
+	player:registerEvent("PlayerChoices")
+	return true
+end
+
+login:register()
+
+-- The Oracle or a promotion: the first hotkeys depend on the vocation, and 8.60 tells the client nothing about it
+ArdoraSetVocation = ArdoraSetVocation or Player.setVocation -- kept once, also when the scripts are loaded again
+function Player.setVocation(self, ...)
+	local result = ArdoraSetVocation(self, ...)
+	if listens(self) then
+		answer(self, "vocation " .. self:getVocation():getBaseId())
+	end
+	return result
+end
+
+-- 8.60 has no hungry icon. The client counts down by itself, so a meal is all it has to hear of
+ArdoraFeed = ArdoraFeed or Player.feed
+function Player.feed(self, ...)
+	local result = ArdoraFeed(self, ...)
+	if listens(self) then
+		sayFood(self)
+	end
+	return result
+end

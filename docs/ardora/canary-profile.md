@@ -92,6 +92,25 @@ Tested over 8.60 with item 35562, arrows (3447), bolts (3446) and the bow (3350)
 - Shops put bought arrows into the backpack, not into the quiver.
 - New paladins start with 50 arrows in it. 24 shops sell one for 400 gold, for example Galuna.
 
+## Hotkeys and other choices of a player
+
+The server keeps them for each character, so every device shows the same. Both directions use 0x32, then the byte 70, then a string (its length in 2 bytes). The client asks first; a client that never asks gets none of this. An older server doesn't answer at all.
+
+| Client sends | Server answers |
+|---|---|
+| `get` | `part <name> <number> <text>` for each part it has, then `food <seconds>`, then `end <vocation>` |
+| `put <name> <number> <text>` | `saved <name> <new number>` |
+| the same with a number that isn't the current one | nothing is saved: `part <name> <number> <text>` with what the server has; number 0 and no text means it has nothing |
+| the same with something it doesn't take | `refused <name> <why>`: `name`, `size`, `text` or `wait` |
+
+- After a `get`, `vocation <vocation>` comes whenever the vocation changes, until the next login. Vocation: 0 none, 1 sorcerer, 2 druid, 3 paladin, 4 knight, 9 monk. A promoted character has the same number as before.
+- After a `get`, `food <seconds>` comes after every meal too: how long the food still lasts. The client counts down by itself. In today's Tibia the hungry icon shows as long as the character can still eat something; here that is below 1200. One very big meal can give more than that. After a death the food is gone and no message comes: ask again with `get`.
+- Names: `hotkeys`, `preset1` to `preset5`, `phrases`, `markers1` to `markers4`, `fight`, `letters` (which messages to new players were read).
+- Number: 0 for a part that the server doesn't have yet, otherwise the last one it gave. It always grows and has 13 digits, too many for 32 bits.
+- Text: at most 3,500 bytes, only the ASCII characters from space to `~`. It may be empty.
+- In 10 seconds: at most 20 points. A `put` costs 1, a `get` 5. Too many `put`: `wait`. Too many `get`: no answer. The same two when the database can't be read; then the client keeps its copy and tries again later.
+- The choices reach the database when the whole server saves, every 15 minutes and at a normal stop. After a crash the number can be lower than the one the client knows. Then send the client's copy again, with the server's number.
+
 ## Corrected by the server
 
 After a new connection to a character that is still in the game, every container that is open is announced again (0x6E). Plain Canary keeps it open without a word, and the next press closes it.

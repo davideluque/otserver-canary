@@ -1,7 +1,7 @@
 -- Tells the read-only game API what happens (docs/ardora/api.md). Every report goes through metrics.addCounter, which
 -- appends a line to a file. Nothing here changes the game, and without the ARDORA_EVENTS folder nothing is written.
 local PLAYER_INTERVAL = 60 * 1000
-local PAUSE_INTERVAL = 1000
+local PAUSE_INTERVAL = 100 -- the shortest that addEvent knows; a pause can be up to this much longer than what is reported
 
 local function report(name, value, player, attributes)
 	attributes = attributes or {}
@@ -215,14 +215,18 @@ death:register()
 
 -- The longest time in which this did not run although it should have: the game was busy with something else.
 local lastRun, longestPause = nil, 0 -- counts from the first run: the start itself is no pause
-local pause = GlobalEvent("ArdoraEventsPause")
-function pause.onThink()
+local function look()
 	local now = systemTime()
 	longestPause = math.max(longestPause, now - (lastRun or now) - PAUSE_INTERVAL)
 	lastRun = now
+	addEvent(look, PAUSE_INTERVAL)
+end
+-- A timer of its own: a fast GlobalEvent would change when all the others run, because they share one.
+local pause = GlobalEvent("ArdoraEventsPause")
+function pause.onStartup()
+	addEvent(look, PAUSE_INTERVAL) -- the first look comes when the start is over
 	return true
 end
-pause:interval(PAUSE_INTERVAL)
 pause:register()
 
 local function readFile(path)

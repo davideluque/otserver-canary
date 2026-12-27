@@ -224,7 +224,7 @@ end
 -- A timer of its own: a fast GlobalEvent would change when all the others run, because they share one.
 local pause = GlobalEvent("ArdoraEventsPause")
 function pause.onStartup()
-	look()
+	addEvent(look, PAUSE_INTERVAL) -- the first look comes when the start is over
 	return true
 end
 pause:register()

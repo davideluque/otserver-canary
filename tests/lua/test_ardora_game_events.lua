@@ -97,6 +97,7 @@ assert(seen[#seen - 1].a.completed == "One|Two" and seen[#seen - 1].a.first == 0
 -- The longest pause of the last minute.
 callbacks.ArdoraEventsPause.onStartup()
 assert(beat <= 100, "a pause of a sixth of a second, like a save, must not fall between two looks")
+clock = clock + 11000; look() -- the start of the server is no pause
 clock = clock + beat; look()
 clock = clock + beat + 400; look()
 clock = clock + beat; look()

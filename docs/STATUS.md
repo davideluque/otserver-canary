@@ -54,6 +54,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | A refused attack names secure mode when that is the reason | `expert_pvp.cpp`, used in `combat.cpp` and `spells.cpp` | "You may not attack this player." looked as if fights were off (#92) |
 | A normal save shows players nothing and leaves the floor alone | `save_interval.lua`, one setting | A red warning every 15 minutes for a sixth of a second, and dropped loot was gone (#96) |
 | Hotkeys and other choices are kept for each character, and the client hears how long the food lasts | `player_choices.lua` | The same on every device, and a hungry icon (#69, #70) |
+| The daily restart is announced twice, in plain words | `global_server_save.lua` | A red countdown every minute. The bots listen for the words "Ardora restarts in" (#96) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

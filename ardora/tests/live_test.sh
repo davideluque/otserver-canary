@@ -33,6 +33,7 @@ python3 -m http.server 8099 --bind 127.0.0.1 --directory "$work/www" >/dev/null 
 
 step "install"
 free_swap() { awk '/^SwapTotal/{print $2}' /proc/meminfo; }; swap_before=$(free_swap)
+swaps() { swapon --show=NAME,SIZE --bytes --noheadings; cat /etc/fstab; }; swaps_before=$(swaps); echo half >/ardora.swap.part # as if an earlier run was interrupted
 # Into a file, not through a pipe: a started service would keep the pipe open
 bash "$work/ardora-$first/ardora/live/install.sh" >/tmp/install 2>&1 || { cat /tmp/install; fail "the installation"; }; cat /tmp/install
 expect "version" "$first" "$(running)"
@@ -64,28 +65,38 @@ expect "swappiness after a reboot" "vm.swappiness = 10" "$(cat /etc/sysctl.d/90-
 if systemd-detect-virt -cq; then
   echo "NOT CHECKED HERE: a container has no right to switch swap on or to set swappiness"
   expect "it says why there is no swap file" 1 "$(grep -c '^no swap file: this is a container' /tmp/install)"
-  expect "and leaves nothing half done" "" "$(ls /swapfile 2>/dev/null; grep '^/swapfile ' /etc/fstab || true)"
+  expect "and leaves nothing half done" "" "$(ls /ardora.swap* 2>/dev/null; grep '^/ardora.swap' /etc/fstab || true)"
 else
   expect "swappiness now" 10 "$(cat /proc/sys/vm/swappiness)"
-  if [ "$swap_before" != 0 ]; then expect "it says why there is no new swap file" 1 "$(grep -c '^no new swap file: this machine has' /tmp/install)"
+  if [ "$swap_before" != 0 ]; then
+    expect "it says why there is no new swap file" 1 "$(grep -c '^no new swap file: this machine has' /tmp/install)"
+    expect "the machine's own swap is as before" "$swaps_before" "$(swaps)"; expect "and no other file" "" "$(ls /ardora.swap* 2>/dev/null)"
   else
-    expect "swap file" "/swapfile 2147479552" "$(swapon --show=NAME,SIZE --bytes --noheadings | xargs)"
-    expect "only root reads it" "600 root" "$(stat -c '%a %U' /swapfile)"
-    expect "swap file after a reboot" 1 "$(grep -c '^/swapfile none swap sw 0 0$' /etc/fstab)"
+    expect "swap file" "/ardora.swap $((2147483648 - $(getconf PAGESIZE)))" "$(swapon --show=NAME,SIZE --bytes --noheadings | xargs)"
+    expect "only root reads it" "600 root" "$(stat -c '%a %U' /ardora.swap)"
+    expect "swap file after a reboot" 1 "$(grep -c '^/ardora.swap none swap sw 0 0$' /etc/fstab)"
+    expect "and no half file" "" "$(ls /ardora.swap.part 2>/dev/null)"
   fi
 fi
-state() { cat /etc/systemd/system/ardora* /etc/systemd/system/mariadb.service.d/* /etc/mysql/mariadb.conf.d/90-ardora.cnf /etc/sysctl.d/90-ardora.conf /etc/fstab /etc/ardora/* | md5sum; free_swap; for unit in mariadb ardora ardora-api ardora-signup; do echo "$unit $(systemctl show -P MainPID $unit)"; done; }
-before=$(state); bash "$work/ardora-$first/ardora/live/install.sh" >/tmp/install 2>&1 || { cat /tmp/install; fail "installing again"; }
+state() { cat /etc/systemd/system/ardora* /etc/systemd/system/mariadb.service.d/* /etc/mysql/mariadb.conf.d/90-ardora.cnf /etc/sysctl.d/90-ardora.conf /etc/fstab /etc/ardora/* | md5sum; free_swap; ls /var/backups/ardora
+  for unit in mariadb ardora ardora-api ardora-signup; do pid=$(systemctl show -P MainPID $unit); echo "$unit, process $pid, order $(cat "/proc/$pid/oom_score_adj")"; done; }
+before=$(state)
+[ $systemd = no ] || choom -n 0 -p "$(systemctl show -P MainPID mariadb)" # as if an earlier run was interrupted: the next one must repair it, without a restart
+bash "$work/ardora-$first/ardora/live/install.sh" >/tmp/install 2>&1 || { cat /tmp/install; fail "installing again"; }
 expect "installing again changes nothing and restarts nothing" "$before" "$(state)"
 
 step "a warning before the memory runs out" # with invented numbers; the last word says if this is a machine or a container
-mkdir /tmp/machine /tmp/container; printf '#!/bin/sh\nexit 1\n' >/tmp/machine/systemd-detect-virt; printf '#!/bin/sh\nexit 0\n' >/tmp/container/systemd-detect-virt; chmod 755 /tmp/{machine,container}/systemd-detect-virt
-warns() { printf 'MemTotal: 4000000 kB\nMemAvailable: %s kB\nSwapTotal: %s kB\n' "$(($1 * 1024))" "$2" >/tmp/meminfo; PATH=/tmp/$3:$PATH ARDORA_MEMINFO=/tmp/meminfo ardora problems; }
+mkdir /tmp/machine /tmp/container /tmp/nolimit; printf '#!/bin/sh\nexit 1\n' >/tmp/machine/systemd-detect-virt; printf '#!/bin/sh\nexit 0\n' >/tmp/container/systemd-detect-virt; chmod 755 /tmp/{machine,container}/systemd-detect-virt
+printf '#!/bin/sh\ncase "$*" in *MemoryMax*) echo infinity ;; *) exec %s "$@" ;; esac\n' "$(type -P systemctl)" >/tmp/nolimit/systemctl; chmod 755 /tmp/nolimit/systemctl
+warns() { printf 'MemTotal: 4000000 kB\nMemAvailable: %s kB\nSwapTotal: %s kB\n%s\n' "$(($1 * 1024))" "$2" "${4:+RssAnon: $((${4:-0} * 1024)) kB}" >/tmp/meminfo; PATH=/tmp/$3:$PATH ARDORA_MEMINFO=/tmp/meminfo ardora problems; }
 expect "500 MB left" "" "$(warns 500 2097148 machine)"
 expect "499 MB left" "ARDORA: less than 500 MB of memory available. Who uses it: sudo systemd-cgtop -m" "$(warns 499 2097148 machine)"
 expect "no swap on a machine" "ARDORA: no swap file. This makes it: sudo bash /srv/ardora/current/ardora/live/install.sh" "$(warns 500 0 machine)"
 expect "no swap in a container" "" "$(warns 500 0 container)"
-expect "with the real numbers" "" "$(ardora problems)"
+expect "the game at 2249 of 2500 MB" "" "$(warns 500 2097148 machine 2249)"
+expect "the game at 2250 of 2500 MB" 1 "$(warns 500 2097148 machine 2250 | grep -c 'the game uses 2250 of the 2500 MB')"
+expect "the game without a limit" "" "$(PATH=/tmp/nolimit:$PATH warns 500 2097148 machine 2250)"
+expect "with the real numbers" "" "$(ardora problems | grep -v 'MB of memory available' || true)" # this machine may really be low
 
 step "an account, playing, saving"
 ardora new-account anna <<<"Lamp-river-42"; ardora new-character anna "Anna Bell" female
@@ -141,7 +152,7 @@ systemctl stop ardora; one "SET FOREIGN_KEY_CHECKS=0; DROP TABLE players"; ardor
 expect "what was left is kept" 1 "$(gunzip -c /var/backups/ardora/damaged-*.gz | grep -c "INSERT INTO .accounts.")"; rm /var/backups/ardora/damaged-*.gz
 
 step "a failed backup is noticed"
-seen() { run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA || true; } # what the owner sees at login
+seen() { run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA | grep -v 'MB of memory available' || true; } # what the owner sees at login; that one has its own test
 expect "at login when all is well" "" "$(seen)"
 mv /usr/bin/mariadb-dump /usr/bin/mariadb-dump.away; refused "a daily backup that cannot work" "failed" systemctl start ardora-backup; mv /usr/bin/mariadb-dump.away /usr/bin/mariadb-dump
 expect "at login after that" 1 "$(seen | grep -c 'daily backup FAILED')"

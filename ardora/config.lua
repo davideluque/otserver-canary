@@ -57,6 +57,9 @@ saveIntervalType = "minute"
 saveIntervalTime = 15
 toggleSaveIntervalCleanMap = false
 
+-- Nobody loses a house because they were away for a while. Canary takes it after 30 days.
+houseLoseAfterInactivity = 0
+
 -- Nothing is fetched from or sent to the internet.
 toggleDownloadMap = false
 generateLuaApiDocs = false

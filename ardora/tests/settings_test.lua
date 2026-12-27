@@ -28,6 +28,7 @@ equal("expert-pvp", worldType, "open PvP as in today's Tibia")
 for _, off in ipairs({ "preySystemEnabled", "taskHuntingSystemEnabled", "wheelSystemEnabled", "toggleLearnSpells", "boostedBossSlot", "loyaltyEnabled", "toggleDownloadMap", "toggleSaveIntervalCleanMap" }) do
 	equal(false, _G[off], off)
 end
+equal(0, houseLoseAfterInactivity, "nobody loses a house by being away")
 equal(0, boostedBossLootBonus, "extra loot from the boosted boss")
 equal(1, boostedBossKillBonus, "a kill of the boosted boss counts once")
 equal(0, forgeInfluencedLimit, "forge, influenced monsters")

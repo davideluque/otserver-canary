@@ -93,12 +93,13 @@ sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
 Then from another computer, not on this machine:
 
 ```sh
-for port in 7171 7172 7180 7190 7393 3306; do nc -vz -w 5 SERVER_IP $port; done
+for port in 7171 7172 7173 7174 7175 7180 7190 7393 8091 8621 3306; do nc -vz -w 5 SERVER_IP $port; done
+curl -s -o /dev/null -w '%{http_code}\n' https://game.example/game
 curl -s -o /dev/null -w '%{http_code}\n' https://game.example/v1/players
 curl -s -o /dev/null -w '%{http_code}\n' -u NAME https://game.example/v1/players
 ```
 
-**You should see** six times a failure or a timeout, then `401`, and after the password `404`. Take the machine's address in the first line, not the name: with Cloudflare in front, the name would only test Cloudflare. In the last, `NAME` is the site's user, and it asks for the site's password. That address is the game's read-only API on port 7180: it knows where everybody is, so it must answer nobody outside. If either shows `200`, stop: `sudo systemctl stop nginx`.
+**You should see** eleven times a failure or a timeout, then twice `401`, and after the password `404`. The first `401` is the way to the game: nobody gets there without the site's password. Take the machine's address in the first line, not the name: with Cloudflare in front, the name would only test Cloudflare. In the last line, `NAME` is the site's user, and it asks for the site's password. `/v1/players` is the game's read-only API on port 7180: it knows where everybody is, so it must answer nobody outside. If an answer differs, stop: `sudo systemctl stop nginx`.
 
 ## 4. Try it with the empty world
 

@@ -5037,12 +5037,99 @@ std::shared_ptr<Cylinder> Player::queryDestination(int32_t &index, const std::sh
 
 	std::shared_ptr<Cylinder> subCylinder = std::dynamic_pointer_cast<Cylinder>(destThing);
 	if (subCylinder) {
+		const auto &backpack = index == CONST_SLOT_BACKPACK && item ? subCylinder->getContainer() : nullptr;
 		index = INDEX_WHEREEVER;
 		destItem = nullptr;
+		if (backpack) {
+			if (const auto &bag = findBackpackSpace(backpack, item, index, destItem, flags)) {
+				return bag;
+			}
+		}
 		return subCylinder;
 	} else {
 		return thisPlayer;
 	}
+}
+
+std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Container> &backpack, const std::shared_ptr<Item> &item, int32_t &index, std::shared_ptr<Item> &destItem, uint32_t flags) const {
+	const auto &source = item->getParent();
+	if (source.get() != this && item->getTopParent().get() == this) {
+		return nullptr; // it already lies in a container of the player
+	}
+
+	// Game::checkMoveItemToCylinder keeps store items out of bags, but it sees only the player as the target
+	const auto &itemContainer = item->getContainer();
+	if (item->isStoreItem() || (itemContainer && std::ranges::any_of(itemContainer->getItems(true), [](const auto &content) { return content->isStoreItem(); }))) {
+		return nullptr;
+	}
+
+	// a new item has no source where a rest could stay, and Game::internalAddItem may lose it or put it into a hand
+	const bool isNew = !source || source == VirtualCylinder::virtualCylinder;
+	const bool autoStack = item->isStackable() && !isNew && !hasBitSet(FLAG_IGNOREAUTOSTACK, flags);
+
+	const auto accepts = [&](const std::shared_ptr<Container> &container, int32_t place) {
+		const ReturnValue ret = container->queryAdd(place, item, item->getItemCount(), flags);
+		// Game::internalMoveItem asks again and then says "too heavy" instead of "no room"
+		return ret == RETURNVALUE_NOERROR || ret == RETURNVALUE_NOTENOUGHCAPACITY;
+	};
+
+	if (accepts(backpack, INDEX_WHEREEVER)) {
+		return nullptr; // what is put onto a container goes into that container, as long as it has a free place
+	}
+
+	std::shared_ptr<Container> freeBag;
+	std::shared_ptr<Container> partBag;
+	std::shared_ptr<Item> partPile;
+	int32_t partIndex = 0;
+
+	std::vector<std::shared_ptr<Container>> containers { backpack };
+	for (size_t i = 0; i < containers.size(); ++i) {
+		const auto container = containers[i]; // a copy, because the list grows
+		// the gold pouch and the store inbox have pages and rules of their own
+		if (container == tradeItem || container->hasPagination()) {
+			continue;
+		}
+
+		const bool hasFreePlace = accepts(container, INDEX_WHEREEVER);
+		bool hasTradedPile = false;
+		int32_t n = 0;
+		for (const auto &listItem : container->getItemList()) {
+			if (const auto &subContainer = listItem->getContainer()) {
+				containers.push_back(subContainer);
+			} else if (item->isStackable() && listItem->equals(item) && listItem->getItemCount() < listItem->getStackSize()) {
+				if (listItem == tradeItem) {
+					hasTradedPile = true;
+				} else if (autoStack && accepts(container, n)) {
+					if (hasFreePlace || listItem->getItemCount() + item->getItemCount() <= listItem->getStackSize()) {
+						index = n;
+						destItem = listItem;
+						return container;
+					}
+					if (!partBag) {
+						partBag = container;
+						partPile = listItem;
+						partIndex = n;
+					}
+				}
+			}
+			++n;
+		}
+
+		// Container::queryDestination would put it on the traded pile
+		if (!freeBag && hasFreePlace && !hasTradedPile) {
+			freeBag = container;
+		}
+	}
+
+	if (freeBag) {
+		return freeBag; // the index stays INDEX_WHEREEVER
+	}
+
+	if (partBag) {
+		index = partIndex;
+		destItem = partPile;
+	}
+	return partBag;
 }
 
 void Player::addThing(int32_t index, const std::shared_ptr<Thing> &thing) {

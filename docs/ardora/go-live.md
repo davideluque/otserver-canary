@@ -320,6 +320,13 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 - The bots, installed by their own guide next to it: 20 accounts, 3 bots in the game, a restart and an update under them, backup, restore and removal.
 - An update, going back, a package with a wrong checksum (refused), and a version that does not start (it went back by itself).
 
+Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a copy of the server for 8 hours, on average 11 of them in the game:
+
+- No crash. The game used at most 1.7 GB of memory, and that was still growing by about 20 MB an hour at the end. The daily restart starts it over. The database used 143 MB.
+- 4 to 8 % of one processor core on average, 12 % at most.
+- A save every 15 minutes stops the game for about 160 ms, 270 ms at most.
+- A restart takes 21 seconds.
+
 **Only the launch day proves these,** because no machine here can show them. Each has its check in the step named here:
 
 - **The kind of processor and the real systemd,** if the new machine is x86: the first real one is the one you rent. Steps 1 and 4.

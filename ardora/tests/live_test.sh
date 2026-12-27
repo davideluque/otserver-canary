@@ -32,7 +32,9 @@ export ARDORA_PACKAGES=http://127.0.0.1:8099
 python3 -m http.server 8099 --bind 127.0.0.1 --directory "$work/www" >/dev/null 2>&1 & web=$!; trap 'kill $web' EXIT
 
 step "install"
-bash "$work/ardora-$first/ardora/live/install.sh"
+free_swap() { awk '/^SwapTotal/{print $2}' /proc/meminfo; }; swap_before=$(free_swap)
+# Into a file, not through a pipe: a started service would keep the pipe open
+bash "$work/ardora-$first/ardora/live/install.sh" >/tmp/install 2>&1 || { cat /tmp/install; fail "the installation"; }; cat /tmp/install
 expect "version" "$first" "$(running)"
 for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do expect "$unit after a reboot" enabled "$(systemctl is-enabled $unit)"; done
 # Asked as each program's own user: in a container, root may not see whose port it is
@@ -44,6 +46,46 @@ expect "port of the account service" "127.0.0.1:7190" "$(awk '/pid='"$(systemctl
 for pair in ardora:tibia ardora-api:ardora_api ardora-signup:ardora_signup; do
   expect "user of ${pair%:*}" "${pair#*:}" "$(ps -o user:20= -p "$(systemctl show -P MainPID "${pair%:*}")" | xargs)"
 done
+
+step "limits and order for the memory"
+systemd=yes; [ "$(ps -o comm= -p 1)" = systemd ] || { systemd=no; echo "NOT CHECKED HERE: no systemd runs in this container. The next lines read the installed files, nothing puts the limits and the order in force"; }
+while read -r unit most swap order; do
+  for pair in MemoryMax:$most MemorySwapMax:$swap OOMScoreAdjust:$order; do expect "$unit, ${pair%:*}" "${pair#*:}" "$(systemctl show -P "${pair%:*}" "$unit")"; done
+  [ $systemd = yes ] || continue
+  pid=$(systemctl show -P MainPID "$unit"); group=/sys/fs/cgroup$(cut -d: -f3 "/proc/$pid/cgroup")
+  expect "$unit, in force" "${most/infinity/max} ${swap/infinity/max} $order" "$(cat "$group/memory.max" "$group/memory.swap.max" "/proc/$pid/oom_score_adj" | xargs)"
+done <<'L'
+ardora 2621440000 0 -500
+ardora-api 268435456 0 200
+ardora-signup 134217728 0 200
+mariadb infinity infinity -800
+L
+expect "swappiness after a reboot" "vm.swappiness = 10" "$(cat /etc/sysctl.d/90-ardora.conf)"
+if systemd-detect-virt -cq; then
+  echo "NOT CHECKED HERE: a container has no right to switch swap on or to set swappiness"
+  expect "it says why there is no swap file" 1 "$(grep -c '^no swap file: this is a container' /tmp/install)"
+  expect "and leaves nothing half done" "" "$(ls /swapfile 2>/dev/null; grep '^/swapfile ' /etc/fstab || true)"
+else
+  expect "swappiness now" 10 "$(cat /proc/sys/vm/swappiness)"
+  if [ "$swap_before" != 0 ]; then expect "it says why there is no new swap file" 1 "$(grep -c '^no new swap file: this machine has' /tmp/install)"
+  else
+    expect "swap file" "/swapfile 2147479552" "$(swapon --show=NAME,SIZE --bytes --noheadings | xargs)"
+    expect "only root reads it" "600 root" "$(stat -c '%a %U' /swapfile)"
+    expect "swap file after a reboot" 1 "$(grep -c '^/swapfile none swap sw 0 0$' /etc/fstab)"
+  fi
+fi
+state() { cat /etc/systemd/system/ardora* /etc/systemd/system/mariadb.service.d/* /etc/mysql/mariadb.conf.d/90-ardora.cnf /etc/sysctl.d/90-ardora.conf /etc/fstab /etc/ardora/* | md5sum; free_swap; for unit in mariadb ardora ardora-api ardora-signup; do echo "$unit $(systemctl show -P MainPID $unit)"; done; }
+before=$(state); bash "$work/ardora-$first/ardora/live/install.sh" >/tmp/install 2>&1 || { cat /tmp/install; fail "installing again"; }
+expect "installing again changes nothing and restarts nothing" "$before" "$(state)"
+
+step "a warning before the memory runs out" # with invented numbers; the last word says if this is a machine or a container
+mkdir /tmp/machine /tmp/container; printf '#!/bin/sh\nexit 1\n' >/tmp/machine/systemd-detect-virt; printf '#!/bin/sh\nexit 0\n' >/tmp/container/systemd-detect-virt; chmod 755 /tmp/{machine,container}/systemd-detect-virt
+warns() { printf 'MemTotal: 4000000 kB\nMemAvailable: %s kB\nSwapTotal: %s kB\n' "$(($1 * 1024))" "$2" >/tmp/meminfo; PATH=/tmp/$3:$PATH ARDORA_MEMINFO=/tmp/meminfo ardora problems; }
+expect "500 MB left" "" "$(warns 500 2097148 machine)"
+expect "499 MB left" "ARDORA: less than 500 MB of memory available. Who uses it: sudo systemd-cgtop -m" "$(warns 499 2097148 machine)"
+expect "no swap on a machine" "ARDORA: no swap file. This makes it: sudo bash /srv/ardora/current/ardora/live/install.sh" "$(warns 500 0 machine)"
+expect "no swap in a container" "" "$(warns 500 0 container)"
+expect "with the real numbers" "" "$(ardora problems)"
 
 step "an account, playing, saving"
 ardora new-account anna <<<"Lamp-river-42"; ardora new-character anna "Anna Bell" female

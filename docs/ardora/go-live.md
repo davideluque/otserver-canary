@@ -153,6 +153,14 @@ Only if you want to keep them, and only when step 4 went well. Otherwise go to "
 
 **It replaces all accounts on the new machine.** It names them and asks first. At this point that is only `trytest`, so type `yes`.
 
+**First, see if the old machine can reach the new one,** before anything is stopped. On the old machine:
+
+```sh
+ssh ubuntu@SERVER_IP echo it works
+```
+
+Answer `yes` if it asks whether you know this machine. **You should see** `it works`. If you see `Permission denied (publickey)`, the old machine has no key for the new one. That is no problem: you then copy the folder through your own computer, as below.
+
 If bots play on the old machine, stop them first and wait until they are logged out, so that their memory and their characters fit together.
 
 On the old machine, in the server's folder and with nobody in the game. It stops the game there and writes three files: the database, a list of what is in it, and the dashboard's history.
@@ -161,7 +169,19 @@ On the old machine, in the server's folder and with nobody in the game. It stops
 ardora/server.sh move-out ~/move
 ```
 
-Copy that folder to the new machine. It holds all accounts, so send it only over `ssh`, for example `scp -r ~/move ubuntu@SERVER_IP:`. Then on the new machine:
+Copy that folder to the new machine. It holds all accounts, so send it only over `ssh`. If the login above worked, on the old machine:
+
+```sh
+scp -r ~/move ubuntu@SERVER_IP:
+```
+
+If it did not, on your own computer, which can log in to both. `-3` sends the files through it and keeps no copy there. `USER@OLD_MACHINE` is your login on the old machine:
+
+```sh
+scp -3 -r USER@OLD_MACHINE:move ubuntu@SERVER_IP:
+```
+
+Then on the new machine:
 
 ```sh
 sudo ardora move-in ~/move

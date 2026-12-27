@@ -91,7 +91,9 @@ try_out() { # a backup, in the database ardora_try that nothing else uses
 }
 put_back() { # tries the backup in a database of its own first; the caller has saved the current one
   try_out "$1"
-  mariadb -e "DROP DATABASE ardora_try; DROP DATABASE ardora" && mariadb <$root/current/ardora/live/database.sql && gunzip -c "$1" | mariadb ardora || stop "putting the backup back failed half way. The state from before is in $saved: sudo ardora restore $saved"
+  mariadb -e "DROP DATABASE ardora_try; DROP DATABASE IF EXISTS ardora" && mariadb <$root/current/ardora/live/database.sql && gunzip -c "$1" | mariadb ardora || stop "putting the backup back failed half way. The state from before is in $saved: sudo ardora restore $saved"
+  # From now on the newest backup is this world again, not the one that was just replaced
+  (umask 077; cp "$1" "$backups/restored-$(date -u +%Y%m%dT%H%M%SZ).sql.gz") || echo "make a backup soon: sudo ardora backup"
 }
 pace() { # /etc/ardora/pace.lua belongs to you: an update replaces it only if you never changed it
   local mine=/etc/ardora/pace.lua new=$root/releases/$1/ardora/pace.lua old=$root/current/ardora/pace.lua lacks
@@ -174,13 +176,14 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       (umask 077; mariadb-dump --force ardora 2>/dev/null | gzip >"$left") || true; echo "the database here is damaged. What is left of it: $left"
     fi
     put_back "$file"; systemctl restart ardora-api
-    # From now on the newest backup is this world again, not the one that was just replaced
-    (umask 077; cp "$file" "$backups/restored-$(date -u +%Y%m%dT%H%M%SZ).sql.gz") || echo "make a backup soon: sudo ardora backup"
+    [ ! -e $root/before-update ] || echo "restored=$(basename "$file")" >>$root/before-update # go-back must know
     if [ "${2:-}" = stopped ]; then [ -n "${moving:-}" ] || echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
   move-in)
     folder=$(realpath -e -- "${1:?folder}"); for file in move.sql.gz move.txt history.sqlite; do [ -s "$folder/$file" ] || stop "$folder does not hold $file"; done
     whole "$folder/move.sql.gz" || stop "$folder/move.sql.gz is not complete. Nothing was changed"
-    here=$(mariadb -N ardora -e "SELECT IFNULL(GROUP_CONCAT(name ORDER BY id SEPARATOR ', '),'') FROM accounts") || stop "the database does not answer"
+    # No database or no such table: nobody is here. No answer at all is something else
+    here=$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ardora' AND table_name='accounts'") || stop "the database does not answer"
+    if [ "$here" = 0 ]; then here=''; else here=$(mariadb -N ardora -e "SELECT IFNULL(GROUP_CONCAT(name ORDER BY id SEPARATOR ', '),'') FROM accounts") || stop "the accounts here cannot be read. Nothing was changed"; fi
     if [ -n "$here" ]; then
       echo "These accounts are on this machine now and would be replaced, with their characters: $here"; echo -n "Type 'yes' to go on: "
       read -r answer || true; [ "$answer" = yes ] || stop "nothing was changed"
@@ -198,7 +201,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       exit 1
     fi
     database=ardora_try people lock-all; dump moved ardora_try; clean=$saved; mariadb -e "DROP DATABASE ardora_try"; exec 9>&-
-    moving=yes bash "$0" restore "$clean" stopped; systemctl stop ardora-api
+    moving=yes bash "$0" restore "$clean" stopped; rm -f $root/before-update; systemctl stop ardora-api # go-back must not offer the world from before
     if python3 -I $root/current/ardora/scripts/history.py put "$folder/history.sqlite" /var/lib/ardora-api/api.sqlite /var/lib/ardora/events; then chown -R ardora_api: /var/lib/ardora-api
     else echo "Only the dashboard's history did not come along. Everything in the game did."; fi
     systemctl start ardora-api; start_game; start_signup
@@ -239,12 +242,15 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     # keep the running version and the one before
     find $root/releases -mindepth 1 -maxdepth 1 ! -name "$version" ! -name "$old" -exec rm -rf {} + ;;
   go-back)
-    [ -e $root/before-update ] || stop "there was no update yet"
-    old='' file='' db=''; while IFS='=' read -r key value; do case $key in old) old=$value ;; file) file=$value ;; db) db=$value ;; esac; done <$root/before-update
+    [ -e $root/before-update ] || stop "there is no update to take back"
+    old='' file='' db='' restored=''; while IFS='=' read -r key value; do case $key in old) old=$value ;; file) file=$value ;; db) db=$value ;; restored) restored=$value ;; esac; done <$root/before-update
     [ -d "$root/releases/$old" ] || stop "version $old is no longer here"
     alone; now=$(db_version) || now=unknown
-    if [ "$now" != "$db" ] && [ "${1:-}" != --lose-new-data ]; then
-      stop "the update also changed the database. Going back needs the backup from before it, and loses what was played since. If you want that: sudo ardora go-back --lose-new-data"
+    older="the world from before the update ($(basename "$file"))"; [ -z "$restored" ] || older="$older, NOT the backup you put back after it ($restored)"
+    if [ "${1:-}" = --lose-new-data ]; then
+      if [ -n "$restored" ]; then echo "This puts back $older."; echo -n "Type 'yes' to go on: "; read -r answer || true; [ "$answer" = yes ] || stop "nothing was changed"; fi
+    elif [ "$now" != "$db" ]; then
+      stop "the update also changed the database. Going back puts back $older, and loses what was played since. If you want that: sudo ardora go-back --lose-new-data"
     fi
     systemctl stop ardora ardora-signup; dump before-go-back; echo "saved the current state: $saved"
     [ "${1:-}" != --lose-new-data ] || put_back "$file"

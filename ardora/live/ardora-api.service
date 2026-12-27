@@ -16,6 +16,7 @@ Restart=always
 RestartSec=5
 Nice=15
 MemoryMax=256M
+OOMScoreAdjust=200
 TasksMax=64
 NoNewPrivileges=yes
 CapabilityBoundingSet=

@@ -34,6 +34,8 @@ Any provider will do. This is what it must have:
 | Address | its own public IPv4 address | on the provider's page |
 | Place | near most of the players: the way there decides how fast the game feels | `ping` from your own computer |
 
+**When memory runs out,** the services protect each other. Each one but the database has a limit; one that wants more is ended and started again, alone. If Linux itself has to end something, it takes the bots and the dashboard first and the database last. The installation also makes a swap file of 2 GB for short peaks. The game never uses it. Build nothing on this machine: it takes more memory than all the rest together.
+
 **The only difference between the two kinds of processor** is the package you download: `uname -m` says `x86_64` (Intel and AMD) or `aarch64` (ARM). The commands below choose the right file by themselves; only its SHA256 you take from the matching line.
 
 **Before you pay,** look for four things: the price for a single month after any first offer, tax, whether the IPv4 address and the traffic are included, and that you can cancel every month.

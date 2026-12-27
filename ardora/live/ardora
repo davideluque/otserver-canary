@@ -150,7 +150,9 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       last=$copy_key; [ ! -e $backups/last-copy ] || last=$backups/last-copy
       [ "$(hours $last)" -lt 72 ] || echo "ARDORA: no other computer has fetched a backup for $(hours $last) hours"
     fi
-    [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk" ;;
+    [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk"
+    [ "$(awk '/^MemAvailable/{print int($2/1024)}' /proc/meminfo)" -ge 500 ] || echo "ARDORA: less than 500 MB of memory available: systemctl status shows what each service uses"
+    [ "$(awk '/^SwapTotal/{print $2}' /proc/meminfo)" -gt 0 ] || systemd-detect-virt -cq || echo "ARDORA: no swap file, see step 1 of the guide" ;;
   restore)
     file=${1:?which backup? See: sudo ardora backups}; [ -e "$file" ] || file=$backups/$file # the name alone is enough
     file=$(realpath -e -- "$file"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"

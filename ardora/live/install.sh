@@ -10,7 +10,7 @@ stop() { echo "STOPPED: $*" >&2; exit 1; }
 . /etc/os-release; [ "$ID $VERSION_ID" = "ubuntu 24.04" ] || stop "this package is for Ubuntu 24.04, here is $PRETTY_NAME"
 built_for=$(bash "$here/ardora/live/built-for.sh" "$here/canary")
 [ "$(uname -m)" = "$built_for" ] || stop "this package is for $built_for, this machine is $(uname -m): take the other package"
-[ "$(df --output=avail -k / | tail -1)" -gt 5000000 ] || stop "less than 5 GB free"
+[ "$(df --output=avail -k / | tail -1)" -gt 7000000 ] || stop "less than 7 GB free"
 
 say "1/6 Database program and Python"
 if command -v mariadb >/dev/null && [ ! -e /etc/ardora/server.lua ]; then
@@ -19,8 +19,17 @@ if command -v mariadb >/dev/null && [ ! -e /etc/ardora/server.lua ]; then
 fi
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q mariadb-server python3 python3-pymysql curl >/dev/null
 printf '# Ardora: only programs on this machine, through a file, never through the network.\n[mariadbd]\nskip-networking\n' >/etc/mysql/mariadb.conf.d/90-ardora.cnf
-systemctl enable -q mariadb; systemctl restart mariadb
+install -d /etc/systemd/system/mariadb.service.d # the last one to be ended if memory runs out
+printf '[Service]\nOOMScoreAdjust=-800\n' >/etc/systemd/system/mariadb.service.d/90-ardora.conf
+systemctl daemon-reload; systemctl enable -q mariadb; systemctl restart mariadb
 [ "$(mariadb -N -e 'SELECT @@skip_networking')" = 1 ] || stop "the database still listens on the network"
+
+# 2 GB on the disk for short peaks, used only when needed. Never by the game: its service says so. A container has no swap of its own.
+if [ "$(awk '/^SwapTotal/{print $2}' /proc/meminfo)" = 0 ] && ! systemd-detect-virt -cq; then
+  rm -f /swapfile; (umask 077; dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none); mkswap /swapfile >/dev/null; swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+  echo 'vm.swappiness = 10' >/etc/sysctl.d/90-ardora.conf; sysctl -q -p /etc/sysctl.d/90-ardora.conf
+fi
 
 say "2/6 Users without a login and without rights"
 id tibia >/dev/null 2>&1 || useradd --system --home-dir /srv/tibia --shell /usr/sbin/nologin tibia

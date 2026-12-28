@@ -2,11 +2,11 @@
 
 For the owner of the server: step by step, from an empty machine to a friend who plays from their own computer. You run these steps; nothing here starts by itself before you do.
 
-You work as `ubuntu`, a user with `sudo`. Every step says what it does and what you should see. **If you see something else, stop there.** Nothing after it is needed to stay safe.
+You work as `ubuntu`, a user with `sudo`: `ssh ubuntu@SERVER_IP` on your own computer opens the new machine, `exit` leaves it. Commands are typed there, unless the text says another machine. Every step says what it does and what you should see. **If you see something else, stop there.** Nothing after it is needed to stay safe.
 
 **The order keeps you safe:** the new machine is tried with an empty world first, and your characters move only when it works. Until then nothing can be lost: the old world still runs.
 
-In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each kind of processor, each with its own SHA256.
+In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`; `VERSION` is what comes after `live-`, such as `2026.12.25-1`. There is one package for each kind of processor, each with its own SHA256. If your package is not on that page, because it was built for you on another machine, you get it as a file, together with its version and SHA256.
 
 | Part | What runs | Its own user | Reachable from outside |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Any provider will do. This is what it must have:
 
 ## Before you start
 
-- Two names (domains) that point to the machine: one for the game, one for the dashboard. Check: `getent hosts game.example` shows the machine's address.
+- Two names (domains) that point to the machine: one for the game, one for the dashboard. Check: `getent hosts game.example` shows the machine's address. With Cloudflare in front it shows Cloudflare's; then look into the settings of your domain there.
 - **Is something else on this machine?** `ls /etc/nginx/sites-enabled /etc/nginx/conf.d` lists sites that go online as soon as nginx starts. "No such file or directory" is good: nothing is there. Otherwise remove the links of those that should stay offline: `sudo rm /etc/nginx/sites-enabled/NAME` (this removes only the link).
 
 **One decision is yours: the protection level.** Below it, players can neither attack players nor be attacked by them.
@@ -65,9 +65,22 @@ You can change it at any time (step 6).
 
 **What it does:** downloads the package, checks that it is the right file, and installs the database, the game and the API. The database is empty and new. It takes some minutes.
 
+**Get the package.** From the releases page, on the new machine:
+
 ```sh
 cd ~ && curl -fLO https://github.com/davideluque/otserver-canary/releases/download/live-VERSION/ardora-VERSION-$(uname -m).tar.gz
-echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardora-VERSION-$(uname -m).tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
+```
+
+**Or, if you got it as a file,** on your own computer, which can log in to both machines (`USER@OLD_MACHINE` is your login on the one that has the file, `FOLDER` its folder there). For an ARM machine the name ends in `aarch64`:
+
+```sh
+scp -3 "USER@OLD_MACHINE:FOLDER/ardora-VERSION-x86_64.tar.gz" ubuntu@SERVER_IP:
+```
+
+**Then check and install it,** on the new machine:
+
+```sh
+cd ~ && echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardora-VERSION-$(uname -m).tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
 ```
 
 **You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup` and `ardora-backup.timer` are `active`.
@@ -98,7 +111,7 @@ sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
 
 **You should see** only ports 22, 80 and 443. The dashboard and the bots add nothing to it later. If any of 7171 to 7175, 7180, 7190, 7393, 8091, 8621 or 3306 is in this list, switch all of it off: `sudo systemctl stop nginx ardora ardora-api ardora-signup mariadb`. A reboot would start it again.
 
-Then from another computer, not on this machine:
+Then from another computer, not on this machine. In the last line, `NAME` is the site's user, and it asks for the site's password:
 
 ```sh
 for port in 7171 7172 7173 7174 7175 7180 7190 7393 8091 8621 3306; do nc -vz -w 5 SERVER_IP $port; done
@@ -108,7 +121,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://game.example/v1/players
 curl -s -o /dev/null -w '%{http_code}\n' -u NAME https://game.example/v1/players
 ```
 
-**You should see** eleven times a failure or a timeout, then `401`, `404`, `401`, and after the password `404`. The first `401` is the way to the game: nobody gets there without the site's password. The `404` after it is the TV's own way in: without its secret address it opens nothing. Keep that address to yourself, and take it out of any log you pass on. Take the machine's address in the first line, not the name: with Cloudflare in front, the name would only test Cloudflare. In the last line, `NAME` is the site's user, and it asks for the site's password. `/v1/players` is the game's read-only API on port 7180: it knows where everybody is, so it must answer nobody outside. If an answer differs, stop: `sudo systemctl stop nginx`.
+**You should see** eleven times a failure or a timeout, then `401`, `404`, `401`, and after the password `404`. The first `401` is the way to the game: nobody gets there without the site's password. The `404` after it is the TV's own way in: without its secret address it opens nothing. Keep that address to yourself, and take it out of any log you pass on. Take the machine's address in the first line, not the name: with Cloudflare in front, the name would only test Cloudflare. `/v1/players` is the game's read-only API on port 7180: it knows where everybody is, so it must answer nobody outside. If an answer differs, stop, on the new machine: `sudo systemctl stop nginx`.
 
 ## 4. Try it with the empty world
 
@@ -122,7 +135,7 @@ sudo ardora new-character trytest "Try Test" male
 ```
 
 1. **Play:** log in at `https://game.example/`, walk around, open the backpack, log out.
-2. **Go back in time:** make a backup, then a second account, then put the backup back.
+2. **Go back in time:** make a backup, then a second account, then put the backup back. `FILE` is the newest name in the list that starts with `manual-`.
 
    ```sh
    sudo ardora backup
@@ -131,7 +144,7 @@ sudo ardora new-character trytest "Try Test" male
    sudo ardora restore FILE
    ```
 
-   `FILE` is the newest name that starts with `manual-`. **You should see** `online`. Then `sudo ardora lock secondtry` says `there is no account 'secondtry'`: the restore worked.
+   **You should see** `online`. Then `sudo ardora lock secondtry` says `there is no account 'secondtry'`: the restore worked.
 3. **Reboot:** `sudo reboot`. Two minutes later, log in again and run `sudo ardora status`. **You should see** everything `active` and the login port `open`, without having started anything. Log in at the website: "Try Test" stands where you left it.
 
 4. **The database stops and starts,** as in an update that Ubuntu installs by itself at night:
@@ -191,11 +204,11 @@ sudo ardora move-in ~/move
 
 **Which of the two worlds counts?** From the moment it says `the same`, the new one. `move-out` changes no character and no password on the old machine. The game there is stopped, and it stays stopped, also after a reboot; its database and its API go on running. Do not start it again unless you want to go back.
 
-**Going back** is always possible. On the new machine, save what was played there and switch the game off for good, or it comes back with the next reboot and there are two worlds:
+**Going back** is always possible, but only if you give up the new machine's world; otherwise skip this. On the new machine, switch the game off for good, or it comes back with the next reboot and there are two worlds. It saves while it stops, so make the backup after that:
 
 ```sh
-sudo ardora backup
 sudo systemctl disable --now ardora ardora-signup
+sudo ardora backup
 ```
 
 Then `ardora/server.sh start` on the old machine. (`sudo systemctl enable --now ardora ardora-signup` switches the new one on again.) The old world is then exactly as it was at `move-out`, with the old passwords. **What was played on the new machine since then is not in it.** Those hours stay in that last backup on the new machine, but the two worlds cannot be joined.
@@ -263,7 +276,9 @@ sudo ardora restart
 
 ## 7. The bots (you can do this later)
 
-Follow [their guide](https://github.com/davideluque/ot-player-ai/blob/main/docs/DEPLOY.md). When it comes to the accounts:
+Follow [their guide](https://github.com/davideluque/ot-player-ai/blob/main/docs/DEPLOY.md). When it comes to the accounts, there are two ways.
+
+**New bots,** if none came along in step 5:
 
 ```sh
 sudo bots accounts
@@ -274,7 +289,7 @@ sudo bots start
 
 The first `accounts` writes the list of names, the second takes over the accounts that were made. In the bots' settings, the server's data is `/srv/ardora/current` and its health address `http://127.0.0.1:7180/v1/health`.
 
-**If your bots came along in step 5,** they remember where they were, but they have no working password. Then do this instead, in this order:
+**Bots that came along in step 5** remember where they were, but they have no working password. For them, do only this, in this order:
 
 1. Install the bots by their guide, but do not run `sudo bots accounts` yet.
 2. In `/srv/otbots/config.toml`, keep only the bots that shall play on. `world` must be the same name as on the old machine, or they remember nobody.
@@ -345,7 +360,7 @@ The file holds the players' (hashed) passwords: keep it private.
 
 ## 10. The real test: a friend
 
-Reboot once more with everything installed (`sudo reboot`, then `sudo ardora status`), and repeat both checks of step 3. Once you have started the bots and the dashboard, they come back after a reboot too; `sudo bots stop` keeps the bots out of this test. Then, last of all, with a **new** account, on a computer that has never been used for the game, best not in your own network.
+On the new machine, reboot once more with everything installed (`sudo reboot`, then `sudo ardora status`), and repeat both checks of step 3. Once you have started the bots and the dashboard, they come back after a reboot too; `sudo bots stop` keeps the bots out of this test. Then, last of all, with a **new** account, on a computer that has never been used for the game, best not in your own network.
 
 1. `sudo ardora new-account ben` and `sudo ardora new-character ben "Ben Friend" male`
 2. Your friend opens `https://game.example/`, gives the site's password, then the account.
@@ -360,12 +375,19 @@ If all five work, Ardora is online.
 | You want to | Do |
 |---|---|
 | See if all is well | `sudo ardora status` |
-| Stop, start, restart | `sudo ardora stop`, `start`, `restart` |
-| Update | `sudo bots stop`, then `sudo ardora update VERSION SHA256`, then `sudo bots start`. It makes a backup first and goes back by itself if the new version does not start |
+| Stop, start, restart | `sudo ardora stop`, `sudo ardora start`, `sudo ardora restart` |
+| Update | `sudo ardora update VERSION SHA256`. If you have bots: `sudo bots stop` before it, `sudo bots start` after it. It makes a backup first and goes back by itself if the new version does not start |
 | Undo an update | `sudo ardora go-back` |
 | Make a backup now | `sudo ardora backup` |
 | Put a backup back | `sudo ardora backups`, then `sudo ardora restore FILE`. It saves the current state first |
 | See what went wrong | `sudo ardora logs` |
+
+**An update from a file** instead of the releases page: copy it to the new machine as in step 1, put it into a folder with the version's name, and say where that folder is. The bots stop and start as above:
+
+```sh
+mkdir -p ~/packages/live-VERSION && mv ~/ardora-VERSION-$(uname -m).tar.gz ~/packages/live-VERSION/
+sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
+```
 
 The game restarts itself every day at 06:05 UTC, about a minute, and says so in the game before.
 

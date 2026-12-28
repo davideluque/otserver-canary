@@ -48,8 +48,37 @@ for pair in ardora:tibia ardora-api:ardora_api ardora-signup:ardora_signup; do
   expect "user of ${pair%:*}" "${pair#*:}" "$(ps -o user:20= -p "$(systemctl show -P MainPID "${pair%:*}")" | xargs)"
 done
 
-step "limits and order for the memory"
+step "the hourly report and the night window"
 systemd=yes; [ "$(ps -o comm= -p 1)" = systemd ] || { systemd=no; echo "NOT CHECKED HERE: no systemd runs in this container. The next lines read the installed files, nothing puts the limits and the order in force"; }
+timers() {
+  local unit time file calendar key
+  for unit in ardora-report.timer apt-daily.timer apt-daily-upgrade.timer; do
+    expect "$unit after a reboot" enabled "$(systemctl is-enabled "$unit")"
+    expect "$unit now" active "$(systemctl is-active "$unit")"
+    file=/etc/systemd/system/$unit.d/90-ardora.conf
+    case $unit in
+      ardora-report.timer) time='*:20'; file=/etc/systemd/system/$unit ;;
+      apt-daily.timer) time=06:35 ;;
+      apt-daily-upgrade.timer) time=06:45 ;;
+    esac
+    calendar=$(sed -n 's/^OnCalendar=\(.\+\)/\1/p' "$file")
+    expect "$unit in UTC" "*-*-* $time:00 UTC" "$calendar"; systemd-analyze calendar "$calendar"
+    [ "$systemd" = yes ] || continue
+    TZ=UTC LC_ALL=C systemctl list-timers --full --no-legend --no-pager "$unit" >"$work/next"
+    [[ $(awk '{print substr($3, 1, 5)}' "$work/next") == $time ]] || fail "$unit is not due at $time UTC"
+    [ "$unit" != ardora-report.timer ] || continue
+    expect "one time only" 1 "$(systemctl show -P TimersCalendar "$unit" | grep -o OnCalendar= | wc -l)"
+    expect "no random delay" 0 "$(systemctl show -P RandomizedDelayUSec "$unit")"
+    expect "no catching up" no "$(systemctl show -P Persistent "$unit")"
+  done
+  expect "unattended upgrades installed" installed "$(dpkg-query -W -f='${db:Status-Status}' unattended-upgrades)"
+  for key in Enable Update-Package-Lists Unattended-Upgrade; do expect "$key" "on='1'" "$(apt-config shell on APT::Periodic::$key)"; done
+  for key in Automatic-Reboot Automatic-Reboot-WithUsers; do expect "$key" "on='true'" "$(apt-config shell on Unattended-Upgrade::$key)"; done
+  expect "reboot when needed" "at='now'" "$(apt-config shell at Unattended-Upgrade::Automatic-Reboot-Time)"
+}
+timers
+
+step "limits and order for the memory"
 while read -r unit most swap order; do
   for pair in MemoryMax:$most MemorySwapMax:$swap OOMScoreAdjust:$order; do expect "$unit, ${pair%:*}" "${pair#*:}" "$(systemctl show -P "${pair%:*}" "$unit")"; done
   [ $systemd = yes ] || continue
@@ -91,12 +120,77 @@ printf '#!/bin/sh\ncase "$*" in *MemoryMax*) echo infinity ;; *) exec %s "$@" ;;
 warns() { printf 'MemTotal: 4000000 kB\nMemAvailable: %s kB\nSwapTotal: %s kB\n%s\n' "$(($1 * 1024))" "$2" "${4:+RssAnon: $((${4:-0} * 1024)) kB}" >/tmp/meminfo; PATH=/tmp/$3:$PATH ARDORA_MEMINFO=/tmp/meminfo ardora problems; }
 expect "500 MB left" "" "$(warns 500 2097148 machine)"
 expect "499 MB left" "ARDORA: less than 500 MB of memory available. Who uses it: sudo systemd-cgtop -m" "$(warns 499 2097148 machine)"
-expect "no swap on a machine" "ARDORA: no swap file. This makes it: sudo bash /srv/ardora/current/ardora/live/install.sh" "$(warns 500 0 machine)"
+expect "no swap on a machine" "ARDORA: no swap file. Run the installer again to make one" "$(warns 500 0 machine)"
 expect "no swap in a container" "" "$(warns 500 0 container)"
 expect "the game at 2249 of 2500 MB" "" "$(warns 500 2097148 machine 2249)"
 expect "the game at 2250 of 2500 MB" 1 "$(warns 500 2097148 machine 2250 | grep -c 'the game uses 2250 of the 2500 MB')"
 expect "the game without a limit" "" "$(PATH=/tmp/nolimit:$PATH warns 500 2097148 machine 2250)"
 expect "with the real numbers" "" "$(ardora problems | grep -v 'MB of memory available' || true)" # this machine may really be low
+
+step "the hourly report"
+(
+  cd "$work"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 10 -subj /CN=private.invalid -addext subjectAltName=IP:127.0.0.1 -keyout key -out cert 2>/dev/null
+  python3 -I - <<'PYTHON' &
+import http.server, pathlib, ssl
+class Ping(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args): pass
+    def do_GET(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        with open("received", "ab") as out:
+            out.write(self.path.encode() + b" " + body + b"\n")
+        self.send_response(403 if pathlib.Path("refuse").exists() else 200)
+        self.end_headers()
+        self.wfile.write(self.path.encode())  # the answer must stay out of the log too
+    do_POST = do_GET
+server = http.server.HTTPServer(("127.0.0.1", 0), Ping)
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.load_cert_chain("cert", "key")
+server.socket = tls.wrap_socket(server.socket, server_side=True)
+pathlib.Path("port").write_text(str(server.server_port))
+server.serve_forever()
+PYTHON
+  listener=$!; trap 'kill "$listener"' EXIT
+  for _ in {1..50}; do [ ! -s port ] || break; sleep .1; done
+  ping=https://127.0.0.1:$(cat port)/private-ping
+  export CURL_CA_BUNDLE=$work/cert ARDORA_MEMINFO=$work/memory
+  printf 'MemAvailable: 1000000 kB\nSwapTotal: 100000 kB\n' >memory
+  mkdir bin
+  printf '#!/bin/sh\necho "$@" >>arguments\nexec /usr/bin/curl "$@"\n' >bin/curl
+  printf '#!/bin/sh\necho "$1" >>waited\nrm -f /etc/letsencrypt/live/second.invalid/cert.pem\n' >bin/sleep
+  chmod 755 bin/*; export PATH=$work/bin:$PATH
+  ardora report-to <<<"$ping" >said 2>&1; grep -q 'test report arrived' said || fail "no answer to the test"
+  expect "only root reads the address" "600 root" "$(stat -c '%a %U' /etc/ardora/report-to)"
+  for bad in "http://localhost" "$ping two" "$ping'" "$ping\"" "$ping"$'\nurl=more'; do
+    if ardora report-to "$bad" >>said 2>&1; then fail "accepted a bad address"; fi
+  done
+  if ardora report-to off extra >>said 2>&1; then fail "accepted two arguments"; fi
+  ardora report >>said 2>&1
+  [ ! -e waited ] || fail "a good report waited"
+  mkdir -p /etc/letsencrypt/live/{private,second}.invalid
+  for name in private second; do cp cert "/etc/letsencrypt/live/$name.invalid/cert.pem"; done
+  warning="ARDORA: a certificate expires within 14 days or cannot be read"
+  expect "both certificates, without their names" "$warning"$'\n'"$warning" "$(ardora problems 2>&1)"
+  ardora report >>said 2>&1 # one was renewed during the wait
+  mv /etc/letsencrypt/live/{private,second}.invalid/cert.pem
+  ardora report >>said 2>&1 # this time the only problem went away
+  expect "two minutes each time" "120 120" "$(xargs <waited)"
+  printf '/private-ping \n/private-ping \n/private-ping/fail %s\n/private-ping \n' "$warning" | cmp -s - received || fail "wrong reports"
+  touch refuse
+  if ardora report >>said 2>&1; then fail "a refused report looked good"; fi
+  grep -q 'report could not be sent' said || fail "the failed report said nothing"
+  if [ "$systemd" = yes ]; then # the service does not trust our own certificate
+    if systemctl start ardora-report >>said 2>&1; then fail "accepted our own certificate"; fi
+    journalctl -u ardora-report --no-pager >journal
+    grep -q 'report could not be sent' journal || fail "no failed report in the journal"
+    cat journal >>said
+    systemctl reset-failed ardora-report
+  fi
+  ardora report-to off >>said 2>&1; [ ! -e /etc/ardora/report-to ] || fail "kept the address"
+  cp received before; ardora report >>said 2>&1; cmp -s before received || fail "reported while off"
+  grep -q -- '--config -' arguments || fail "curl did not read its settings from the pipe"
+  if grep -qF private-ping said arguments; then fail "the address was shown, logged or passed to curl on the command line"; fi
+)
 
 step "an account, playing, saving"
 ardora new-account anna <<<"Lamp-river-42"; ardora new-character anna "Anna Bell" female
@@ -134,7 +228,10 @@ expect "an invented address does not escape the limit" too_many_tries "$last"
 refused "the account service reading names" "SELECT command denied" as ardora_signup mariadb -e "SELECT name FROM ardora.accounts"
 journalctl -u ardora-signup -o cat >/tmp/log; grep -q "Ardora accounts on" /tmp/log || fail "its log cannot be read"
 if grep -E 'Lamp|ben|[$][A-Za-z0-9+/]{22}[$]' /tmp/log; then fail "the log holds what somebody typed, or a stored password"; fi; echo "ok: its log holds nothing somebody typed, and no stored password"
-ardora signup off; expect "switched off" False "$(site | says open)"; systemctl disable -q --now nginx
+ardora signup off; expect "switched off" False "$(site | says open)"; systemctl enable -q nginx; systemctl stop nginx
+expect "nginx stopped" 1 "$(ardora problems | grep -c 'nginx is not running')"
+systemctl disable -q nginx
+expect "nginx switched off" 0 "$(ardora problems | grep -c nginx || true)"
 
 step "restart, and a crash"
 ardora restart; expect "playing after a restart" "Anna Bell was in the world" "$(plays)"
@@ -186,7 +283,8 @@ copy() { sh /srv/ardora/current/ardora/live/copy-backup.sh ardora_copy@127.0.0.1
 rm -f /var/backups/ardora/last-copy; touch -d '4 days ago' /var/lib/ardora-copy/.ssh/authorized_keys; expect "when nobody ever fetched one" 1 "$(seen | grep -c 'no other computer')"
 ardora newest-backup >/dev/null; expect "when only the owner reads one here" 1 "$(seen | grep -c 'no other computer')"
 copy; expect "after the first copy" "" "$(seen)"; cmp /root/copies/ardora-*.sql.gz "$newest"; echo "ok: the copy is the newest backup"
-touch -d '4 days ago' /var/backups/ardora/last-copy; expect "when nobody fetches any more" 1 "$(seen | grep -c 'no other computer')"
+touch -d '47 hours ago' /var/backups/ardora/last-copy; expect "not two days yet" "" "$(seen)"
+touch -d '48 hours ago' /var/backups/ardora/last-copy; expect "when nobody fetches any more" 1 "$(seen | grep -c 'no other computer')"
 copy; expect "and when somebody does again" "" "$(seen)"
 touch -d '4 days ago' /var/backups/ardora/last-copy; ardora backup-login off; expect "no warning when it is switched off" "" "$(seen)"
 refused "copying after it is switched off" "permission denied" copy
@@ -247,7 +345,12 @@ refused "a package with a wrong sum" "not the expected file" ardora update $seco
 argon=$(python3 -I -c 'import argon2; print(*argon2.__path__)'); mv "$argon" "$argon.away"
 refused "an update without python3-argon2" "apt-get install python3-argon2" ardora update $second "$(sum $second)"; mv "$argon.away" "$argon"
 expect "version" "$first" "$(running)"; expect "nothing of the new version" no "$([ -e /srv/ardora/releases/$second ] && echo yes || echo no)"
-ardora update $second "$(sum $second)"; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"
+remove_timers() {
+  systemctl disable -q --now ardora-report.timer
+  rm /etc/systemd/system/apt-daily{,-upgrade}.timer.d/90-ardora.conf /etc/apt/apt.conf.d/90ardora
+}
+remove_timers
+ardora update $second "$(sum $second)"; timers; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"
 was=$(grep ^db= /srv/ardora/before-update); sed -i 's/^db=.*/db=0/' /srv/ardora/before-update # as if the update had changed the database
 ardora restore "$good" stopped >/dev/null; refused "going back after a restore, without a word about it" "NOT the backup you put back" ardora go-back
 refused "older data without a clear yes" "nothing was changed" ardora go-back --lose-new-data <<<"no"; sed -i "s/^db=.*/$was/" /srv/ardora/before-update

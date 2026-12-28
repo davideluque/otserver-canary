@@ -38,7 +38,7 @@ Any provider will do. This is what it must have:
 
 **The swap file:** the installation tries to make one of 2 GB for short peaks, unless the machine has swap already. The game never uses it. After step 1, `swapon --show` names it: `/ardora.swap`, `2G`. If it shows nothing, there is none: the installation said why, and the game runs without it.
 
-**Security updates:** Ubuntu installs them by itself, usually early in the morning. An update of the database restarts the game too: it saves first, and should be back after about a minute. Step 4 tries it.
+**At night, all times UTC.** The game warns players, saves and restarts at 06:05. It takes about a minute. The backup runs at 06:30. Ubuntu checks for updates at 06:35 and starts installing them at 06:45. If the machine was off, Ubuntu skips the missed run. A database update restarts the game too (step 4). If an update needs a reboot, the machine reboots right away, even if you are logged in over SSH.
 
 **If the game stays off:** after ten starts within ten minutes it is not started again by itself, and `sudo ardora status` says `ardora is not running`. Look at `sudo ardora logs`, then `sudo ardora start`.
 
@@ -83,7 +83,7 @@ scp -3 "USER@OLD_MACHINE:FOLDER/ardora-VERSION-x86_64.tar.gz" ubuntu@SERVER_IP:
 cd ~ && echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardora-VERSION-$(uname -m).tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
 ```
 
-**You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup` and `ardora-backup.timer` are `active`.
+**You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup`, `ardora-backup.timer` and `ardora-report.timer` are `active`.
 
 **If it stops,** it says why, and running it again continues. It never touches a database that is already there. If it cannot be made to work, keep its last lines and the output of `sudo ardora status` and `sudo ardora logs`, and have them looked at; look for passwords in them before you send them to anybody. The old world still runs.
 
@@ -352,11 +352,17 @@ sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ss
 
 **How many copies stay?** All of them, one file for each day. On the trial server a backup had 65 KB; a year of those is about 24 MB. A damaged or cut-off download never replaces a good copy.
 
-**If something fails, you see it on the new server,** every time you log in there and in `sudo ardora status`: no fresh backup, a damaged one, or nobody fetched one for three days. That also covers a full disk on the old machine: with less than 500 MB free it does not even ask for the backup, so the new server notices. The new server only knows that a backup was fetched, not that it was kept: look into the folder once in a while. On the old machine, the file `ARDORA-BACKUP-FAILED.txt` says why, on the desktop or in your home folder, until it works again.
+**If something fails, you see it on the new server,** every time you log in there and in `sudo ardora status`: no fresh backup, a damaged one, or nobody fetched one for two days. That also covers a full disk on the old machine: with less than 500 MB free it does not even ask for the backup, so the new server notices. The new server only knows that a backup was fetched, not that it was kept: look into the folder once in a while. On the old machine, the file `ARDORA-BACKUP-FAILED.txt` says why, on the desktop or in your home folder, until it works again.
 
 **A second copy on your Mac,** if you want one: the same steps there, with the script [from this repository](../../ardora/live/copy-backup.sh). This is written for a Mac but was **not tested on one**, and a closed laptop fetches nothing. The server's warning does not tell the two apart: one of them is enough to keep it quiet.
 
 The file holds the players' (hashed) passwords: keep it private.
+
+### Hear about trouble even if the server goes quiet
+
+Make an account at [healthchecks.io](https://healthchecks.io) and one check with **period 1 hour** and **grace 1 hour**. Copy its ping address. On the new server run `sudo ardora report-to` and paste it when asked. It stays out of the shell history. Keep it secret.
+
+**You should see** `the test report arrived`. At 20 past each hour the server checks again. If a problem lasts through a second check two minutes later, it sends the lines from `sudo ardora problems`. Healthchecks also warns you if reports stop coming. To switch it off, run `sudo ardora report-to off` and pause the check there.
 
 ## 10. The real test: a friend
 
@@ -388,8 +394,6 @@ If all five work, Ardora is online.
 mkdir -p ~/packages/live-VERSION && mv ~/ardora-VERSION-$(uname -m).tar.gz ~/packages/live-VERSION/
 sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
 ```
-
-The game restarts itself every day at 06:05 UTC, about a minute, and says so in the game before.
 
 ## What was tested, and what was not
 

@@ -25,7 +25,7 @@ fi
 for _ in $(seq 60); do said=$(LC_ALL=C apt-get update -q 2>&1 >/dev/null) || true; [[ $said == *"nable to lock"* ]] || break; sleep 5; done
 [ -z "$said" ] || printf 'the lists of packages could not be renewed. Going on with what is here:\n%s\n' "$said"
 # Never a newer MariaDB here: that would restart the game too, with everybody in it. So would a restart without need
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-upgrade -o DPkg::Lock::Timeout=300 mariadb-server python3 python3-argon2 python3-pymysql curl >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-upgrade -o DPkg::Lock::Timeout=300 mariadb-server python3 python3-argon2 python3-pymysql curl unattended-upgrades >/dev/null
 printf '# Ardora: only programs on this machine, through a file, never through the network.\n[mariadbd]\nskip-networking\n' >/etc/mysql/mariadb.conf.d/90-ardora.cnf
 install -d /etc/systemd/system/mariadb.service.d # the last one to be ended if memory runs out
 printf '[Service]\nOOMScoreAdjust=-800\n' >/etc/systemd/system/mariadb.service.d/90-ardora.conf
@@ -86,9 +86,9 @@ fi
 
 say "6/6 Start, now and after every reboot"
 install -m 644 "$here"/ardora/live/*.service "$here"/ardora/live/*.timer /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable -q ardora ardora-api ardora-signup ardora-backup.timer
-systemctl start ardora ardora-api ardora-backup.timer
+/usr/local/sbin/ardora timers
+systemctl enable -q ardora ardora-api ardora-signup
+systemctl start ardora ardora-api
 /usr/local/sbin/ardora wait
 systemctl start ardora-signup
 /usr/local/sbin/ardora backup first # only if there is none yet

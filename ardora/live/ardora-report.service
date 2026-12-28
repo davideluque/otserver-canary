@@ -1,0 +1,6 @@
+[Unit]
+Description=Ardora hourly report
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ardora report

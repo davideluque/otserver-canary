@@ -65,6 +65,11 @@ toggleSaveIntervalCleanMap = false
 
 -- Nobody loses a house because they were away for a while. Canary takes it after 30 days.
 houseLoseAfterInactivity = 0
+-- Houses are bought at their door with !buyhouse: 8.60 has no window for the auctions.
+toggleCyclopediaHouseAuction = false
+houseBuyLevel = 8
+-- Canary promises a monthly rent at the door, but never collects it.
+houseRentPeriod = "never"
 
 -- Nothing is fetched from or sent to the internet.
 toggleDownloadMap = false

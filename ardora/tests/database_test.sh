@@ -63,6 +63,14 @@ people new-bots "$folder/list" "$folder/out" >/dev/null
 expect "bots" "20 4 8,8 2 3" "$(sql <<<"SELECT GROUP_CONCAT(CONCAT_WS(' ',level,vocation,town_id) ORDER BY name) FROM players WHERE name LIKE 'Robo %'")"
 expect "the bots' passwords" 2 "$(in_file "$folder/out" | right)"
 expect "who can read them" 600 "$(stat -c %a "$folder/out")"
+printf 'maren\tMaren Holt\tfemale\tnone\tRookgaard\t1\nrobot3\tRobo Three\tmale\tpaladin\tThais\t8\n' >"$folder/beginners"
+people new-bots "$folder/beginners" "$folder/out2" >/dev/null; people new-account like <<<"a-long-password" >/dev/null; people new-character like "Like Maren" female >/dev/null
+start_of() { sql <<<"SELECT CONCAT_WS(' ',level,vocation,town_id,sex,looktype,health,mana,cap,experience) FROM players WHERE name='$1'"; }
+expect "a beginner starts like everybody else" "$(start_of "Like Maren")" "$(start_of "Maren Holt")"; expect "and that is" "1 0 3" "$(start_of "Maren Holt" | cut -d' ' -f1-3)"
+for bad in 'none\tThais\t1' 'none\tRookgaard\t8' 'none\tRookgaard\t2' 'knight\tRookgaard\t1' 'knight\tThais\t7' 'none\tRookgaard'; do
+  printf "robot9\tRobo Nine\tmale\t$bad\n" >"$folder/bad"; refused new-bots "$folder/bad" "$folder/never"; [ ! -e "$folder/never" ] || { echo "FAILED: a file for a refused line" >&2; exit 1; }
+done
+sql <<<"DELETE FROM accounts WHERE name IN ('maren','robot3','like')"
 refused new-bots "$folder/list" "$folder/again"; [ ! -e "$folder/again" ] || { echo "FAILED: a password file without accounts" >&2; exit 1; }
 # New passwords: one that somebody types, and random ones for accounts that nobody should open with their old one.
 others() { sql <<<"SELECT SUM(CRC32(CONCAT_WS('|',id,name,password,type,creation))) FROM accounts WHERE name NOT IN ('friend','robot1','gm')"; }

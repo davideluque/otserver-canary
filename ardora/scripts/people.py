@@ -5,8 +5,9 @@ new-account <account>                                   asks for the password (o
 new-character <account> "<Name>" <male|female>          level 1, no vocation, in Rookgaard: to the Oracle at level 8
 new-password <account>                                  asks for the new password of an account that is there
 lock <account> [...]                                    shows them and asks; then random passwords that nobody knows. Characters stay
-new-bots <list> <output>                                level 8 or more, with new random passwords, written only to <output>
-  list: account, character, sex, vocation, town, level, with tabs between them
+new-bots <list> <output>                                with new random passwords, written only to <output>
+  list: account, character, sex, vocation, town, level (8 to 200), with tabs between them
+  a beginner, the same as new-character: none, Rookgaard, 1 as the last three
 lock-all                                                the same for all, without asking: only "ardora move-in" does it
 bot-passwords <output> <account> [...]                  new random passwords for bots that are there, written only to <output>
 """
@@ -171,10 +172,14 @@ def main():
             with open(source, encoding="utf-8") as lines:
                 for line in filter(str.strip, lines):
                     fields = [field.strip() for field in line.split("\t")]
-                    if len(fields) != 6 or not fields[5].isdigit() or not 8 <= int(fields[5]) <= 200:
-                        stop(f"this line needs 6 fields, the last one a level from 8 to 200: {line.strip()}")
+                    beginner = [field.lower() for field in fields[3:]] == ["none", "rookgaard", "1"]
+                    if len(fields) != 6 or not beginner and not (fields[5].isdigit() and 8 <= int(fields[5]) <= 200):
+                        stop(f"this line needs 6 fields, the last three a vocation, a town and a level from 8 to 200, or none, Rookgaard and 1: {line.strip()}")
                     account, name, sex, job, town, level = fields
-                    made = person(name, choice(sex, SEXES, "sex"), choice(job, JOBS, "vocation"), int(level), choice(town, towns, "town"))
+                    if beginner:
+                        made = person(name, choice(sex, SEXES, "sex"))
+                    else:
+                        made = person(name, choice(sex, SEXES, "sex"), choice(job, JOBS, "vocation"), int(level), choice(town, towns, "town"))
                     rows.append({"account": check_account(account), "password": secrets.token_urlsafe(18), "character": name})
                     sql += [account_sql(account, rows[-1]["password"]), character_sql(account, made)]
             if not rows:

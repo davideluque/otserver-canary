@@ -4531,8 +4531,7 @@ void Game::playerAutoWalk(uint32_t playerId, const std::vector<Direction> &listD
 	player->resetLoginProtection();
 	player->resetIdleTime();
 	player->setNextWalkTask(nullptr);
-	const auto startPolicy = listDir.size() == 1 ? Creature::WalkStartPolicy::ImmediateWhenReady : Creature::WalkStartPolicy::RespectDelay;
-	player->startAutoWalk(listDir, false, startPolicy);
+	player->startAutoWalk(listDir, false, Creature::WalkStartPolicy::ImmediateWhenReady);
 }
 
 bool Game::queuePlayerAutoWalk(uint32_t playerId, std::vector<Direction> listDir) {

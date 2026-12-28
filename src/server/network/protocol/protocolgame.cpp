@@ -2479,6 +2479,7 @@ void ProtocolGame::parseAutoWalk(NetworkMessage &msg) {
 		}
 	}
 
+	player->setNextWalkActionTask(nullptr); // a new way: what was clicked before is not used at its end
 	g_game().playerAutoWalk(player->getID(), path);
 }
 

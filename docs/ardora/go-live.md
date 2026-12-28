@@ -160,88 +160,27 @@ sudo ardora new-character trytest "Try Test" male
 
 **If one of the four fails,** do not go on to step 5. Your characters are still on the old machine, and it still runs.
 
-## 5. The characters from the trial server
+## 5. Make the world clean again
 
-Only if you want to keep them, and only when step 4 went well. Otherwise go to "A new account" below. It works between ARM and x86.
-
-**It replaces all accounts on the new machine.** It names them and asks first. At this point that is only `trytest`, so type `yes`.
-
-**First, see if the old machine can reach the new one,** before anything is stopped. On the old machine:
+This puts back the very first backup, from before anybody was in the world. **Every account made since then is gone,** so do it before anybody plays for real. `FILE` is the name that starts with `first-`:
 
 ```sh
-ssh ubuntu@SERVER_IP echo it works
+sudo ardora backups
+sudo ardora restore FILE stopped
 ```
 
-Answer `yes` if it asks whether you know this machine. **You should see** `it works`. If you see `Permission denied (publickey)`, the old machine has no key for the new one. That is no problem: you then copy the folder through your own computer, as below.
+**You should see** `saved the current state`, and at the end `the backup is back, the game is still stopped`. If not, stop here.
 
-If bots play on the old machine, stop them first and wait until they are logged out, so that their memory and their characters fit together.
-
-On the old machine, in the server's folder and with nobody in the game. It stops the game there and writes three files: the database, a list of what is in it, and the dashboard's history.
+Then delete what the dashboard would remember of the trying, and start:
 
 ```sh
-ardora/server.sh move-out ~/move
-```
-
-Copy that folder to the new machine. It holds all accounts, so send it only over `ssh`. If the login above worked, on the old machine:
-
-```sh
-scp -r ~/move ubuntu@SERVER_IP:
-```
-
-If it did not, on your own computer, which can log in to both. `-3` sends the files through it and keeps no copy there. `USER@OLD_MACHINE` is your login on the old machine:
-
-```sh
-scp -3 -r USER@OLD_MACHINE:move ubuntu@SERVER_IP:
-```
-
-Then on the new machine:
-
-```sh
-sudo ardora move-in ~/move
-```
-
-**You should see** `the same: all ... tables, line by line`. It compares everything: characters, items, depots, banks, houses, quests and friends. If it says `NOT the same`, it names what differs and what to do next. Nothing was changed on the new machine then, and the old one still has everything.
-
-**Which of the two worlds counts?** From the moment it says `the same`, the new one. `move-out` changes no character and no password on the old machine. The game there is stopped, and it stays stopped, also after a reboot; its database and its API go on running. Do not start it again unless you want to go back.
-
-**Going back** is always possible, but only if you give up the new machine's world; otherwise skip this. On the new machine, switch the game off for good, or it comes back with the next reboot and there are two worlds. It saves while it stops, so make the backup after that:
-
-```sh
-sudo systemctl disable --now ardora ardora-signup
-sudo ardora backup
-```
-
-Then `ardora/server.sh start` on the old machine. (`sudo systemctl enable --now ardora ardora-signup` switches the new one on again.) The old world is then exactly as it was at `move-out`, with the old passwords. **What was played on the new machine since then is not in it.** Those hours stay in that last backup on the new machine, but the two worlds cannot be joined.
-
-**Now the passwords.** No simple or old password may come along, so `move-in` has just replaced every one with a random password that nobody knows. The characters are not touched. The game already runs. Give your own account a new one:
-
-```sh
-sudo ardora new-password owner
-```
-
-`owner` is your account from the trial server. A friend's account gets a new password in the same way; tell it to your friend. The bots get theirs in step 7. All others, such as the game master `gm`, stay closed until you do that for them.
-
-When you can play, delete the folder on the new machine, because the old passwords are in it: `rm -r ~/move`. The old machine still has it.
-
-### The flat of the test character
-
-On the trial server the test character Client Friend owns a flat in Thais, "Alai Flats, Flat 01". Nobody lives there, so make it free before your friends come. It is only this one house; the character stays. On the new machine, after `the same`, with nobody in the game:
-
-```sh
-sudo ardora stop
-sudo ardora backup
-```
-
-**You should see** `the game is stopped` and the name of the backup. Go on only if you see both. If not, `sudo ardora start`, and leave the flat for later: it harms nobody.
-
-```sh
-sudo mariadb ardora -e "UPDATE houses SET owner=0, paid=0, state=0 WHERE id=2881 AND bidder=0 AND new_owner=-1 AND owner=(SELECT id FROM players WHERE name='Client Friend'); SELECT ROW_COUNT() AS houses_made_free"
+sudo systemctl stop ardora-api
+sudo sh -c 'rm -f /var/lib/ardora-api/api.sqlite* /var/lib/ardora/events/events-*.jsonl'
 sudo ardora start
+sudo mariadb -N ardora -e "SELECT COUNT(*) FROM accounts; SELECT COUNT(*) FROM players"
 ```
 
-**You should see** `houses_made_free` with `1` under it, then `online`. A `0` means that nothing was changed, because the flat doesn't belong to Client Friend any more.
-
-If something looks wrong, `sudo ardora restore` with the name of that backup puts everything back as it was then, also passwords. So do it at once or not at all.
+**You should see** `online`, then `0` and `0`: no account, no character.
 
 ### A new account
 
@@ -257,8 +196,6 @@ sudo ardora new-character anna "Anna Bell" female
 Take a **long password that you use nowhere else**, above all for your own account.
 
 **Never ban an IP address in the game.** All players come through the website, so the game sees them all as 127.0.0.1, and such a ban would lock out everybody. Ban the account instead.
-
-If nothing moved, close the account from step 4: `sudo ardora lock trytest`.
 
 ## 6. Your settings
 
@@ -288,26 +225,6 @@ sudo bots start
 ```
 
 The first `accounts` writes the list of names, the second takes over the accounts that were made. In the bots' settings, the server's data is `/srv/ardora/current` and its health address `http://127.0.0.1:7180/v1/health`.
-
-**Bots that came along in step 5** remember where they were, but they have no working password. For them, do only this, in this order:
-
-1. Install the bots by their guide, but do not run `sudo bots accounts` yet.
-2. In `/srv/otbots/config.toml`, keep only the bots that shall play on. `world` must be the same name as on the old machine, or they remember nobody.
-3. Copy their two memory files, `memory.sqlite` and `wardrobe.txt`, from the old machine into `/srv/otbots/var`. The bots must be stopped there, or the newest part is missing. Then give them to the bots:
-
-   ```sh
-   sudo chown otbots: /srv/otbots/var/memory.sqlite /srv/otbots/var/wardrobe.txt
-   sudo chmod 600 /srv/otbots/var/memory.sqlite /srv/otbots/var/wardrobe.txt
-   ```
-
-4. Give them new passwords. Name **every** bot from the settings, here three. The passwords are written only into that file, never on the screen, and the last command deletes it after taking them over:
-
-   ```sh
-   sudo bots accounts
-   sudo ardora bot-passwords /opt/otbots/new-accounts/made.json bot1 bot2 bot3
-   sudo bots accounts
-   sudo bots start
-   ```
 
 ## 8. The dashboard (you can do this later)
 
@@ -396,6 +313,64 @@ sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
 ```
 
 A server installed before 2026.12.28-3 runs `sudo ardora timers` once after its first update. Later updates do it by themselves. If you go back to such a version, pause the check at healthchecks.io: it sends no reports.
+
+## Only if you have an old world
+
+This brings a world from a server that was run with `ardora/server.sh`, also from ARM to x86. Do it after step 4, instead of steps 5 and 6. **It replaces all accounts on the new machine.**
+
+1. **If bots play there,** stop them and wait until they are logged out.
+2. **On the old machine,** in the server's folder and with nobody in the game. This stops the game there:
+
+   ```sh
+   ardora/server.sh move-out ~/move
+   ```
+
+   **You should see** `ready:` and the folder.
+3. **On your own computer,** which can log in to both. `USER@OLD_MACHINE` is your login on the old one. The folder holds all accounts, so send it only this way:
+
+   ```sh
+   scp -3 -r USER@OLD_MACHINE:move ubuntu@SERVER_IP:
+   ```
+
+4. **On the new machine.** It names the accounts that it replaces. That should be only `trytest`, so type `yes`:
+
+   ```sh
+   sudo ardora move-in ~/move
+   ```
+
+   **You should see** `the same: all ... tables, line by line`. If it says `NOT the same`, nothing was changed, and it says what to do.
+5. **New passwords.** No old password works any more. Give each person a new one, yourself first: `sudo ardora new-password ACCOUNT`. All other accounts stay closed.
+6. **When you can play,** delete the folder on the new machine: `rm -r ~/move`. Then make the settings of step 6 and go on with step 7.
+
+From now on the new world counts. The old game stays stopped, also after a reboot. Do not start it again unless you go back.
+
+**Going back** gives up what was played on the new machine. Switch the new one off for good first, or there are two worlds:
+
+```sh
+sudo systemctl disable --now ardora ardora-signup
+sudo ardora backup
+```
+
+Then `ardora/server.sh start` on the old machine. The world and the passwords there are as they were at `move-out`.
+
+**Bots that came along** remember where they were, but need new passwords. Instead of the commands in step 10:
+
+1. Install them by their guide. In `/srv/otbots/config.toml`, keep only the bots that play on, and the same name for `world` as before, or they remember nobody.
+2. Copy `memory.sqlite` and `wardrobe.txt` from the old machine to `/srv/otbots/var`. The bots must be stopped there. Then:
+
+   ```sh
+   sudo chown otbots: /srv/otbots/var/memory.sqlite /srv/otbots/var/wardrobe.txt
+   sudo chmod 600 /srv/otbots/var/memory.sqlite /srv/otbots/var/wardrobe.txt
+   ```
+
+3. Name **every** bot's account, here three:
+
+   ```sh
+   sudo bots accounts
+   sudo ardora bot-passwords /opt/otbots/new-accounts/made.json bot1 bot2 bot3
+   sudo bots accounts
+   sudo bots start
+   ```
 
 ## What is not proven yet
 

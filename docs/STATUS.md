@@ -60,6 +60,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | 8.60 clients can loot all bodies nearby with one press | one function in `game.cpp`, a few lines in `protocolgame.cpp`, one in `player_choices.lua` | As in Tibia today, and the client can't choose containers for loot (#105) |
 | A fire, poison or energy field hurts whoever stands where it is thrown | a few lines in `combat.cpp` | It did nothing until they walked (#110) |
 | A clicked way starts at once, and a new click forgets the thing clicked before | one line each in `game.cpp`, `creature.cpp` and `protocolgame.cpp` | A click waited a whole step before it began, and the character went back to the old thing (#111) |
+| Things left in a house reach the owner's inbox, also out of chests and racks | a few lines in `house.cpp` | They stayed on the floor for the next owner, and what was in furniture vanished (#134) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

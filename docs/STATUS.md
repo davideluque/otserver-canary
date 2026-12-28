@@ -9,7 +9,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | Game server | runs as a lasting trial server, since 2026-12-24 |
 | Fast game: attacks, steps and levels for short sessions | live since 2026-12-25 |
 | Web client and bots | play on it with the 8.60 messages, each from its own repository |
-| Going online | the [guide](ardora/go-live.md) and the package are being tried out (#76 to #82). **Only the owner puts it online**; nothing is installed yet |
+| Going online | the [guide](ardora/go-live.md) and the package went through on a first real x86 machine, and are being tried there (#76, #80, #81). **Only the owner puts it online** |
 | 15.25 in the web client, and its modern windows | later. **Do not begin without the owner** |
 
 ## What the owner decided

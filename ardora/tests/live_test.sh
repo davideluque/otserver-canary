@@ -347,7 +347,7 @@ refused "an update without python3-argon2" "apt-get install python3-argon2" ardo
 expect "version" "$first" "$(running)"; expect "nothing of the new version" no "$([ -e /srv/ardora/releases/$second ] && echo yes || echo no)"
 remove_timers() {
   systemctl disable -q --now ardora-report.timer
-  rm /etc/systemd/system/apt-daily{,-upgrade}.timer.d/90-ardora.conf /etc/apt/apt.conf.d/90ardora
+  rm /etc/systemd/system/apt-daily{,-upgrade}.timer.d/90-ardora.conf /etc/apt/apt.conf.d/zz-ardora
 }
 remove_timers
 ardora update $second "$(sum $second)"; timers; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"

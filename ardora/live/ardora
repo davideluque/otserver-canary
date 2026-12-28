@@ -270,7 +270,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     for timer in apt-daily.timer apt-daily-upgrade.timer; do
       install -Dm 644 "$live/$timer.conf" "/etc/systemd/system/$timer.d/90-ardora.conf"
     done
-    install -m 644 "$live/90ardora" /etc/apt/apt.conf.d/
+    install -m 644 "$live/zz-ardora" /etc/apt/apt.conf.d/ # read last: the last word counts
     systemctl daemon-reload
     systemctl enable -q apt-daily.timer apt-daily-upgrade.timer
     systemctl restart apt-daily.timer apt-daily-upgrade.timer # forget the random times already picked

@@ -62,6 +62,8 @@ Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ar
 
 ## Safety
 
+What was checked, and how the server for friends is protected: [security.md](security.md).
+
 - **Default administrator.** Canary's `schema.sql` brings an account `god` with a known password. `init` deletes it together with the sample characters, `start` and `restore` refuse a database that still has it, and `ardora/tests/database_test.sh` proves both sides.
 - The database and the server have no way to the internet. A small gateway publishes the ports.
 - The containers were tested with rootless Docker, where "root" inside is an ordinary user outside. With ordinary Docker, give the server its own user first.

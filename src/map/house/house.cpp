@@ -362,7 +362,18 @@ bool House::transferToDepot(const std::shared_ptr<Player> &player, const std::sh
 	}
 
 	std::unordered_set<std::shared_ptr<Player>> playersToSave = { player };
-	for (const auto &item : moveItemList) {
+	for (const auto &listedItem : moveItemList) {
+		if (const auto &container = listedItem->getContainer(); container && listedItem->isWrapable() && !container->empty()) {
+			g_logger().warn("[{}] '{}' at {} could not be emptied, so it stays: packing would destroy what is in it", __FUNCTION__, listedItem->getName(), tile->getPosition().toString());
+			continue;
+		}
+
+		const auto &item = listedItem->isWrapable() ? g_game().wrapItem(listedItem, tile->getHouse()) : listedItem;
+		if (listedItem != item && item->isRemoved() && !item->getParent()) {
+			g_logger().warn("[{}] item removed during wrapping - check ground type - player name: {} item id: {} position: {}", __FUNCTION__, player->getName(), listedItem->getID(), tile->getPosition().toString());
+			continue;
+		}
+
 		std::shared_ptr<Player> targetPlayer = player;
 
 		if (item->hasOwner() && !item->isOwner(targetPlayer)) {
@@ -472,18 +483,9 @@ void House::handleWrapableItem(ItemList &moveItemList, const std::shared_ptr<Ite
 		return;
 	}
 
-	if (item->isWrapContainer()) {
-		g_logger().debug("[{}] found wrapable container '{}'", __FUNCTION__, item->getName());
-		collectMovableItemsFromContainer(moveItemList, item->getContainer(), player, houseTile);
-	}
-
-	const auto &newItem = g_game().wrapItem(item, houseTile->getHouse());
-	if (newItem->isRemoved() && !newItem->getParent()) {
-		g_logger().warn("[{}] item removed during wrapping - check ground type - player name: {} item id: {} position: {}", __FUNCTION__, player->getName(), item->getID(), houseTile->getPosition().toString());
-		return;
-	}
-
-	moveItemList.push_back(newItem);
+	// What is inside comes first in the list. The furniture is packed when its turn comes: packing destroys whatever is still in it
+	collectMovableItemsFromContainer(moveItemList, item->getContainer(), player, houseTile);
+	moveItemList.push_back(item);
 }
 
 void House::collectMovableItemsFromContainer(ItemList &moveItemList, const std::shared_ptr<Container> &container, const std::shared_ptr<Player> &player, const std::shared_ptr<HouseTile> &houseTile) const {

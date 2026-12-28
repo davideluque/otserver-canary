@@ -31,6 +31,7 @@ Kinds: **protocol**, **data** (files), **rules**.
 | 0xF0 quest log | Never sent | Answer to the client's 0xF0: count (16-bit), then per quest number (16-bit), name, completed (8-bit) | protocol | both |
 | 0xF1 quest | Never sent | Answer to the client's 0xF1 with a quest number: quest (16-bit), count (8-bit), then per mission name and description | protocol | both |
 | 0xE7 prey time | Our own extra | Same layout | protocol | no change |
+| 0x8F loot nearby, from the client | Does not exist | 0x8F, then 0x02, nothing else: loots all bodies on the own tile and the eight around it. At most 80 things or 50 ms with one press; the player reads when there is more, and presses again. The answers are texts: at most one with what was taken and one with why something stayed. Pressed again too soon, it runs when the short pause between two actions is over. Send it only after `can loot-nearby`, see "Hotkeys and other choices of a player" | protocol | web client |
 
 ### Item ids
 
@@ -98,13 +99,14 @@ The server keeps them for each character, so every device shows the same. Both d
 
 | Client sends | Server answers |
 |---|---|
-| `get` | `part <name> <number> <text>` for each part it has, then `food <seconds>`, then `end <vocation>` |
+| `get` | `part <name> <number> <text>` for each part it has, then `food <seconds>`, then `can <name>` for each extra, then `end <vocation>` |
 | `put <name> <number> <text>` | `saved <name> <new number>` |
 | the same with a number that isn't the current one | nothing is saved: `part <name> <number> <text>` with what the server has; number 0 and no text means it has nothing |
 | the same with something it doesn't take | `refused <name> <why>`: `name`, `size`, `text` or `wait` |
 
 - After a `get`, `vocation <vocation>` comes whenever the vocation changes, until the next login. Vocation: 0 none, 1 sorcerer, 2 druid, 3 paladin, 4 knight, 9 monk. A promoted character has the same number as before.
 - After a `get`, `food <seconds>` comes after every meal too: how long the food still lasts. The client counts down by itself. In today's Tibia the hungry icon shows as long as the character can still eat something; here that is below 1200. One very big meal can give more than that. After a death the food is gone and no message comes: ask again with `get`.
+- `can <name>`: something this server understands beyond 8.60; so far `loot-nearby`, see 0x8F under "Messages". A client ignores names it doesn't know.
 - Names: `hotkeys`, `preset1` to `preset5`, `phrases`, `markers1` to `markers4`, `fight`, `letters` (which messages to new players were read).
 - Number: 0 for a part that the server doesn't have yet, otherwise the last one it gave. It always grows and has 13 digits, too many for 32 bits.
 - Text: at most 3,500 bytes, only the ASCII characters from space to `~`. It may be empty.

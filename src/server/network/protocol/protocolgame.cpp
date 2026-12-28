@@ -2640,14 +2640,15 @@ void ProtocolGame::parseLookInBattleList(NetworkMessage &msg) {
 }
 
 void ProtocolGame::parseQuickLoot(NetworkMessage &msg) {
-	if (oldProtocol) {
-		return;
-	}
-
 	uint8_t variant = msg.getByte();
 
 	if (variant == 2) {
 		g_game().playerLootNearby(player->getID());
+		return;
+	}
+
+	// Ardora: this one variant is all that our 8.60 client may ask for
+	if (oldProtocol) {
 		return;
 	}
 

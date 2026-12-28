@@ -84,6 +84,7 @@ local function sendAll(player)
 		answer(player, text)
 	end
 	sayFood(player)
+	answer(player, "can loot-nearby") -- the message 0x8F of an 8.60 client
 	answer(player, "end " .. player:getVocation():getBaseId())
 end
 

@@ -6828,6 +6828,143 @@ namespace {
 			player->sendTextMessage(MESSAGE_LOOT, ss.str());
 		}
 	}
+
+	struct NearbyLootBody {
+		std::shared_ptr<Cylinder> corpse; // on the map, also for the move events
+		std::shared_ptr<Container> loot; // the player's own reward for a boss
+	};
+
+	ReturnValue moveNearbyLoot(Game &game, const std::shared_ptr<Player> &player, const NearbyLootBody &body, const std::shared_ptr<Item> &item, std::chrono::steady_clock::time_point end) {
+		const auto &fromCylinder = body.corpse;
+		const std::shared_ptr<Cylinder> toCylinder = player;
+		const Position toPos(0xFFFF, CONST_SLOT_BACKPACK, 0);
+		for (;;) {
+			const auto count = item->getItemCount();
+			const Position fromPos(0xFFFF, 0x40, static_cast<uint8_t>(body.loot->getThingIndex(item)));
+			if (auto ret = game.checkMoveItemToCylinder(player, fromCylinder, toCylinder, item, toPos); ret != RETURNVALUE_NOERROR) {
+				return ret;
+			}
+			if (!g_callbacks().checkCallback(EventCallback_t::playerOnMoveItem, player, item, count, fromPos, toPos, fromCylinder, toCylinder)
+			    || !g_events().eventPlayerOnMoveItem(player, item, count, fromPos, toPos, fromCylinder, toCylinder)) {
+				return RETURNVALUE_NOTPOSSIBLE;
+			}
+			if (!item->isPushable() || item->hasAttribute(ItemAttribute_t::UNIQUEID)) {
+				return RETURNVALUE_NOTMOVABLE;
+			}
+			const auto &tile = fromCylinder->getTile();
+			if (tile && tile->getHouse() && (item->isWrapable() || item->isStoreItem() || (item->hasOwner() && !item->isOwner(player)))) {
+				return RETURNVALUE_NOTMOVABLE;
+			}
+
+			const auto ret = game.internalMoveItem(body.loot, player, CONST_SLOT_BACKPACK, item, count, nullptr, 0, player);
+			g_events().eventPlayerOnItemMoved(player, item, count, fromPos, toPos, fromCylinder, toCylinder);
+			g_callbacks().executeCallback(EventCallback_t::playerOnItemMoved, player, item, count, fromPos, toPos, fromCylinder, toCylinder);
+			// A second pile may have room for the rest.
+			if (ret == RETURNVALUE_NOERROR || item->getItemCount() >= count) {
+				return ret;
+			}
+			if (std::chrono::steady_clock::now() > end) {
+				return RETURNVALUE_NOTPOSSIBLE;
+			}
+		}
+	}
+
+	// Ardora: the 8.60 client can't choose containers for loot. So everything goes where looting by hand puts it, and one text tells of all bodies.
+	void lootNearbyIntoBackpack(Game &game, const std::shared_ptr<Player> &player) {
+		const bool skipsListed = player->getQuickLootFilter() == QUICKLOOTFILTER_SKIPPEDLOOT;
+		const auto isWanted = [&](const std::shared_ptr<Item> &item) {
+			return player->isQuickLootListedItem(item) != skipsListed;
+		};
+
+		const auto maxBodies = static_cast<size_t>(std::max<int32_t>(1, g_configManager().getNumber(QUICK_LOOT_MAX_CORPSES)));
+		std::vector<NearbyLootBody> bodies; // only those with something to take
+		bool foundBody = false;
+		for (int32_t x = -1; x <= 1; ++x) {
+			for (int32_t y = -1; y <= 1; ++y) {
+				const TileItemVector* tileItems = getNearbyLootItems(game, player->getPosition(), x, y);
+				if (!tileItems) {
+					continue;
+				}
+
+				for (const auto &tileItem : *tileItems) {
+					const auto &corpse = tileItem ? tileItem->getContainer() : nullptr;
+					if (!isNearbyLootableCorpse(player, corpse)
+					    || (g_configManager().getBoolean(ONLY_INVITED_CAN_MOVE_HOUSE_ITEMS) && !InternalGame::playerCanUseItemOnHouseTile(player, corpse))) {
+						continue;
+					}
+
+					foundBody = true;
+					const auto &body = resolveNearbyLootContainer(player, corpse);
+					// two bosses that died in the same second share one reward
+					if (body && bodies.size() < maxBodies && std::ranges::any_of(body->getItemList(), isWanted) && std::ranges::find(bodies, body, &NearbyLootBody::loot) == bodies.end()) {
+						bodies.push_back({ corpse, body });
+					}
+				}
+			}
+		}
+
+		if (bodies.empty()) {
+			player->sendCancelMessage(foundBody ? "No loot." : "No lootable corpses nearby.");
+			return;
+		}
+
+		// without a worn backpack the move would put the thing itself into the slot
+		const auto &worn = player->getInventoryItem(CONST_SLOT_BACKPACK);
+		if (!worn || !worn->getContainer()) {
+			player->sendTextMessage(MESSAGE_EVENT_ADVANCE, "Attention! You have no backpack for the loot.");
+			return;
+		}
+		uint64_t gold = 0;
+		uint32_t items = 0;
+		bool isLeft = false;
+		bool isFull = false;
+		bool isTooHeavy = false;
+		// With hundreds of bags one move takes nearly 1 ms, and the whole game waits meanwhile. The rest comes with the next press.
+		const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+		constexpr uint32_t maxThings = 80;
+		uint32_t things = 0;
+		bool isMore = false;
+		for (const auto &body : bodies) {
+			const auto content = body.loot->getItemList(); // a copy, because the list changes
+			for (const auto &item : content) {
+				if (!isWanted(item)) {
+					continue;
+				}
+				if (++things > maxThings || std::chrono::steady_clock::now() > end) {
+					isMore = true;
+					break;
+				}
+
+				const uint32_t worth = item->getWorth();
+				const uint16_t count = item->getItemCount();
+				const auto ret = moveNearbyLoot(game, player, body, item, end);
+				const bool isMoved = ret == RETURNVALUE_NOERROR;
+				if (worth != 0) {
+					gold += isMoved ? worth : worth - item->getWorth(); // of a pile a part can move
+				} else if (isMoved || item->getItemCount() != count) {
+					++items;
+				}
+				isLeft = isLeft || !isMoved;
+				isFull = isFull || ret == RETURNVALUE_CONTAINERNOTENOUGHROOM || ret == RETURNVALUE_NOTENOUGHROOM || ret == RETURNVALUE_CONTAINERISFULL;
+				isTooHeavy = isTooHeavy || ret == RETURNVALUE_NOTENOUGHCAPACITY;
+			}
+		}
+
+		if (gold != 0 || items != 0) {
+			const auto goldText = gold != 0 ? fmt::format("{} gold", gold) : "";
+			const auto itemsText = items != 0 ? fmt::format("{} item{}", items, items == 1 ? "" : "s") : "";
+			player->sendTextMessage(MESSAGE_LOOT, fmt::format("You looted {}{}{}.", goldText, gold != 0 && items != 0 ? " and " : "", itemsText));
+		}
+		if (isTooHeavy) {
+			player->sendTextMessage(MESSAGE_EVENT_ADVANCE, "Attention! The loot you are trying to pick up is too heavy for you to carry.");
+		} else if (isFull) {
+			player->sendTextMessage(MESSAGE_EVENT_ADVANCE, "Attention! Your backpack is full.");
+		} else if (isMore) {
+			player->sendTextMessage(MESSAGE_EVENT_ADVANCE, "There is more loot here.");
+		} else if (isLeft) {
+			player->sendTextMessage(MESSAGE_EVENT_ADVANCE, "Attention! Some of the loot cannot be taken.");
+		}
+	}
 } // namespace
 
 void Game::playerLootNearby(uint32_t playerId) {
@@ -6851,6 +6988,15 @@ void Game::playerLootNearby(uint32_t playerId) {
 
 	Player::PlayerLock lock(player);
 	player->setNextActionTask(nullptr);
+
+	// Ardora
+	if (player->isOldProtocol()) {
+		player->resetLoginProtection();
+		player->resetIdleTime();
+		lootNearbyIntoBackpack(*this, player);
+		player->setNextAction(OTSYS_TIME() + g_configManager().getNumber(ACTIONS_DELAY_INTERVAL));
+		return;
+	}
 
 	const auto maxQuickLootCorpses = static_cast<uint32_t>(std::max<int32_t>(1, g_configManager().getNumber(QUICK_LOOT_MAX_CORPSES)));
 	const Position &playerPos = player->getPosition();

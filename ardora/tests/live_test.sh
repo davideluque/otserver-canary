@@ -177,6 +177,9 @@ PYTHON
   ardora report >>said 2>&1 # this time the only problem went away
   expect "two minutes each time" "120 120" "$(xargs <waited)"
   printf '/private-ping \n/private-ping \n/private-ping/fail %s\n/private-ping \n' "$warning" | cmp -s - received || fail "wrong reports"
+  systemctl kill -s STOP ardora; ardora report >>said 2>&1; systemctl kill -s CONT ardora
+  expect "a game that hangs" "/private-ping/fail ARDORA: the game runs, but nobody can get in" "$(tail -n 1 received)"
+  expect "when it goes on" "" "$(ardora problems)"
   touch refuse
   if ardora report >>said 2>&1; then fail "a refused report looked good"; fi
   grep -q 'report could not be sent' said || fail "the failed report said nothing"

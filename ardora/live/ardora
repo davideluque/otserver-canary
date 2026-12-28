@@ -41,6 +41,9 @@ stop() { echo "STOPPED: $*" >&2; exit 1; }
 api() { curl -s -m 5 "http://127.0.0.1:7180$1"; }
 port_open() { bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null; }
 game_ready() { port_open 7171 && port_open 7172; } # login and world
+game_answers() { # a hanging game still takes connections, but only a working one tells its status
+  game_ready && timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/7174 && printf "\006\000\377\377info" >&3 && head -c 40 <&3' 2>/dev/null | grep -aq '<tsqp'
+}
 wait_online() {
   echo -n "waiting for the game (loading the world takes a minute)"
   for _ in $(seq 90); do game_ready && { echo " - online"; return 0; }; echo -n .; sleep 2; done
@@ -179,7 +182,7 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [ ! -e "$report_to" ] || send_report "$(<"$report_to")" "$lines" ;;
   problems)
     for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do systemctl is-active -q "$unit" || echo "ARDORA: $unit is not running"; done
-    ! systemctl is-active -q ardora || game_ready || echo "ARDORA: the game runs, but nobody can log in"
+    ! systemctl is-active -q ardora || game_answers || echo "ARDORA: the game runs, but nobody can get in"
     starts=$(journalctl -u ardora --since "1 hour ago" -o cat 2>/dev/null | grep -c 'server online') || true
     [ "${starts:-0}" -lt 4 ] || echo "ARDORA: the game started $starts times within an hour: sudo ardora logs"
     for unit in nginx otclient-proxy; do

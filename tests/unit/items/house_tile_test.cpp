@@ -12,6 +12,7 @@
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "injection_fixture.hpp"
+#include "items/containers/inbox/inbox.hpp"
 #include "map/house/house.hpp"
 #include "map/house/housetile.hpp"
 #include "test_items.hpp"
@@ -79,12 +80,12 @@ TEST_F(HouseTileTest, ThingsReachTheInboxOfSomebodyWhoIsNoLongerTheOwner) {
 	type.pickupable = true;
 	type.movable = true;
 	const auto coin = std::make_shared<Item>(coinId);
-	tile->internalAddThing(coin);
+	tile->internalAddThing(0, coin);
 	house->setTownId(1);
 	ASSERT_EQ(HOUSE_NOT_INVITED, house->getHouseAccessLevel(player));
 
 	EXPECT_TRUE(house->transferToDepot(player, tile));
-	EXPECT_EQ(player->getInbox(), coin->getParent());
+	EXPECT_EQ(1, player->getInbox()->getItemHoldingCount());
 	EXPECT_FALSE(house->hasItemOnTile());
 }
 

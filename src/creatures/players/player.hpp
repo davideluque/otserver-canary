@@ -1608,6 +1608,8 @@ private:
 
 	void checkTradeState(const std::shared_ptr<Item> &item);
 	bool hasCapacity(const std::shared_ptr<Item> &item, uint32_t count) const;
+	// Ardora: room for something sent to a backpack without a free place: a pile in it or the bags in it, nearest first. nullptr: as Canary does it.
+	std::shared_ptr<Container> findBackpackSpace(const std::shared_ptr<Container> &backpack, const std::shared_ptr<Item> &item, int32_t &index, std::shared_ptr<Item> &destItem, uint32_t flags) const;
 	bool processStashItem(const std::shared_ptr<Item> &item, uint16_t itemCount, uint16_t &refreshDepotSearchOnItem);
 
 	void checkLootContainers(const std::shared_ptr<Container> &item);

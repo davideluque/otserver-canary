@@ -1,95 +1,69 @@
 # Put Ardora online
 
-For the owner of the server: step by step, from an empty machine to a friend who plays from their own computer. You run these steps; nothing here starts by itself before you do.
+From an empty machine to a friend who plays. Do the steps one by one. Each says what to do and what you should see. **If you see something else, stop there** and read what the last lines say.
 
-You work as `ubuntu`, a user with `sudo`: `ssh ubuntu@SERVER_IP` on your own computer opens the new machine, `exit` leaves it. Commands are typed there, unless the text says another machine. Every step says what it does and what you should see. **If you see something else, stop there.** Nothing after it is needed to stay safe.
+You work as `ubuntu`, a user with `sudo`. `ssh ubuntu@SERVER_IP` on your own computer opens the new machine, `exit` leaves it. Type commands on the new machine, unless the text says something else.
 
-**The order keeps you safe:** the new machine is tried with an empty world first, and your characters move only when it works. Until then nothing can be lost: the old world still runs.
+Replace these words in every command:
 
-In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`; `VERSION` is what comes after `live-`, such as `2026.12.25-1`. There is one package for each kind of processor, each with its own SHA256. If your package is not on that page, because it was built for you on another machine, you get it as a file, together with its version and SHA256.
+| Word | What it is |
+|---|---|
+| `SERVER_IP` | the machine's address, from the page where you rented it |
+| `game.example` | the web address of your game |
+| `VERSION`, `SHA256` | the package's version, such as `2026.12.25-1`, and its checksum |
 
-| Part | What runs | Its own user | Reachable from outside |
-|---|---|---|---|
-| Game server | `ardora` | `tibia` | no |
-| Game API, read-only | `ardora-api` | `ardora_api` | no |
-| Accounts in the browser, off at first ([more](signup.md)) | `ardora-signup` | `ardora_signup` | only through nginx |
-| Database | `mariadb` | `mysql` | no, not even through a port |
-| Web client's proxy | `otclient-proxy` | `otweb` | only through nginx |
-| Bots | `otbots` | `otbots` | no |
-| Dashboard | `otdash` | `otdash` | only through nginx |
-| nginx | `nginx` | `www-data` | **yes, ports 80 and 443** |
-
-None of these users can log in, and none has rights beyond its own folder. No password or file of an older trial is used.
-
-## The machine
-
-Any provider will do. This is what it must have:
-
-| What | At least | Check on the machine |
-|---|---|---|
-| System | Ubuntu 24.04, fresh, with nothing else on it | `grep PRETTY /etc/os-release` |
-| Processor | 2, either x86 or ARM | `nproc`, and `uname -m` for the kind |
-| Memory | 4 GB, for the game, the website and up to 5 bots | `free -m` |
-| Disk | 20 GB, 10 of them free | `df -h /` |
-| Address | its own public IPv4 address | on the provider's page |
-| Place | near most of the players: the way there decides how fast the game feels | `ping` from your own computer |
-
-**When memory runs out,** the services protect each other. The game may use 2.5 GB, the API and the accounts much less; one that wants more is ended and started again, alone. If Linux itself has to end something, it prefers this order: bots and dashboard, website and API, the game, and the database last. That is no promise: a program that has become very big can still go earlier. For the bots, the dashboard and the website, their own packages must say so (`OOMScoreAdjust` in their service files). `sudo ardora status` warns when less than 500 MB are left, or when the game comes near its limit. Build nothing on this machine: it takes more memory than all the rest together.
-
-**The swap file:** the installation tries to make one of 2 GB for short peaks, unless the machine has swap already. The game never uses it. After step 1, `swapon --show` names it: `/ardora.swap`, `2G`. If it shows nothing, there is none: the installation said why, and the game runs without it.
-
-**At night, all times UTC.** The game warns players, saves and restarts at 06:05. It takes about a minute. The backup runs at 06:30. Ubuntu checks for updates at 06:35 and starts installing them at 06:45. If the machine was off, Ubuntu skips the missed run. A database update restarts the game too (step 4), and so can an update of a part that the game uses. If an update needs a reboot, the machine reboots right away, even if you are logged in over SSH.
-
-**If the game stays off:** after ten starts within ten minutes it is not started again by itself, and `sudo ardora status` says `ardora is not running`. Look at `sudo ardora logs`, then `sudo ardora start`.
-
-**The only difference between the two kinds of processor** is the package you download: `uname -m` says `x86_64` (Intel and AMD) or `aarch64` (ARM). The commands below choose the right file by themselves; only its SHA256 you take from the matching line.
-
-**Before you pay,** look for four things: the price for a single month after any first offer, tax, whether the IPv4 address and the traffic are included, and that you can cancel every month.
+**Do you have an old world** that must come along? Do steps 1 to 4, then [An old world](#only-if-you-have-an-old-world) instead of steps 5 and 6.
 
 ## Before you start
 
-- Two names (domains) that point to the machine: one for the game, one for the dashboard. Check: `getent hosts game.example` shows the machine's address. With Cloudflare in front it shows Cloudflare's; then look into the settings of your domain there.
-- **Is something else on this machine?** `ls /etc/nginx/sites-enabled /etc/nginx/conf.d` lists sites that go online as soon as nginx starts. "No such file or directory" is good: nothing is there. Otherwise remove the links of those that should stay offline: `sudo rm /etc/nginx/sites-enabled/NAME` (this removes only the link).
+**The machine:** Ubuntu 24.04, fresh, with nothing else on it. At least 2 processors (x86 or ARM), 4 GB of memory and 20 GB of disk. That is enough for the game, the website and up to 5 bots. It needs its own public IPv4 address and should be near most of the players.
 
-**One decision is yours: the protection level.** Below it, players can neither attack players nor be attacked by them.
+- **Before you pay,** look for the price after any first offer, tax, whether the address and the traffic are included, and that you can cancel every month.
+- **In the provider's firewall,** open only 22, 80 and 443.
+- **Leave the provider's extras off:** a monitoring program can open ports of its own, and a login service can ignore your key.
+- **The web address** must point to the machine. If you use Cloudflare, leave its proxy off (grey cloud) until the website works in step 2; the website's guide then says how to switch it on.
 
-| Level | What it means |
-|---|---|
-| **8 (advice, and the default)** | Newcomers are safe on Rookgaard and until they have a vocation. With the fast pace that is a few minutes |
-| 1 | Danger from the first minute, as on the trial server |
-| 20 to 50 | Better if strangers will play |
+**Check,** on your own computer:
 
-You can change it at any time (step 6).
+```sh
+ssh ubuntu@SERVER_IP 'grep PRETTY /etc/os-release; uname -m; nproc; free -m; df -h /; sudo -n true && echo sudo works'
+getent hosts game.example || nslookup game.example
+```
+
+**You should see** Ubuntu 24.04, `x86_64` or `aarch64` (ARM), the size of the machine, `sudo works`, and then the machine's address.
 
 ## 1. The game server
 
-**What it does:** downloads the package, checks that it is the right file, and installs the database, the game and the API. The database is empty and new. It takes some minutes.
-
-**Get the package.** From the releases page, on the new machine:
+**Get the package.** The [releases page](https://github.com/davideluque/otserver-canary/releases) shows versions and checksums. `VERSION` is what comes after `live-`:
 
 ```sh
 cd ~ && curl -fLO https://github.com/davideluque/otserver-canary/releases/download/live-VERSION/ardora-VERSION-$(uname -m).tar.gz
 ```
 
-**Or, if you got it as a file,** on your own computer, which can log in to both machines (`USER@OLD_MACHINE` is your login on the one that has the file, `FOLDER` its folder there). For an ARM machine the name ends in `aarch64`:
+If it says `404`, there is no package for your kind of processor there. Somebody must [build it](server.md#putting-a-change-live) and give you the file, its version and its checksum. Copy the file from your own computer: `scp ardora-VERSION-x86_64.tar.gz ubuntu@SERVER_IP:` (ARM: `aarch64`).
 
-```sh
-scp -3 "USER@OLD_MACHINE:FOLDER/ardora-VERSION-x86_64.tar.gz" ubuntu@SERVER_IP:
-```
-
-**Then check and install it,** on the new machine:
+**Check and install it.** This takes some minutes:
 
 ```sh
 cd ~ && echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardora-VERSION-$(uname -m).tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
 ```
 
-**You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup`, `ardora-backup.timer` and `ardora-report.timer` are `active`.
+**You should see** `OK`, six parts that start with `==`, then `online`, and a table where the first six lines say `active`.
 
-**If it stops,** it says why, and running it again continues. It never touches a database that is already there. If it cannot be made to work, keep its last lines and the output of `sudo ardora status` and `sudo ardora logs`, and have them looked at; look for passwords in them before you send them to anybody. The old world still runs.
+**If it stops,** it says why. Running it again continues, and it never touches a world that is already there.
+
+**Check the limits for the memory:**
+
+```sh
+swapon --show
+systemctl show ardora -p MemoryMax -p MemorySwapMax -p OOMScoreAdjust
+```
+
+**You should see** `/ardora.swap` with `2G`, then `2621440000`, `0` and `-500`. If the machine had swap already, you see that instead. If there is none, the installation said why, and the game runs without it.
 
 ## 2. The website
 
-**First, Node 24**, which the web client's proxy runs on. This takes the newest version 24 from nodejs.org and checks it:
+**First, Node 24:**
 
 ```sh
 cd /var/tmp && base=https://nodejs.org/dist/latest-v24.x
@@ -99,55 +73,61 @@ curl -fO "$base/$file" && curl -fsS $base/SHASUMS256.txt | grep " $file\$" | sha
 
 **You should see** `OK` and a version that starts with `v24`.
 
-**Then follow [its guide](https://github.com/davideluque/otclient-web/blob/main/docs/hosting.md)**, in its order: graphics, certificate, the site's password, then `install`. It needs the ports 80 and 443 open to the internet; 80 is for the certificate. The game's ports are already the ones it expects: login `7171` and the 8.60 world `7172`.
+**Then follow [the website's guide](https://github.com/davideluque/otclient-web/blob/main/docs/hosting.md)**, in its order: programs, graphics, certificate, the site's password, `install`. The first `install` stops because it does not know your web address yet. That is right: write it into the settings as the guide says, and run the same line again.
 
-**You should see** at `https://game.example/` first a question for name and password, then the login of the game.
+**You should see** `Live:` with `(behind the password)`, and `Good` from the check of the graphics. At `https://game.example/` the browser asks for a name and password, then shows the login of the game. The name is `family`.
 
 ## 3. Check that only the website is open
+
+On the new machine:
 
 ```sh
 sudo ss -ltnp | grep -v -e 127.0.0. -e '\[::1\]'
 ```
 
-**You should see** only ports 22, 80 and 443. The dashboard and the bots add nothing to it later. If any of 7171 to 7175, 7180, 7190, 7393, 8091, 8621 or 3306 is in this list, switch all of it off: `sudo systemctl stop nginx ardora ardora-api ardora-signup mariadb`. A reboot would start it again.
+**You should see** only the ports 22, 80 and 443. The end of each line names the program.
 
-Then from another computer, not on this machine. In the last line, `NAME` is the site's user, and it asks for the site's password:
+Then on your own computer. The last line asks for the site's password:
 
 ```sh
 for port in 7171 7172 7173 7174 7175 7180 7190 7393 8091 8621 3306; do nc -vz -w 5 SERVER_IP $port; done
 curl -s -o /dev/null -w '%{http_code}\n' https://game.example/game
 curl -s -o /dev/null -w '%{http_code}\n' https://game.example/enter/wrong
 curl -s -o /dev/null -w '%{http_code}\n' https://game.example/v1/players
-curl -s -o /dev/null -w '%{http_code}\n' -u NAME https://game.example/v1/players
+curl -s -o /dev/null -w '%{http_code}\n' -u family https://game.example/v1/players
 ```
 
-**You should see** eleven times a failure or a timeout, then `401`, `404`, `401`, and after the password `404`. The first `401` is the way to the game: nobody gets there without the site's password. The `404` after it is the TV's own way in: without its secret address it opens nothing. Keep that address to yourself, and take it out of any log you pass on. Take the machine's address in the first line, not the name: with Cloudflare in front, the name would only test Cloudflare. `/v1/players` is the game's read-only API on port 7180: it knows where everybody is, so it must answer nobody outside. If an answer differs, stop, on the new machine: `sudo systemctl stop nginx`.
+**You should see** eleven failures or timeouts, then `401`, `404`, `401`, `404`.
 
-## 4. Try it with the empty world
+**If anything differs,** switch it off on the new machine and find out why before you go on. A reboot would start it again:
 
-**What it does:** plays a few minutes in the empty world, and breaks it on purpose. Nothing here matters yet, so this is the time to find out.
+```sh
+sudo systemctl stop nginx otclient-proxy ardora ardora-api ardora-signup mariadb
+```
 
-Make an account that is only for this. It asks twice for a password and shows nothing while you type:
+## 4. Try the empty world
+
+Nothing here matters yet, so break it now. Make an account only for this. It asks twice for a password and shows nothing while you type:
 
 ```sh
 sudo ardora new-account trytest
 sudo ardora new-character trytest "Try Test" male
 ```
 
-1. **Play:** log in at `https://game.example/`, walk around, open the backpack, log out.
-2. **Go back in time:** make a backup, then a second account, then put the backup back. `FILE` is the newest name in the list that starts with `manual-`.
+1. **Play:** log in at `https://game.example/`, walk around, log out.
+2. **Go back in time.** `FILE` is the newest name in the list that starts with `manual-`:
 
    ```sh
    sudo ardora backup
    sudo ardora new-account secondtry
    sudo ardora backups
    sudo ardora restore FILE
+   sudo ardora lock secondtry
    ```
 
-   **You should see** `online`. Then `sudo ardora lock secondtry` says `there is no account 'secondtry'`: the restore worked.
-3. **Reboot:** `sudo reboot`. Two minutes later, log in again and run `sudo ardora status`. **You should see** everything `active` and the login port `open`, without having started anything. Log in at the website: "Try Test" stands where you left it.
-
-4. **The database stops and starts,** as in an update that Ubuntu installs by itself at night:
+   **You should see** `online`, and at the end `there is no account 'secondtry'`: the restore worked.
+3. **Reboot:** `sudo reboot`. Two minutes later, log in again and run `sudo ardora status`. **You should see** everything `active` and both ports `open`. "Try Test" stands where you left it.
+4. **Stop and start the database,** as Ubuntu's own updates do at night:
 
    ```sh
    sudo systemctl stop mariadb
@@ -156,9 +136,9 @@ sudo ardora new-character trytest "Try Test" male
    sudo ardora status
    ```
 
-   **You should see** `online` after about a minute, and everything `active`. If `ardora` stays `inactive`, `sudo ardora start` brings the game back, but an update at night would leave it off. Get that repaired before friends play.
+   **You should see** `online` after about a minute, and everything `active`.
 
-**If one of the four fails,** do not go on to step 5. Your characters are still on the old machine, and it still runs.
+**Go on only if all four are good.** If not, keep the output of `sudo ardora status` and `sudo ardora logs`, and have it looked at. Look for passwords in it before you send it to anybody.
 
 ## 5. Make the world clean again
 
@@ -182,40 +162,120 @@ sudo mariadb -N ardora -e "SELECT COUNT(*) FROM accounts; SELECT COUNT(*) FROM p
 
 **You should see** `online`, then `0` and `0`: no account, no character.
 
-### A new account
+## 6. Your character and your settings
 
-If nothing moves, or somebody new plays: this makes an account and a level 1 character in Rookgaard. It asks twice for a password and shows nothing while you type.
+The account's name has small letters and digits. The last word is `male` or `female`. Take a **long password that you use nowhere else** (8 to 29 signs):
 
 ```sh
 sudo ardora new-account anna
 sudo ardora new-character anna "Anna Bell" female
 ```
 
-**You should see** `Account 'anna' is ready` and `'Anna Bell' starts in Rookgaard at level 1`. The account's name is written in small letters; the last word is `male` or `female`.
+**You should see** `Account 'anna' is ready` and `'Anna Bell' starts in Rookgaard at level 1`. Log in and walk a little, then `sudo ardora backup`.
 
-Take a **long password that you use nowhere else**, above all for your own account.
-
-**Never ban an IP address in the game.** All players come through the website, so the game sees them all as 127.0.0.1, and such a ban would lock out everybody. Ban the account instead.
-
-## 6. Your settings
+**Settings,** if you want to change them. Updates keep both files:
 
 | File | What is in it |
 |---|---|
-| `/etc/ardora/server.lua` | protection level and ports |
-| `/etc/ardora/pace.lua` | how fast the game is: attacks, walking, experience, loot, gold. Sets `fast` and `classic` |
+| `/etc/ardora/server.lua` | the protection level: below it, players cannot attack players or be attacked by them. `8` keeps newcomers safe on Rookgaard, `1` means danger from the first minute, `20` to `50` is better if strangers play |
+| `/etc/ardora/pace.lua` | how fast the game is: `fast` or `classic` |
 
 ```sh
 sudo nano /etc/ardora/server.lua
 sudo ardora restart
 ```
 
-**You should see** `online` again after about a minute. Updates keep both files.
+**You should see** `online` after about a minute.
 
-## 7. The bots (you can do this later)
+## 7. Your friends
 
-Follow [their guide](https://github.com/davideluque/ot-player-ai/blob/main/docs/DEPLOY.md). When it comes to the accounts, there are two ways.
+**They make their own account** on the login page. Switch that on:
 
-**New bots,** if none came along in step 5:
+```sh
+sudo install -m 644 /srv/otclient/current/server/nginx-signup.conf.example /etc/nginx/otclient/local-signup.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo ardora signup on
+```
+
+**You should see** `test is successful` and `accounts on website  ON`. Check on your own computer that it is behind the site's password:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://game.example/signup
+```
+
+**You should see** `401`. If not, `sudo ardora signup off`.
+
+**Send each friend** the web address, the name `family` and the site's password. There is room for 30 accounts, bots included ([more](signup.md)). When all have one: `sudo ardora signup off`.
+
+**Or make the account yourself,** as in step 6. A forgotten password: `sudo ardora new-password anna`.
+
+**The real test:** a friend, on a computer that was never used for the game, best not in your own network.
+
+1. They open the web address, give the site's password, and make an account.
+2. They leave the temple, kill a rat, take its loot, and reach level 8.
+3. They go to the Oracle above the academy and say `hi`, `yes`, a town, a vocation, `yes`.
+4. They close the browser in the middle of a walk, open it again, and are where they were.
+
+If all this works, Ardora is online.
+
+**Never ban an IP address in the game.** All players come through the website, so they share one address, and the ban would lock out everybody. Lock the account instead: `sudo ardora lock anna`.
+
+## 8. A copy of the backup on another computer
+
+Do this in the first days. The server makes a backup every day and keeps 14 days, but a broken disk takes them all. Another computer that is always on (Linux; a Mac is not tested) fetches the newest one every day.
+
+**On the other computer,** make a key only for this:
+
+```sh
+ssh-keygen -q -t ed25519 -N '' -C ardora_copy -f ~/.ssh/ardora_copy && cat ~/.ssh/ardora_copy.pub
+```
+
+**On the new server,** let it in, with the whole line you just saw between the quotes:
+
+```sh
+sudo ardora backup-login 'ssh-ed25519 AAAA... ardora_copy'
+```
+
+**You should see** `the computer with this key can fetch the newest backup as ardora_copy, and do nothing else`.
+
+**On the other computer again.** Answer `yes` when it asks whether you know the server:
+
+```sh
+mkdir -p -m 700 ~/ArdoraBackups && curl -fLo ~/ArdoraBackups/copy-backup.sh https://raw.githubusercontent.com/davideluque/otserver-canary/ardora/ardora/live/copy-backup.sh
+ssh -i ~/.ssh/ardora_copy ardora_copy@SERVER_IP > /dev/null
+sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ssh/ardora_copy
+```
+
+**You should see** `good:` and a file name. Then do it every day at 20:00, and run once exactly what stands in the list:
+
+```sh
+(crontab -l; echo '0 20 * * * sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ssh/ardora_copy') | crontab -
+crontab -l | grep copy-backup | cut -d' ' -f6- | sh
+```
+
+**You should see** `good:` again. If not, correct the address with `crontab -e`.
+
+- **All copies stay,** one small file for each day. They hold the players' hashed passwords: keep them private.
+- **If it fails,** the file `ARDORA-BACKUP-FAILED.txt` on that computer says why. After two days without a copy, the server warns you when you log in and in `sudo ardora status`.
+- **To use a copy,** copy it to the server and run `sudo ardora restore ~/ardora-DATE.sql.gz`. It holds the world and the accounts, not the settings of step 6.
+- **To take the login away:** `sudo ardora backup-login off`.
+
+## 9. The server writes to you when something is wrong
+
+1. Make an account at [healthchecks.io](https://healthchecks.io) and one check: **period 1 hour, grace 2 hours**. Copy its ping address. Keep it secret, like a password.
+2. Run `sudo ardora report-to`, paste the address (nothing shows) and press Enter. **You should see** `the test report arrived`.
+3. On their page, send a test notification to your e-mail. Look in the spam folder too. Only when it arrives is this step done.
+
+It writes when something in `sudo ardora problems` lasts longer than two minutes, checked once an hour, or when the server says nothing for three hours. To switch it off: `sudo ardora report-to off`, and pause the check on their page.
+
+## 10. Bots, if you want them
+
+Install them by [their guide](https://github.com/davideluque/ot-player-ai/blob/main/docs/DEPLOY.md). In their settings:
+
+- the server's data is `/srv/ardora/current`, the world's port `7172`, and the health address `http://127.0.0.1:7180/v1/health`
+- give every bot `level = 1`. Then it starts in Rookgaard without a vocation, like everybody else
+
+Then make their accounts. The passwords go straight into the bots' private file and are never shown:
 
 ```sh
 sudo bots accounts
@@ -224,74 +284,24 @@ sudo bots accounts
 sudo bots start
 ```
 
-The first `accounts` writes the list of names, the second takes over the accounts that were made. In the bots' settings, the server's data is `/srv/ardora/current` and its health address `http://127.0.0.1:7180/v1/health`.
+The first line writes the list. Each beginner's line ends with `none`, `Rookgaard`, `1`. If the second line refuses that and asks for a level from 8 to 200, the server is too old: update it first.
 
-## 8. The dashboard (you can do this later)
+**You should see** `characters are in`, `bots are ready`, `accounts are in`, and a line that starts with `ok:`. Two minutes later `sudo bots status` shows them `[online]`.
 
-Follow [its guide](https://github.com/davideluque/ot-player-dashboard/blob/main/docs/DEPLOY.md). Its installer looks for Node in the usual places, and step 2 put it somewhere else, so tell it: `sudo NODE=/opt/node-24/bin/node sh install.sh ...`. In its settings: the game's API is `http://127.0.0.1:7180`, the bots' is `http://127.0.0.1:7393`. The certificate is made as for the web client, with the dashboard's name.
+**Before you stop or update the game,** run `sudo bots stop`. They walk somewhere safe and log out, which takes some minutes. Afterwards `sudo bots start`.
 
-**You should see** its own login page at `https://dashboard.example`.
+## 11. The dashboard, if you want it
 
-## 9. A copy of the backup on another computer
+It needs a web address of its own. Follow [its guide](https://github.com/davideluque/ot-player-dashboard/blob/main/docs/DEPLOY.md), with these differences:
 
-The server makes a backup every day at 06:30 UTC and keeps 14 days, in `/var/backups/ardora`. A copy must live somewhere else too, because a broken disk takes both. **The old machine, where the trial server was, fetches it once a day.** It is always on and stands somewhere else. The new server never logs in there.
+- Tell its installer where Node is: `sudo NODE=/opt/node-24/bin/node sh install.sh ...`
+- In its settings, the game's API is `http://127.0.0.1:7180` and the bots' is `http://127.0.0.1:7393`.
+- Make its certificate as for the website, with its own name.
+- `sudo systemctl enable otdash` starts it after every reboot. Without this it stays off.
 
-**On the old machine,** make a key that is only for this, and show its public half:
+**You should see** its own login page at its address.
 
-```sh
-ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/ardora_copy && cat ~/.ssh/ardora_copy.pub
-```
-
-**On the new server,** let that key in, with the line you just saw between the quotes. It gets a login that can fetch the newest backup and do nothing else. `sudo ardora backup-login off` takes it away again.
-
-```sh
-sudo ardora backup-login "ssh-ed25519 AAAA... name"
-```
-
-**On the old machine again,** say once that you know this server: answer `yes`. The backup it sends is thrown away this time.
-
-```sh
-ssh -i ~/.ssh/ardora_copy ardora_copy@SERVER_IP > /dev/null
-```
-
-Then, in the server's folder there, put the script next to its copies and try it:
-
-```sh
-mkdir -p -m 700 ~/ArdoraBackups && cp ardora/live/copy-backup.sh ~/ArdoraBackups/
-sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ssh/ardora_copy
-```
-
-**You should see** `good:` and the file's name. To do it every day, run `crontab -e` there and add one line:
-
-```
-0 20 * * * sh ~/ArdoraBackups/copy-backup.sh ardora_copy@SERVER_IP ~/ArdoraBackups -i ~/.ssh/ardora_copy
-```
-
-**How many copies stay?** All of them, one file for each day. On the trial server a backup had 65 KB; a year of those is about 24 MB. A damaged or cut-off download never replaces a good copy.
-
-**If something fails, you see it on the new server,** every time you log in there and in `sudo ardora status`: no fresh backup, a damaged one, or nobody fetched one for two days. That also covers a full disk on the old machine: with less than 500 MB free it does not even ask for the backup, so the new server notices. The new server only knows that a backup was fetched, not that it was kept: look into the folder once in a while. On the old machine, the file `ARDORA-BACKUP-FAILED.txt` says why, on the desktop or in your home folder, until it works again.
-
-**A second copy on your Mac,** if you want one: the same steps there, with the script [from this repository](../../ardora/live/copy-backup.sh). This is written for a Mac but was **not tested on one**, and a closed laptop fetches nothing. The server's warning does not tell the two apart: one of them is enough to keep it quiet.
-
-The file holds the players' (hashed) passwords: keep it private.
-
-### Hear about trouble even if the server goes quiet
-
-Make an account at [healthchecks.io](https://healthchecks.io) and one check with **period 1 hour** and **grace 2 hours**. Copy its ping address. On the new server run `sudo ardora report-to` and paste it when asked. It stays out of the shell history. Keep it secret.
-
-**You should see** `the test report arrived`. At 20 past each hour the server checks again. If a problem lasts through a second check two minutes later, it sends the lines from `sudo ardora problems`. Healthchecks also warns you after three hours without a report. To switch it off, run `sudo ardora report-to off` and pause the check there.
-
-## 10. The real test: a friend
-
-On the new machine, reboot once more with everything installed (`sudo reboot`, then `sudo ardora status`), and repeat both checks of step 3. Once you have started the bots and the dashboard, they come back after a reboot too; `sudo bots stop` keeps the bots out of this test. Then, last of all, with a **new** account, on a computer that has never been used for the game, best not in your own network.
-
-1. `sudo ardora new-account ben` and `sudo ardora new-character ben "Ben Friend" male`
-2. Your friend opens `https://game.example/`, gives the site's password, then the account.
-3. They leave the temple, kill a rat, take its loot, and reach level 8.
-4. They go to the Oracle above the academy and say `hi`, `yes`, a town, a vocation, `yes`.
-5. They close the browser in the middle of a walk, open it again, and are where they were.
-
-If all five work, Ardora is online.
+**After step 10 or 11,** reboot once, look at `sudo ardora status`, and do step 3 again. The list of open ports must be the same as before.
 
 ## Later
 
@@ -299,20 +309,28 @@ If all five work, Ardora is online.
 |---|---|
 | See if all is well | `sudo ardora status` |
 | Stop, start, restart | `sudo ardora stop`, `sudo ardora start`, `sudo ardora restart` |
-| Update | `sudo ardora update VERSION SHA256`. If you have bots: `sudo bots stop` before it, `sudo bots start` after it. It makes a backup first and goes back by itself if the new version does not start |
-| Undo an update | `sudo ardora go-back` |
-| Make a backup now | `sudo ardora backup` |
-| Put a backup back | `sudo ardora backups`, then `sudo ardora restore FILE`. It saves the current state first |
 | See what went wrong | `sudo ardora logs` |
+| Update | `sudo ardora update VERSION SHA256`. It makes a backup first, and goes back by itself if the new version does not start |
+| Undo an update | `sudo ardora go-back`. If it says that the update also changed the database, going back would lose what was played since |
+| Put a backup back | `sudo ardora backups`, then `sudo ardora restore FILE`. It saves the current state first |
+| Update the website | [its guide](https://github.com/davideluque/otclient-web/blob/main/docs/hosting.md#update) |
 
-**An update from a file** instead of the releases page: copy it to the new machine as in step 1, put it into a folder with the version's name, and say where that folder is. The bots stop and start as above:
+**An update from a file:** copy it to the machine as in step 1, then:
 
 ```sh
 mkdir -p ~/packages/live-VERSION && mv ~/ardora-VERSION-$(uname -m).tar.gz ~/packages/live-VERSION/
 sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
 ```
 
-A server installed before 2026.12.28-3 runs `sudo ardora timers` once after its first update. Later updates do it by themselves. If you go back to such a version, pause the check at healthchecks.io: it sends no reports.
+**You should see** `online` and `version VERSION is running`. If it complains about the file, nothing has changed: copy it again. If `sudo ardora status` then shows `ardora-report.timer` as `inactive`, the server was installed by an older version: run `sudo ardora timers` once.
+
+If you go back to a version without that timer, pause the check of step 9: that version sends no reports.
+
+**Every night, in UTC:** the game warns the players, saves and restarts at 06:05. The backup runs at 06:30. Ubuntu installs its updates at 06:45 and reboots at once if it must, even if you are logged in.
+
+**Memory:** the game may use 2.5 GB. At that limit it is ended and starts again, and up to 15 minutes of play can be lost. In the first weeks, look at `sudo ardora status` now and then shortly before 06:00 UTC: it warns before the limit. Never build anything on this machine.
+
+**If the game stays off:** after ten starts within ten minutes it gives up. Look at `sudo ardora logs`, then `sudo ardora start`.
 
 ## Only if you have an old world
 

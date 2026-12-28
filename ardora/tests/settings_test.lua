@@ -31,6 +31,7 @@ end
 equal(0, houseLoseAfterInactivity, "nobody loses a house by being away")
 equal(false, toggleCyclopediaHouseAuction, "no house auctions, so !buyhouse works")
 equal(8, houseBuyLevel, "level for a house")
+equal("never", houseRentPeriod, "no rent is promised that nobody collects")
 equal(0, boostedBossLootBonus, "extra loot from the boosted boss")
 equal(1, boostedBossKillBonus, "a kill of the boosted boss counts once")
 equal(0, forgeInfluencedLimit, "forge, influenced monsters")

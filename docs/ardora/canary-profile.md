@@ -76,6 +76,7 @@ Kinds: **protocol**, **data** (files), **rules**.
 | Towns | 3 | 30, Thais is number 8 | rules and data | bots |
 | Premium | Check the server's setting | Everybody has premium | rules | both |
 | House rent | Never | Monthly | rules | none |
+| Buying a house | Check the server's scripts | `!buyhouse` at its door: 1,000 gold per square meter, level 8, one per character. `!leavehouse` and `!sellhouse NAME` take effect at the next restart | rules | none |
 | Equipment slots | `classicEquipmentSlots = true` | No such setting | rules | web client |
 | Monk | Off | On | rules | both |
 

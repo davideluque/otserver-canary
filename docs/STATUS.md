@@ -58,6 +58,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | What is sent to a full backpack goes into the bags inside it | one function in `player.cpp` | With a full backpack loot was refused although a bag in it had room (#104) |
 | 8.60 clients can loot all bodies nearby with one press | one function in `game.cpp`, a few lines in `protocolgame.cpp`, one in `player_choices.lua` | As in Tibia today, and the client can't choose containers for loot (#105) |
 | A fire, poison or energy field hurts whoever stands where it is thrown | a few lines in `combat.cpp` | It did nothing until they walked (#110) |
+| A clicked way starts at once, and a new click forgets the thing clicked before | one line each in `game.cpp`, `creature.cpp` and `protocolgame.cpp` | A click waited a whole step before it began, and the character went back to the old thing (#111) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

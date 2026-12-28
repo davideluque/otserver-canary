@@ -5067,17 +5067,10 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 	const bool isNew = !source || source == VirtualCylinder::virtualCylinder;
 	const bool autoStack = item->isStackable() && !isNew && !hasBitSet(FLAG_IGNOREAUTOSTACK, flags);
 
-	// Slow: Container::queryAdd counts everything in the backpack each time. So it is asked only about a place that would be taken.
-	bool isBackpackAtLimit = false;
-	const auto accepts = [&](const std::shared_ptr<Container> &container, int32_t place) {
-		const ReturnValue ret = container->queryAdd(place, item, item->getItemCount(), flags);
-		isBackpackAtLimit = isBackpackAtLimit || ret == RETURNVALUE_CONTAINERISFULL; // the same answer for every bag in it
-		// Game::internalMoveItem asks again and then says "too heavy" instead of "no room"
-		return ret == RETURNVALUE_NOERROR || ret == RETURNVALUE_NOTENOUGHCAPACITY;
-	};
-
-	if (accepts(backpack, INDEX_WHEREEVER)) {
-		return nullptr; // what is put onto a container goes into that container, as long as it has a free place
+	// what is put onto a container goes into that container, as long as it has a free place; other refusals hold for its bags too
+	const ReturnValue backpackAnswer = backpack->queryAdd(INDEX_WHEREEVER, item, item->getItemCount(), flags);
+	if (backpackAnswer != RETURNVALUE_CONTAINERNOTENOUGHROOM && backpackAnswer != RETURNVALUE_CONTAINERISFULL) {
+		return nullptr;
 	}
 
 	std::shared_ptr<Container> freeBag;
@@ -5086,7 +5079,7 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 	int32_t partIndex = 0;
 
 	std::vector<std::shared_ptr<Container>> containers { backpack };
-	for (size_t i = 0; i < containers.size() && !isBackpackAtLimit; ++i) {
+	for (size_t i = 0; i < containers.size(); ++i) {
 		const auto container = containers[i]; // a copy, because the list grows
 		// the gold pouch and the store inbox have pages and rules of their own, a quiver takes only ammunition
 		if (container == tradeItem || container->hasPagination() || (container->isQuiver() && item->getWeaponType() != WEAPON_AMMO)) {
@@ -5094,6 +5087,16 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 		}
 
 		const bool hasFreePlace = container->size() < container->capacity();
+		// slow with hundreds of bags, so each is asked only if it would be taken, and only once
+		std::optional<bool> answer;
+		const auto accepts = [&] {
+			if (!answer) {
+				const ReturnValue ret = container->queryAdd(0, item, item->getItemCount(), flags); // a place, so only the rules count, not the room
+				// Game::internalMoveItem asks again and then says "too heavy" instead of "no room"
+				answer = ret == RETURNVALUE_NOERROR || ret == RETURNVALUE_NOTENOUGHCAPACITY;
+			}
+			return *answer;
+		};
 		bool hasTradedPile = false;
 		int32_t n = 0;
 		for (const auto &listItem : container->getItemList()) {
@@ -5103,7 +5106,7 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 				if (listItem == tradeItem) {
 					hasTradedPile = true;
 				} else if (const bool takesAll = hasFreePlace || listItem->getItemCount() + item->getItemCount() <= listItem->getStackSize();
-				           autoStack && (takesAll || !partBag) && accepts(container, n)) {
+				           autoStack && (takesAll || !partBag) && accepts()) {
 					if (takesAll) {
 						index = n;
 						destItem = listItem;
@@ -5118,7 +5121,7 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 		}
 
 		// Container::queryDestination would put it on the traded pile
-		if (!freeBag && hasFreePlace && !hasTradedPile && accepts(container, INDEX_WHEREEVER)) {
+		if (!freeBag && hasFreePlace && !hasTradedPile && accepts()) {
 			freeBag = container;
 			if (!item->isStackable()) {
 				break; // no pile to look for

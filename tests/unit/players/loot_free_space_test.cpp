@@ -224,6 +224,23 @@ TEST_F(LootFreeSpaceTest, TheNearerOfTwoBagsIsTaken) {
 	EXPECT_TRUE(deep->empty());
 }
 
+TEST_F(LootFreeSpaceTest, ABagWithTooManyBagsInItIsPassedBy) {
+	const auto manyBags = [](int howMany) {
+		auto outer = bag();
+		for (int i = 0; i < howMany; ++i) {
+			outer = bag({ outer });
+		}
+		return outer;
+	};
+	const auto crowded = manyBags(300);
+	const auto other = bag();
+	wear(fullBag({ crowded, other }));
+	const auto found = manyBags(250); // at most 500 in one bag
+
+	EXPECT_EQ(RETURNVALUE_NOERROR, loot(found));
+	EXPECT_TRUE(isIn(found, other));
+}
+
 // --- piles ---
 
 TEST_F(LootFreeSpaceTest, CoinsStayInABackpackWithAFreePlaceAsToday) {

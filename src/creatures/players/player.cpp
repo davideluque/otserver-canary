@@ -5067,8 +5067,11 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 	const bool isNew = !source || source == VirtualCylinder::virtualCylinder;
 	const bool autoStack = item->isStackable() && !isNew && !hasBitSet(FLAG_IGNOREAUTOSTACK, flags);
 
+	// Slow: Container::queryAdd counts everything in the backpack each time. So it is asked only about a place that would be taken.
+	bool isBackpackAtLimit = false;
 	const auto accepts = [&](const std::shared_ptr<Container> &container, int32_t place) {
 		const ReturnValue ret = container->queryAdd(place, item, item->getItemCount(), flags);
+		isBackpackAtLimit = isBackpackAtLimit || ret == RETURNVALUE_CONTAINERISFULL; // the same answer for every bag in it
 		// Game::internalMoveItem asks again and then says "too heavy" instead of "no room"
 		return ret == RETURNVALUE_NOERROR || ret == RETURNVALUE_NOTENOUGHCAPACITY;
 	};
@@ -5083,14 +5086,14 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 	int32_t partIndex = 0;
 
 	std::vector<std::shared_ptr<Container>> containers { backpack };
-	for (size_t i = 0; i < containers.size(); ++i) {
+	for (size_t i = 0; i < containers.size() && !isBackpackAtLimit; ++i) {
 		const auto container = containers[i]; // a copy, because the list grows
-		// the gold pouch and the store inbox have pages and rules of their own
-		if (container == tradeItem || container->hasPagination()) {
+		// the gold pouch and the store inbox have pages and rules of their own, a quiver takes only ammunition
+		if (container == tradeItem || container->hasPagination() || (container->isQuiver() && item->getWeaponType() != WEAPON_AMMO)) {
 			continue;
 		}
 
-		const bool hasFreePlace = accepts(container, INDEX_WHEREEVER);
+		const bool hasFreePlace = container->size() < container->capacity();
 		bool hasTradedPile = false;
 		int32_t n = 0;
 		for (const auto &listItem : container->getItemList()) {
@@ -5099,25 +5102,27 @@ std::shared_ptr<Container> Player::findBackpackSpace(const std::shared_ptr<Conta
 			} else if (item->isStackable() && listItem->equals(item) && listItem->getItemCount() < listItem->getStackSize()) {
 				if (listItem == tradeItem) {
 					hasTradedPile = true;
-				} else if (autoStack && accepts(container, n)) {
-					if (hasFreePlace || listItem->getItemCount() + item->getItemCount() <= listItem->getStackSize()) {
+				} else if (const bool takesAll = hasFreePlace || listItem->getItemCount() + item->getItemCount() <= listItem->getStackSize();
+				           autoStack && (takesAll || !partBag) && accepts(container, n)) {
+					if (takesAll) {
 						index = n;
 						destItem = listItem;
 						return container;
 					}
-					if (!partBag) {
-						partBag = container;
-						partPile = listItem;
-						partIndex = n;
-					}
+					partBag = container;
+					partPile = listItem;
+					partIndex = n;
 				}
 			}
 			++n;
 		}
 
 		// Container::queryDestination would put it on the traded pile
-		if (!freeBag && hasFreePlace && !hasTradedPile) {
+		if (!freeBag && hasFreePlace && !hasTradedPile && accepts(container, INDEX_WHEREEVER)) {
 			freeBag = container;
+			if (!item->isStackable()) {
+				break; // no pile to look for
+			}
 		}
 	}
 

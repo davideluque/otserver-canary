@@ -362,7 +362,7 @@ Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and 
 Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a copy of the server for 8 hours, on average 11 of them in the game:
 
 - No crash. The game used at most 1.7 GB of memory, and that was still growing by about 20 MB an hour at the end. The daily restart starts it over. The database used 143 MB.
-- The game keeps every square of the map in memory that somebody came near, about 1.3 KB each, until the next restart. The whole map does not fit into 4 GB. Between the start and the limit of 2.5 GB there is room for about 850,000 new squares. The bots saw about 120,000 in the first hour and fewer in each hour after it. At the limit the game is ended and starts again, and what happened since the last save, up to 15 minutes, is lost. So look at `sudo ardora status` now and then in the first weeks, shortly before the daily restart: it warns when the game comes near its limit.
+- The game keeps every square of the map in memory that somebody came near, about 1.3 KB each, until the next restart. The whole map does not fit into 4 GB. Between the start and the limit of 2.5 GB there is room for about 850,000 new squares. The bots saw about 120,000 in the first hour and fewer in each hour after it. At the limit the game is ended and starts again, and what happened since the last save, usually up to 15 minutes, can be lost. So look at `sudo ardora status` now and then in the first weeks, shortly before the daily restart: it warns when the game comes near its limit.
 - 4 to 8 % of one processor core on average, 12 % at most.
 - A save every 15 minutes stops the game for about 160 ms, 270 ms at most.
 - A restart takes 21 seconds.
@@ -374,7 +374,7 @@ Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a co
 - **The reboot:** does everything come back by itself? Step 4.
 - **An update of the database:** does the game start again with it? Step 4.
 - **The limits for the memory and the swap file:** `swapon --show` and `systemctl show ardora -p MemoryMax -p MemorySwapMax -p OOMScoreAdjust` after step 1. The second one must say `2621440000`, `0` and `-500`.
-- **What Linux ends first when the memory is full:** the bots, the dashboard and the website before the game. In a test only a stand-in for the bots was there, and it did go first.
+- **What Linux ends first when the memory is full:** it should prefer the bots, the dashboard and the website to the game. Only a stand-in for the bots was tested, and it did go first.
 - **The old machine that fetches the backups:** its first real copy. Step 9.
 - **A friend on a new computer.** Step 10.
 

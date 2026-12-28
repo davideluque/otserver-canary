@@ -68,7 +68,8 @@ function warWolfDenHole.onStepIn(creature, item, position, fromPosition)
 		return true
 	end
 	local missionState = player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06)
-	if missionState == -1 or missionState >= 4 then
+	-- Ardora: who died down there or lost the leather may go in again, until Tom has it
+	if missionState == -1 or missionState >= 7 then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have no business down there.")
 		player:teleportTo(fromPosition, true)
 	end
@@ -134,6 +135,9 @@ warWolfDenTiles:register()
 
 -- War wolf den boost tiles
 
+-- Ardora: enough for a level 1 character who taps every step, also over a slow line
+local runTime = 45000
+
 local function teleportBack(uid)
 	local player = Player(uid)
 	if player and player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06) == 5 then
@@ -156,10 +160,10 @@ function warWolfDenBoostTiles.onStepIn(creature, item, position, fromPosition)
 		player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06, 5)
 		player:getPosition():sendMagicEffect(CONST_ME_POFF)
 		local conditionHaste = Condition(CONDITION_HASTE)
-		conditionHaste:setParameter(CONDITION_PARAM_TICKS, 25000)
+		conditionHaste:setParameter(CONDITION_PARAM_TICKS, runTime)
 		conditionHaste:setFormula(1.3, 40, 1.3, 40) -- Ardora: as the haste spell; the old numbers made the run slower
 		player:addCondition(conditionHaste)
-		addEvent(teleportBack, 25000, player:getId())
+		addEvent(teleportBack, runTime, player:getId())
 	end
 	return true
 end
@@ -177,14 +181,14 @@ function poacherCorpse.onUse(player, item, frompos, itemEx, topos)
 	if missionState == -1 then
 		return true
 	end
-	-- Ardora: landing on tile 25025 already advances the mission to 3.
-	if missionState == 2 or missionState == 3 then
-		local corpseState = player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.PoacherCorpse)
-		if corpseState == -1 then
+	-- Ardora: landing on tile 25025 already advances the mission to 3. A lost knife or leather can be fetched again.
+	if missionState >= 2 and missionState <= 6 then
+		if player:getItemCount(12672) == 0 and player:getItemCount(12740) == 0 then
 			local reward = Game.createItem(12672, 1)
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have found " .. reward:getArticle() .. " " .. reward:getName() .. ".")
-			player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.PoacherCorpse, 1)
-			player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06, 3)
+			if missionState == 2 then
+				player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06, 3)
+			end
 			player:addItemEx(reward, true, CONST_SLOT_WHEREEVER)
 		else
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The " .. item:getName() .. " is empty.")
@@ -202,10 +206,12 @@ local skinningKnife = Action()
 
 function skinningKnife.onUse(player, item, frompos, itemEx, topos)
 	local missionState = player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06)
-	if missionState == 3 and itemEx.uid == 40045 then
+	if missionState >= 3 and missionState <= 6 and itemEx.uid == 40045 and player:getItemCount(12740) == 0 then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You got the war wolf leather - but you hear a scary howl behind you. Time to get out of here - FAST!")
 		player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06, 4)
-		player:addExperience(50, true)
+		if missionState == 3 then
+			player:addExperience(50, true)
+		end
 		player:removeItem(12672, 1)
 		player:addItemEx(Game.createItem(12740, 1), true, CONST_SLOT_WHEREEVER)
 	end

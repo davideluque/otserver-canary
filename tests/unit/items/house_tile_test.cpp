@@ -82,10 +82,14 @@ TEST_F(HouseTileTest, ThingsReachTheInboxOfSomebodyWhoIsNoLongerTheOwner) {
 	const auto coin = std::make_shared<Item>(coinId);
 	tile->internalAddThing(0, coin);
 	house->setTownId(1);
-	ASSERT_EQ(HOUSE_NOT_INVITED, house->getHouseAccessLevel(player));
+	const auto formerOwner = std::make_shared<Player>(nullptr); // as the game loads somebody who is offline: with an inbox
+	formerOwner->setGroup(std::make_shared<Group>());
+	formerOwner->setGUID(8);
+	ASSERT_NE(nullptr, formerOwner->getInbox());
+	ASSERT_EQ(HOUSE_NOT_INVITED, house->getHouseAccessLevel(formerOwner));
 
-	EXPECT_TRUE(house->transferToDepot(player, tile));
-	EXPECT_EQ(1, player->getInbox()->getItemHoldingCount());
+	EXPECT_TRUE(house->transferToDepot(formerOwner, tile));
+	EXPECT_EQ(1, formerOwner->getInbox()->getItemHoldingCount());
 	EXPECT_FALSE(house->hasItemOnTile());
 }
 

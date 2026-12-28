@@ -271,7 +271,7 @@ void Creature::onCreatureWalk() {
 		}
 
 		if (eventWalk != 0) {
-			eventWalk = 0;
+			stopEventWalk(); // after an immediate start it may still be waiting, and would run on beside the next one
 			addEventWalk();
 		}
 	};

@@ -135,9 +135,6 @@ warWolfDenTiles:register()
 
 -- War wolf den boost tiles
 
--- Ardora: enough for a level 1 character who taps every step, also over a slow line
-local runTime = 45000
-
 local function teleportBack(uid)
 	local player = Player(uid)
 	if player and player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06) == 5 then
@@ -160,10 +157,10 @@ function warWolfDenBoostTiles.onStepIn(creature, item, position, fromPosition)
 		player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06, 5)
 		player:getPosition():sendMagicEffect(CONST_ME_POFF)
 		local conditionHaste = Condition(CONDITION_HASTE)
-		conditionHaste:setParameter(CONDITION_PARAM_TICKS, runTime)
+		conditionHaste:setParameter(CONDITION_PARAM_TICKS, 25000)
 		conditionHaste:setFormula(1.3, 40, 1.3, 40) -- Ardora: as the haste spell; the old numbers made the run slower
 		player:addCondition(conditionHaste)
-		addEvent(teleportBack, runTime, player:getId())
+		addEvent(teleportBack, 25000, player:getId())
 	end
 	return true
 end

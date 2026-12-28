@@ -397,41 +397,13 @@ sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
 
 A server installed before 2026.12.28-3 runs `sudo ardora timers` once after its first update. Later updates do it by themselves. If you go back to such a version, pause the check at healthchecks.io: it sends no reports.
 
-## What was tested, and what was not
+## What is not proven yet
 
-Rehearsed on 2026-12-25 in an empty Ubuntu container, with the same scripts and nothing else from the machine they were made on:
+The installation went through on a real x86 machine (2 processors, 8 GB), and the game was played there in a browser. The scripts were also rehearsed in an empty Ubuntu: install, backup, restore, update and going back.
 
-- The installation from nothing, about a minute after the downloads: database, users, map, first backup, start.
-- A new account and character. All game ports and the API only on 127.0.0.1; the database has no network port. Another user of the machine cannot open it, and the API's user cannot read accounts.
-- A backup, a restore after a deleted account, and a cut-off backup file, which is refused.
-- The bots, installed by their own guide next to it: 20 accounts, 3 bots in the game, a restart and an update under them, backup, restore and removal.
-- An update, going back, a package with a wrong checksum (refused), and a version that does not start (it went back by itself).
+Not yet confirmed on a real server, so look closely:
 
-Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a copy of the server for 8 hours, on average 11 of them in the game:
-
-- No crash. The game used at most 1.7 GB of memory, and that was still growing by about 20 MB an hour at the end. The daily restart starts it over. The database used 143 MB.
-- The game keeps every square of the map in memory that somebody came near, about 1.3 KB each, until the next restart. The whole map does not fit into 4 GB. Between the start and the limit of 2.5 GB there is room for about 850,000 new squares. The bots saw about 120,000 in the first hour and fewer in each hour after it. At the limit the game is ended and starts again, and what happened since the last save, usually up to 15 minutes, can be lost. So look at `sudo ardora status` now and then in the first weeks, shortly before the daily restart: it warns when the game comes near its limit.
-- 4 to 8 % of one processor core on average, 12 % at most.
-- A save every 15 minutes stops the game for about 160 ms, 270 ms at most.
-- A restart takes 21 seconds.
-
-Seen on a real machine (x86, 2 processors, 8 GB, Ubuntu 24.04 with its real systemd):
-
-- The installation went through, all services were `active`, and the game was played in a browser.
-- Right after the start the game used 1,428 MB of memory. So 4 GB are enough for the start, and 8 GB leave plenty for the website, the bots and the peaks.
-
-**Only the launch day proves these,** because no machine here can show them. Each has its check in the step named here:
-
-- **Cloudflare, your domain, the certificate, nginx and the firewall:** is only the website open? Step 3.
-- **The reboot:** does everything come back by itself? Step 4.
-- **An update of the database:** does the game start again with it? Step 4.
-- **The limits for the memory and the swap file:** `swapon --show` and `systemctl show ardora -p MemoryMax -p MemorySwapMax -p OOMScoreAdjust` after step 1. The second one must say `2621440000`, `0` and `-500`.
-- **What Linux ends first when the memory is full:** it should prefer the bots, the dashboard and the website to the game. Only a stand-in for the bots was tested, and it did go first.
-- **The old machine that fetches the backups:** its first real copy. Step 9.
-- **A friend on a new computer.** Step 10.
-
-**Not tested either:**
-
-- The timers over several days, and the daily restart on the real server.
-- Copying the backups to a Mac.
-- The web client and the dashboard together with this installation. Each has its own guide and its own tests.
+- the reboot and the restart of the database (step 4), the first copy of a backup (step 8), a friend on a new computer (step 7)
+- the daily restart and the other nightly times over several days
+- the dashboard together with this installation
+- what Linux ends first when the memory is full. It should be the bots, then the website, and the game and the database last

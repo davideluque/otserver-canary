@@ -395,7 +395,7 @@ mkdir -p ~/packages/live-VERSION && mv ~/ardora-VERSION-$(uname -m).tar.gz ~/pac
 sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
 ```
 
-A server installed before 2026.12.28-3 runs `sudo ardora timers` once after its first update. Later updates do it by themselves.
+A server installed before 2026.12.28-3 runs `sudo ardora timers` once after its first update. Later updates do it by themselves. If you go back to such a version, pause the check at healthchecks.io: it sends no reports.
 
 ## What was tested, and what was not
 

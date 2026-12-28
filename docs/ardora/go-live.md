@@ -6,7 +6,7 @@ You work as `ubuntu`, a user with `sudo`. Every step says what it does and what 
 
 **The order keeps you safe:** the new machine is tried with an empty world first, and your characters move only when it works. Until then nothing can be lost: the old world still runs.
 
-In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each kind of processor, each with its own SHA256.
+In every command, replace `VERSION`, `SHA256`, `game.example` / `dashboard.example` and `SERVER_IP` with yours. `SERVER_IP` is the machine's own address, from the page where you rented it: with Cloudflare in front, `ssh` and `scp` do not work with the name. The current version and its SHA256 are on the [releases page](https://github.com/davideluque/otserver-canary/releases), under the newest name that starts with `live-`. There is one package for each kind of processor, each with its own SHA256. If your package is not on that page, because it was built for you on another machine, you get it as a file, together with its version and SHA256.
 
 | Part | What runs | Its own user | Reachable from outside |
 |---|---|---|---|
@@ -69,6 +69,14 @@ You can change it at any time (step 6).
 cd ~ && curl -fLO https://github.com/davideluque/otserver-canary/releases/download/live-VERSION/ardora-VERSION-$(uname -m).tar.gz
 echo "SHA256  ardora-VERSION-$(uname -m).tar.gz" | sha256sum -c && tar -xzf ardora-VERSION-$(uname -m).tar.gz && sudo bash ardora-VERSION/ardora/live/install.sh
 ```
+
+**If you got the package as a file,** copy it to the new machine first, and leave out the line with `curl`. On your own computer, which can log in to both machines (`USER@OLD_MACHINE` is your login on the one that has the file, `FOLDER` its folder there):
+
+```sh
+scp -3 USER@OLD_MACHINE:FOLDER/ardora-VERSION-x86_64.tar.gz ubuntu@SERVER_IP:
+```
+
+For an ARM machine, the name ends in `aarch64`. Then, on the new machine, the line that starts with `echo` above.
 
 **You should see** the package's name with `OK`, then six parts that start with `==`, and at the end `online` and a table where `mariadb`, `ardora`, `ardora-api`, `ardora-signup` and `ardora-backup.timer` are `active`.
 
@@ -366,6 +374,13 @@ If all five work, Ardora is online.
 | Make a backup now | `sudo ardora backup` |
 | Put a backup back | `sudo ardora backups`, then `sudo ardora restore FILE`. It saves the current state first |
 | See what went wrong | `sudo ardora logs` |
+
+**An update from a file** instead of the releases page: copy it to the new machine as in step 1, put it into a folder with the version's name, and say where that folder is:
+
+```sh
+mkdir -p ~/packages/live-VERSION && mv ~/ardora-VERSION-$(uname -m).tar.gz ~/packages/live-VERSION/
+sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
+```
 
 The game restarts itself every day at 06:05 UTC, about a minute, and says so in the game before.
 

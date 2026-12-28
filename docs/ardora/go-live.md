@@ -217,15 +217,18 @@ On the trial server the test character Client Friend owns a flat in Thais, "Alai
 ```sh
 sudo ardora stop
 sudo ardora backup
-sudo mariadb ardora -e "UPDATE houses SET owner=0, new_owner=-1, paid=0, state=0 WHERE id=2881 AND owner=(SELECT id FROM players WHERE name='Client Friend'); SELECT ROW_COUNT() AS houses_made_free"
+```
+
+**You should see** `the game is stopped` and the name of the backup. Go on only if you see both. If not, `sudo ardora start`, and leave the flat for later: it harms nobody.
+
+```sh
+sudo mariadb ardora -e "UPDATE houses SET owner=0, paid=0, state=0 WHERE id=2881 AND bidder=0 AND new_owner=-1 AND owner=(SELECT id FROM players WHERE name='Client Friend'); SELECT ROW_COUNT() AS houses_made_free"
 sudo ardora start
 ```
 
-The second command names the file of the backup. Go on only if it did.
+**You should see** `houses_made_free` with `1` under it, then `online`. A `0` means that nothing was changed, because the flat doesn't belong to Client Friend any more.
 
-**You should see** `houses_made_free` with `1` under it, then `online`. A `0` means that the flat was free already or belongs to somebody else by now, and nothing was changed.
-
-To undo it: `sudo ardora restore` with the name of that backup, as long as nobody has played since.
+If something looks wrong, `sudo ardora restore` with the name of that backup puts everything back as it was then, also passwords. So do it at once or not at all.
 
 ### A new account
 

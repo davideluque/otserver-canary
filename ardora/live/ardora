@@ -4,6 +4,7 @@ set -euo pipefail
 umask 022
 root=/srv/ardora backups=/var/backups/ardora
 copy_key=/var/lib/ardora-copy/.ssh/authorized_keys # the other computer that may fetch backups
+report_to=/etc/ardora/report-to
 map_url=https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
 map_sha=a80de1dda6a9aca3956a9d5b7fb2e0caebb451570d26853fc21beb40d5f31da2
 packages=https://github.com/davideluque/otserver-canary/releases/download
@@ -24,6 +25,9 @@ usage: sudo ardora <command>
   backups                                          the backups that are there
   newest-backup                                    writes the newest one out, to keep it on another computer; refuses one that is too old
   problems                                         says what is wrong, and nothing if all is well (shown when you log in)
+  report-to [off]                                  asks for the secret ping address, saves it and sends a test
+  report                                           send the hourly report now, if set up
+  timers                                           sets the times for the backup, the report and Ubuntu's own updates; every update does it too
   restore <file> [stopped]                         put a backup back (saves the current state first); "stopped": do not start the game yet
   move-in <folder>                                 everything from the trial server, made there with "ardora/server.sh move-out". All passwords become new
   backup-login <public key> | off                  adds a login for another computer that can only fetch the newest backup
@@ -37,6 +41,9 @@ stop() { echo "STOPPED: $*" >&2; exit 1; }
 api() { curl -s -m 5 "http://127.0.0.1:7180$1"; }
 port_open() { bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null; }
 game_ready() { port_open 7171 && port_open 7172; } # login and world
+game_answers() { # a hanging game still takes connections, but only a working one tells its status
+  game_ready && timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/7174 && printf "\006\000\377\377info" >&3 && head -c 40 <&3' 2>/dev/null | grep -aq '<tsqp'
+}
 wait_online() {
   echo -n "waiting for the game (loading the world takes a minute)"
   for _ in $(seq 90); do game_ready && { echo " - online"; return 0; }; echo -n .; sleep 2; done
@@ -66,6 +73,20 @@ dump() { # the file's name is in $saved. Never inside $( ): there, a failure wou
 }
 newest_backup() { ls -t $backups/*.sql.gz 2>/dev/null | head -1 || true; }
 hours() { echo $(( ($(date +%s) - $(stat -c %Y "$1")) / 3600 )); } # since a file was written
+check_address() {
+  [[ $1 =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_-]+)+$ ]] || stop "that is not a ping address, such as https://hc-ping.com/... (nothing after it, no ? or / at the end)"
+}
+send_report() {
+  local address=$1 answer body=()
+  check_address "$address"
+  if [ -n "${2:-}" ]; then address+=/fail; body=(--data-binary "$2"); fi
+  # Neither the process list nor an error from curl may show the address.
+  # A wrong address is answered too, with "OK (not found)".
+  if ! answer=$(printf 'url = "%s"\n' "$address" | curl -q -fs --globoff -m 10 --retry 2 --retry-connrefused \
+    "${body[@]}" --config - 2>/dev/null) || [ "$answer" != OK ]; then
+    stop "the report could not be sent, or nobody knows this address"
+  fi
+}
 unpack() { # a release from an unpacked package, with the map
   local from=$1 version built_for; version=$(cut -d' ' -f1 "$from/version.txt")
   built_for=$(bash "$from/ardora/live/built-for.sh" "$from/canary")
@@ -83,7 +104,10 @@ unpack() { # a release from an unpacked package, with the map
   echo "version $version is in $root/releases"
 }
 switch() { ln -sfn "releases/$1" $root/current.next && mv -Tf $root/current.next $root/current; }
-units() { install -m 644 $root/current/ardora/live/*.service $root/current/ardora/live/*.timer /etc/systemd/system/; systemctl daemon-reload; }
+units() {
+  install -m 644 $root/current/ardora/live/*.service $root/current/ardora/live/*.timer /etc/systemd/system/ || return 1
+  if [ "$cmd" = update ]; then bash "$root/current/ardora/live/ardora" timers || echo "the night settings are not complete. Try: sudo ardora timers"; else systemctl daemon-reload; fi
+}
 try_out() { # a backup, in the database ardora_try that nothing else uses
   whole "$1" || stop "$1 is not a complete backup. Nothing was changed"
   mariadb -e "DROP DATABASE IF EXISTS ardora_try; CREATE DATABASE ardora_try CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
@@ -105,7 +129,7 @@ people() { python3 -I $root/current/ardora/scripts/people.py "$@" -- mariadb "${
 cmd=${1:-}; shift || true
 case $cmd in
   status)
-    for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" || true)"; done
+    for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer ardora-report.timer; do printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" || true)"; done
     echo "version              $(cut -d' ' -f1 $root/current/version.txt)"
     printf 'game login port      %s\n' "$(port_open 7171 && echo open || echo CLOSED)"
     printf 'game world port      %s\n' "$(port_open 7172 && echo open || echo CLOSED)"
@@ -143,8 +167,33 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [ "$(hours "$newest")" -lt 26 ] || stop "the newest backup is $(hours "$newest") hours old. See: sudo ardora status"
     whole "$newest" || stop "$newest is not complete"; cat "$newest"
     [ "${SUDO_USER:-}" != ardora_copy ] || touch $backups/last-copy ;;
+  report-to)
+    if [ "$*" = off ]; then rm -f "$report_to"; echo "reports are off"; exit 0; fi
+    [ "$#" = 0 ] || stop "do not write the address there, others could read it. Only: sudo ardora report-to"
+    IFS= read -rs -p "Secret ping address: " address || stop "no address given"; echo
+    check_address "$address"
+    part=$(mktemp "$report_to.XXXXXX"); trap 'rm -f "$part"' EXIT
+    printf '%s\n' "$address" >"$part"; mv -T "$part" "$report_to"
+    send_report "$address"; echo "the test report arrived" ;;
+  report)
+    [ -e "$report_to" ] || exit 0
+    lines=$(bash "$0" problems)
+    if [ -n "$lines" ]; then sleep 120; lines=$(bash "$0" problems); fi # it may just be restarting
+    [ ! -e "$report_to" ] || send_report "$(<"$report_to")" "$lines" ;;
   problems)
     for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do systemctl is-active -q "$unit" || echo "ARDORA: $unit is not running"; done
+    ! systemctl is-active -q ardora || game_answers || echo "ARDORA: the game runs, but nobody can get in"
+    starts=$(journalctl -u ardora --since "1 hour ago" -o cat 2>/dev/null | grep -c 'server online') || true
+    [ "${starts:-0}" -lt 4 ] || echo "ARDORA: the game started $starts times within an hour: sudo ardora logs"
+    for unit in nginx otclient-proxy; do
+      if systemctl is-enabled -q "$unit" 2>/dev/null; then systemctl is-active -q "$unit" || echo "ARDORA: $unit is not running"; fi
+    done
+    if command -v openssl >/dev/null; then
+      for cert in /etc/letsencrypt/live/*/cert.pem; do
+        [ -f "$cert" ] || continue
+        openssl x509 -in "$cert" -noout -checkend $((14 * 86400)) >/dev/null 2>&1 || echo "ARDORA: a certificate expires within 14 days or cannot be read"
+      done
+    fi
     ! systemctl is-failed -q ardora-backup || echo "ARDORA: the last daily backup FAILED: sudo journalctl -u ardora-backup"
     newest=$(newest_backup)
     if [ -z "$newest" ]; then echo "ARDORA: there is NO BACKUP: sudo ardora backup"
@@ -152,12 +201,12 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     elif [ "$(hours "$newest")" -ge 26 ]; then echo "ARDORA: the newest backup is $(hours "$newest") hours old: sudo ardora backup"; fi
     if [ -e $copy_key ]; then # from the day it was let in, or from its last visit
       last=$copy_key; [ ! -e $backups/last-copy ] || last=$backups/last-copy
-      [ "$(hours $last)" -lt 72 ] || echo "ARDORA: no other computer has fetched a backup for $(hours $last) hours"
+      [ "$(hours $last)" -lt 48 ] || echo "ARDORA: no other computer has fetched a backup for $(hours $last) hours"
     fi
     [ "$(df --output=avail -k $backups | tail -1)" -gt 2000000 ] || echo "ARDORA: less than 2 GB free on the disk"
     meminfo=${ARDORA_MEMINFO:-/proc/meminfo} # the test brings its own
     [ "$(awk '/^MemAvailable/{print int($2/1024)}' "$meminfo")" -ge 500 ] || echo "ARDORA: less than 500 MB of memory available. Who uses it: sudo systemd-cgtop -m"
-    [ "$(awk '/^SwapTotal/{print $2}' "$meminfo")" -gt 0 ] || systemd-detect-virt -cq || echo "ARDORA: no swap file. This makes it: sudo bash $root/current/ardora/live/install.sh"
+    [ "$(awk '/^SwapTotal/{print $2}' "$meminfo")" -gt 0 ] || systemd-detect-virt -cq || echo "ARDORA: no swap file. Run the installer again to make one"
     # Its own memory, without the files it has read: Linux takes those back before it ends the game
     most=$(systemctl show -P MemoryMax ardora) game=$(systemctl show -P MainPID ardora)
     used=$(awk '/^RssAnon/{print int($2/1024)}' "${ARDORA_MEMINFO:-/proc/$game/status}" 2>/dev/null) || true
@@ -222,6 +271,16 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     echo "the computer with this key can fetch the newest backup as ardora_copy, and do nothing else" ;;
   contents) bash $root/current/ardora/scripts/contents.sh mariadb ardora ;;
   unpack) unpack "$1" ;;
+  timers)
+    live=$root/current/ardora/live
+    for timer in apt-daily.timer apt-daily-upgrade.timer; do
+      install -Dm 644 "$live/$timer.conf" "/etc/systemd/system/$timer.d/90-ardora.conf"
+    done
+    install -m 644 "$live/zz-ardora" /etc/apt/apt.conf.d/ # read last: the last word counts
+    systemctl daemon-reload
+    systemctl enable -q apt-daily.timer apt-daily-upgrade.timer
+    systemctl restart apt-daily.timer apt-daily-upgrade.timer # forget the random times already picked
+    systemctl enable -q --now ardora-backup.timer ardora-report.timer ;;
   update)
     version=${1:?version} sha=${2:?sha256 of the package}
     [[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || stop "a version looks like 2026.12.25-1"

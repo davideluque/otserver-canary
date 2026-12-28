@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include "config/configmanager.hpp"
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "injection_fixture.hpp"
@@ -75,6 +76,10 @@ TEST_F(HouseTileTest, AWallIsJustAWall) {
 }
 
 TEST_F(HouseTileTest, ThingsReachTheInboxOfSomebodyWhoIsNoLongerTheOwner) {
+	const std::string configBefore = g_configManager().getConfigFileLua();
+	(void)g_configManager().setConfigFileLua("tests/fixture/config/imbuements_test.lua"); // any file: the setting is on by default
+	const bool loaded = g_configManager().reload();
+	const bool onlyInvited = g_configManager().getBoolean(ONLY_INVITED_CAN_MOVE_HOUSE_ITEMS);
 	auto &type = Item::items.getItemType(coinId);
 	type.id = coinId;
 	type.pickupable = true;
@@ -91,6 +96,11 @@ TEST_F(HouseTileTest, ThingsReachTheInboxOfSomebodyWhoIsNoLongerTheOwner) {
 	EXPECT_TRUE(house->transferToDepot(formerOwner, tile));
 	EXPECT_EQ(1, formerOwner->getInbox()->getItemHoldingCount());
 	EXPECT_FALSE(house->hasItemOnTile());
+
+	(void)g_configManager().setConfigFileLua(configBefore);
+	(void)g_configManager().reload();
+	EXPECT_TRUE(loaded);
+	EXPECT_TRUE(onlyInvited); // otherwise this test proves nothing
 }
 
 TEST_F(HouseTileTest, AnOpenPlaceNeedsAnInvitation) {

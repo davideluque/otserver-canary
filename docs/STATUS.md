@@ -56,6 +56,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | Hotkeys and other choices are kept for each character, and the client hears how long the food lasts | `player_choices.lua` | The same on every device, and a hungry icon (#69, #70) |
 | The daily restart is announced twice, in plain words | `global_server_save.lua` | A red countdown every minute. The bots listen for the words "Ardora restarts in" (#96) |
 | What is sent to a full backpack goes into the bags inside it | one function in `player.cpp` | With a full backpack loot was refused although a bag in it had room (#104) |
+| 8.60 clients can loot all bodies nearby with one press | one function in `game.cpp`, a few lines in `protocolgame.cpp`, one in `player_choices.lua` | As in Tibia today, and the client can't choose containers for loot (#105) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

@@ -1963,6 +1963,7 @@ private:
 	friend class ProtocolGame;
 	friend class SkillAdvanceGameEventTest;
 	friend class SkullDayTest;
+	friend class LootNearbyTest;
 	friend class MoveEvent;
 	friend class BedItem;
 	friend class PlayerWheel;

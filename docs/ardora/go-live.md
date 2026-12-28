@@ -409,9 +409,13 @@ Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a co
 - A save every 15 minutes stops the game for about 160 ms, 270 ms at most.
 - A restart takes 21 seconds.
 
+Seen on a real machine (x86, 2 processors, 8 GB, Ubuntu 24.04 with its real systemd):
+
+- The installation went through, all services were `active`, and the game was played in a browser.
+- Right after the start the game used 1,428 MB of memory. So 4 GB are enough for the start, and 8 GB leave plenty for the website, the bots and the peaks.
+
 **Only the launch day proves these,** because no machine here can show them. Each has its check in the step named here:
 
-- **The kind of processor and the real systemd,** if the new machine is x86: the first real one is the one you rent. Steps 1 and 4.
 - **Cloudflare, your domain, the certificate, nginx and the firewall:** is only the website open? Step 3.
 - **The reboot:** does everything come back by itself? Step 4.
 - **An update of the database:** does the game start again with it? Step 4.
@@ -422,7 +426,6 @@ Measured on 2026-12-27 on the trial machine (ARM, 4 cores), with 15 bots on a co
 
 **Not tested either:**
 
-- The real systemd: a small stand-in started the services. The service files were only checked with `systemd-analyze verify`.
 - The timers over several days, and the daily restart on the real server.
 - Copying the backups to a Mac.
 - The web client and the dashboard together with this installation. Each has its own guide and its own tests.

@@ -58,7 +58,7 @@ ardora/server.sh new-character anna "Anna Bell" female     # or male
 
 The character starts in Rookgaard at level 1 without a vocation, with a club, a jacket, a torch and apples. At level 8 it goes to the Oracle above the academy, chooses a town and a vocation, and lands in that town. With the set `fast` it takes newcomers of any level from 8 on and gives the starting set of the new vocation. With `classic` it is as in Tibia: it sends nobody away from level 10 on, and the first wand or rod is a gift of the magic shops.
 
-Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ardora/scripts/people.py`.
+Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ardora/scripts/people.py`. A line with `none`, `Rookgaard` and `1` at the end makes a beginner, the same as `new-character`.
 
 ## Safety
 

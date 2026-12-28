@@ -382,7 +382,8 @@ bool House::transferToDepot(const std::shared_ptr<Player> &player, const std::sh
 			continue;
 		}
 
-		ReturnValue result = g_game().internalMoveItem(itemParent, targetPlayer->getInbox(), INDEX_WHEREEVER, item, item->getItemCount(), nullptr, FLAG_NOLIMIT, targetPlayer);
+		// Moved by the server, not by the player: at a restart the house is not theirs any more, and onlyInvitedCanMoveHouseItems would refuse it
+		ReturnValue result = g_game().internalMoveItem(itemParent, targetPlayer->getInbox(), INDEX_WHEREEVER, item, item->getItemCount(), nullptr, FLAG_NOLIMIT);
 		if (result != RETURNVALUE_NOERROR) {
 			g_logger().error("[{}] Failed to transfer item '{}' (id: {}, pos: {}) to '{}', error: {}", __FUNCTION__, item->getName(), item->getID(), tile->getPosition(), targetPlayer->getName(), result);
 			failedItemTransfers.push_back(fmt::format("{} (id: {}) at {}", item->getName(), item->getID(), tile->getPosition().toString()));

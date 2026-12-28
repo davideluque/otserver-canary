@@ -21,6 +21,7 @@ protected:
 	static constexpr uint16_t groundId = 101;
 	static constexpr uint16_t wallId = 102;
 	static constexpr uint16_t closedDoorId = 103;
+	static constexpr uint16_t coinId = 104;
 
 	void SetUp() override {
 		previousInjector = DI::getTestContainer();
@@ -70,6 +71,21 @@ private:
 TEST_F(HouseTileTest, AWallIsJustAWall) {
 	tile->internalAddThing(0, std::make_shared<Item>(wallId));
 	EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, enter());
+}
+
+TEST_F(HouseTileTest, ThingsReachTheInboxOfSomebodyWhoIsNoLongerTheOwner) {
+	auto &type = Item::items.getItemType(coinId);
+	type.id = coinId;
+	type.pickupable = true;
+	type.movable = true;
+	const auto coin = std::make_shared<Item>(coinId);
+	tile->internalAddThing(coin);
+	house->setTownId(1);
+	ASSERT_EQ(HOUSE_NOT_INVITED, house->getHouseAccessLevel(player));
+
+	EXPECT_TRUE(house->transferToDepot(player, tile));
+	EXPECT_EQ(player->getInbox(), coin->getParent());
+	EXPECT_FALSE(house->hasItemOnTile());
 }
 
 TEST_F(HouseTileTest, AnOpenPlaceNeedsAnInvitation) {

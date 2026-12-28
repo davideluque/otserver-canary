@@ -2,7 +2,7 @@
 -- Run at every start, so the rights are always exactly these. Kept outside the game's database, so backups of the game do not contain it.
 CREATE DATABASE IF NOT EXISTS ardora_signup CHARACTER SET utf8mb4;
 DELIMITER //
-CREATE OR REPLACE PROCEDURE ardora_signup.make(new_account VARCHAR(20), new_password CHAR(40), new_character VARCHAR(25), new_sex INT, max_accounts INT)
+CREATE OR REPLACE PROCEDURE ardora_signup.make(new_account VARCHAR(20), new_password VARCHAR(255), new_character VARCHAR(25), new_sex INT, max_accounts INT)
   MODIFIES SQL DATA SQL SECURITY DEFINER
 BEGIN
   DECLARE taken VARCHAR(20) DEFAULT 'account_taken';

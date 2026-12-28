@@ -7,8 +7,11 @@ client2   a second player at level 60, for parties and trades
 bot1..20  one character each, level 8, vocations in turn
 gm        a game master, for tests
 """
-import hashlib
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from password import stored  # noqa: E402
 
 THAIS = 8
 VOCATIONS = {4: "Knight", 3: "Paladin", 1: "Sorcerer", 2: "Druid", 9: "Monk"}
@@ -58,7 +61,7 @@ def text(value):
 if __name__ == "__main__":
     print("START TRANSACTION;")
     for account, secret, kind, characters in accounts():
-        password = hashlib.sha1(os.environ[secret].encode()).hexdigest()  # the only form Canary's 8.60 login reads
+        password = stored(os.environ[secret])
         print(f"INSERT IGNORE INTO accounts (name,email,password,type) VALUES ('{account}','{account}@ardora.invalid','{password}',{kind});")
         for c in characters:
             print(f"INSERT IGNORE INTO players (account_id,{','.join(c)}) SELECT id,{','.join(map(text, c.values()))} FROM accounts WHERE name='{account}';")

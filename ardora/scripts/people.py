@@ -11,7 +11,6 @@ lock-all                                                the same for all, withou
 bot-passwords <output> <account> [...]                  new random passwords for bots that are there, written only to <output>
 """
 import getpass
-import hashlib
 import json
 import os
 import re
@@ -21,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from accounts import VOCATIONS, character, text  # noqa: E402
+from password import stored  # noqa: E402
 
 ROOKGAARD = 3
 OWNER = "owner"  # never locked without being named alone
@@ -73,20 +73,22 @@ def new_password():
     return first
 
 
-def digest(password):
-    return hashlib.sha1(password.encode()).hexdigest()  # the only form Canary's 8.60 login reads
-
-
 def account_sql(name, password):
-    return f"INSERT INTO accounts (name,email,password,type,creation) VALUES ('{name}','{name}@ardora.invalid','{digest(password)}',1,UNIX_TIMESTAMP());"
+    return f"INSERT INTO accounts (name,email,password,type,creation) VALUES ('{name}','{name}@ardora.invalid','{stored(password)}',1,UNIX_TIMESTAMP());"
 
 
 def password_sql(name, password):
-    return f"UPDATE accounts SET password='{digest(password)}' WHERE name='{name}';"
+    return f"UPDATE accounts SET password='{stored(password)}' WHERE name='{name}';"
 
 
 def character_sql(account, made):
     return f"INSERT INTO players (account_id,{','.join(made)}) SELECT id,{','.join(map(text, made.values()))} FROM accounts WHERE name='{account}';"
+
+
+def reason(said):
+    """Only the line with the error, and only up to a stored password: the client can print the whole statement."""
+    line = next((line for line in said.split("\n") if line.startswith("ERROR")), "")
+    return line.split("$")[0] or "no reason. Is it running?"
 
 
 def write_passwords(output, rows, run_sql):
@@ -112,7 +114,7 @@ def main():
     def run(sql):
         done = subprocess.run([*client, "-N"], input=sql, capture_output=True, text=True)
         if done.returncode:
-            stop("the database answered: " + done.stderr.strip())
+            stop("the database answered: " + reason(done.stderr))
         return done.stdout.split("\n")[:-1]
 
     def taken(table, names):

@@ -5,6 +5,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export ARDORA_HOME=${ARDORA_HOME:-$(dirname "$repo")/ardora-server}
 private=$ARDORA_HOME/private.env
+export ARDORA_PASSWORD_COMMAND="bash '$repo/ardora/server.sh' store-password" # only used if Python here has no argon2
 usage() {
   cat <<'U'
 usage: ardora/server.sh <command>
@@ -79,6 +80,9 @@ case $cmd in
   accounts)
     (set -a; . "$private"; python3 -I "$repo/ardora/scripts/accounts.py") | sql
     sql <<<"SELECT a.name account, GROUP_CONCAT(CONCAT(p.name,' (',p.level,')') SEPARATOR ', ') characters FROM accounts a JOIN players p ON p.account_id=a.id GROUP BY a.id" ;;
+  store-password) # from the input, never as an argument; and Docker keeps no log of the answer
+    exec docker run --rm -i --pull=never --network none --log-driver none --cap-drop=ALL --memory=128m \
+      -v "$repo/ardora/scripts/password.py:/password.py:ro" "${ARDORA_API_IMAGE:-ardora-api:1}" python3 -I /password.py ;;
   deploy)
     bash "$repo/ardora/scripts/deploy.sh" ;;
   start) compose up -d --wait db; no_default_accounts; api_user; compose up -d ;;

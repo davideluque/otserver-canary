@@ -12,6 +12,7 @@ cat "$repo/schema.sql" "$repo/ardora/sql/remove-default-accounts.sql" | sql
 # twice: it runs at every start of the service
 for _ in 1 2; do sed "s/@PASSWORD@/test/g" "$repo/ardora/sql/signup-user.sql" | sql; done
 # somebody who was there before, made with the command for people
+export ARDORA_PASSWORD_COMMAND="bash '$repo/ardora/server.sh' store-password"
 people() { python3 -I "$repo/ardora/scripts/people.py" "$@" -- docker exec -i "$name" mariadb -uroot ardora; }
 people new-account oldfriend <<<"long-enough-1" >/dev/null; people new-character oldfriend "Old Friend" male >/dev/null
-docker run --rm --network "container:$name" --cap-drop=ALL --memory=256m -v "$repo:/repo:ro" ardora-api:1 python3 -I /repo/ardora/tests/signup_test.py "$@"
+docker run --rm --network "container:$name" --cap-drop=ALL --memory=256m -v "$repo:/repo:ro" "${ARDORA_API_IMAGE:-ardora-api:1}" python3 -I /repo/ardora/tests/signup_test.py "$@"

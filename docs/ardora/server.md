@@ -65,6 +65,7 @@ Many bots at once: `ardora/server.sh new-bots <list> <output>`, explained in `ar
 - **Default administrator.** Canary's `schema.sql` brings an account `god` with a known password. `init` deletes it together with the sample characters, `start` and `restore` refuse a database that still has it, and `ardora/tests/database_test.sh` proves both sides.
 - The database and the server have no way to the internet. A small gateway publishes the ports.
 - The containers were tested with rootless Docker, where "root" inside is an ordinary user outside. With ordinary Docker, give the server its own user first.
+- Passwords are stored with Argon2. If the machine has no `python3-argon2`, the commands above calculate it in a container of the API image (`ardora-api:1`, or the one named in `ARDORA_API_IMAGE`). If they say that the container gave no answer, make the images again: `ardora/server.sh images`. The real server needs `python3-argon2`: `install.sh` installs it, and `ardora update` refuses without it. Accounts with the older form go on working.
 - Use long random passwords, never one used elsewhere. The test accounts and their passwords never go to the real server: it starts with an empty database.
 
 ## The game API

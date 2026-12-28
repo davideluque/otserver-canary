@@ -5,7 +5,6 @@ It listens only on this machine; the website passes /signup on to it, behind the
 account with a level 1 character and nothing else (ardora/sql/signup-user.sql). It never writes down what somebody typed.
 """
 import argparse
-import hashlib
 import ipaddress
 import json
 import math
@@ -19,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+from password import stored  # noqa: E402
 from people import SEXES, good_account, good_name  # noqa: E402
 
 PASSWORD_MIN, PASSWORD_MAX = 10, 29  # the 8.60 login window takes 29 characters
@@ -114,7 +114,7 @@ class Maker:
 
     def make(self, account, password, character, sex, max_accounts):
         import pymysql
-        digest = hashlib.sha1(password.encode()).hexdigest()  # the form the game's other accounts have
+        digest = stored(password)
         try:
             connection = pymysql.connect(**self.login, user="ardora_signup", connect_timeout=5, read_timeout=10, write_timeout=10, charset="utf8mb4")
             try:
@@ -259,6 +259,7 @@ def main():
     ap.add_argument("--port", type=int, default=7190)
     ap.add_argument("--settings", default="/etc/ardora/signup.conf")
     args = ap.parse_args()
+    stored("a try")  # without argon2 it stops here, not at the first visitor
     maker = Maker(os.environ.get("ARDORA_SIGNUP_DB_HOST"), os.environ.get("ARDORA_SIGNUP_DB_PASSWORD", ""), os.environ.get("ARDORA_SIGNUP_DB_SOCKET"))
     print(f"Ardora accounts on http://127.0.0.1:{args.port}/signup", flush=True)
     server(Service(maker, args.settings), args.port).serve_forever()

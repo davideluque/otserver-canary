@@ -476,7 +476,7 @@ resetSessionsOnStartup = false
 -- Misc.
 -- NOTE: experienceDisplayRates: set to false to ignore exp rate or true to include exp rate
 -- NOTE: disableLegacyRaids: set to true to disable legacy XML raids
--- NOTE: raidsRarer: how many times rarer the legacy XML raids start
+-- NOTE: raidsRarer: divides the chance per minute of every legacy XML raid. The pause after each raid stays, so the raids come less than this many times rarer
 allowChangeOutfit = true
 toggleMountInProtectionZone = false
 freePremium = false

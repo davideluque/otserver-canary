@@ -38,6 +38,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | Attack speed for each kind of weapon and walking speed are settings | `player_speeds.hpp`, a few lines in `player.cpp` | The game must feel fast |
 | Extra damage only against monsters; no tiredness | `scripts/ardora/pace.lua` | The same |
 | More coins in a body, counted once; a boss reward gives more than one stack | `monstertype.lua`, `container.lua` | The same |
+| Vascalir takes newcomers at any level, mission 6 of The Rookie Guard can be finished, and a first letter names places worth finding | `vascalir.lua`, `mission06_run_like_wolf.lua`, `send_first_items.lua` | Levels come fast, and the island is worth exploring |
 | The Oracle takes newcomers above level 9 too, and asks again before it changes anything | `the_oracle.lua`, `rookgaard_advance.lua` | Levels come fast, so nobody may be locked in |
 | The Oracle gives the starting set of the new vocation | `the_oracle.lua`, `send_first_items.lua` | Nobody starts the mainland with a club |
 | Captain Charles in Port Hope answers the first request, and his shortcut works | `charles.lua` | He ignored it after every start (#59) |

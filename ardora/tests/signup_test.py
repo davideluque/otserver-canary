@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """Run by signup_test.sh, next to a throwaway database."""
+import base64
 import contextlib
-import hashlib
 import http.client
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
 import unittest
 
 import pymysql
+from argon2.low_level import Type, verify_secret
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "signup"))
 import signup  # noqa: E402
+from password import stored  # noqa: E402
 
 GOOD = {"account": "ben", "password": "Lamp-river-42", "character": "Ben Friend", "sex": "male"}
 SITE = "play.example"
@@ -29,6 +32,11 @@ def ask(sql, *values, user="root", password=""):
     with contextlib.closing(database(user, password)) as connection, connection.cursor() as cursor:
         cursor.execute(sql, values)
         return cursor.fetchall()
+
+
+def salt_of(password):
+    salt = password.split("$")[1]
+    return base64.b64decode(salt + "=" * (-len(salt) % 4))
 
 
 def everything():
@@ -86,7 +94,21 @@ class SignupTest(unittest.TestCase):
         password, kind = ask("SELECT password,type FROM ardora.accounts WHERE name='ben'")[0]
         owner = ask("SELECT a.name FROM ardora.players p JOIN ardora.accounts a ON a.id=p.account_id WHERE p.name='Ben Friend'")
         self.assertEqual(owner, (("ben",),))
-        self.assertEqual((password, kind), (hashlib.sha1(b"Lamp-river-42").hexdigest(), 1))
+        self.assertEqual((password, kind), (stored("Lamp-river-42", salt_of(password)), 1))
+        self.assertNotEqual(password, stored("Lamp-river-43", salt_of(password)))
+
+    def test_the_form_is_what_the_game_reads(self):
+        known = "$MDEyMzQ1Njc4OWFiY2RlZg$CoVRUJjJm/d0s19RUAyjqYtlkodp8+jLEoXEgILc0rg"
+        # first without password.py: Argon2's own check, with the costs from ardora/config.lua written out
+        verify_secret(f"$argon2id$v=19$m=19456,t=2,p=1{known}".encode(), b"Lamp-river-42", Type.ID)
+        self.assertEqual(stored("Lamp-river-42", b"0123456789abcdef"), known)
+        self.assertNotEqual(stored("Lamp-river-42"), stored("Lamp-river-42"))  # a new salt each time
+
+    def test_the_program_stores_the_password_from_its_input(self):
+        program = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "password.py")
+        done = subprocess.run([sys.executable, "-I", program], input="Lamp-river-42", capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout, stored("Lamp-river-42", salt_of(done.stdout)) + "\n")
 
     def test_a_new_character_is_the_same_as_one_made_by_hand(self):
         self.make()
@@ -254,6 +276,7 @@ class SignupTest(unittest.TestCase):
             self.refused(503, "unavailable")
             self.request("POST", '{"password": "Lamp-river-42"')
         self.assertNotIn("Lamp", said.getvalue())
+        self.assertNotRegex(said.getvalue(), r"\$[A-Za-z0-9+/]{22}\$")  # nor the stored form
         self.assertIn("OperationalError", said.getvalue())
 
     # --- what its database user may do

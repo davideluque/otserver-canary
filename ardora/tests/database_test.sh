@@ -3,6 +3,7 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 image=$(grep -om1 'mariadb@sha256:[0-9a-f]*' "$repo/ardora/docker/compose.yml") name=ardora-dbtest-$$
+export ARDORA_PASSWORD_COMMAND="bash '$repo/ardora/server.sh' store-password"
 trap 'docker rm -f "$name" >/dev/null 2>&1' EXIT
 docker run -d --rm --name "$name" --network none --cpus=1 --memory=1g --tmpfs /var/lib/mysql \
   -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=ardora "$image" >/dev/null
@@ -16,19 +17,42 @@ sql <"$repo/ardora/sql/remove-default-accounts.sql"
 expect "default accounts left" 0 "$(count)"
 expect "accounts in a new database" 0 "$(sql <<<'SELECT COUNT(*) FROM accounts')"
 expect "players in a new database" 0 "$(sql <<<'SELECT COUNT(*) FROM players')"
+hash_of() { sql <<<"SELECT password FROM accounts WHERE name='$1'"; }
+# How many are stored in the new form, each with its own salt, and are the right password? Input: account, password, stored text, with tabs between.
+right() {
+  docker run --rm -i --pull=never --network none --log-driver none --cap-drop=ALL --memory=128m -v "$repo/ardora/scripts/password.py:/password.py:ro" \
+    "${ARDORA_API_IMAGE:-ardora-api:1}" python3 -I -c 'import base64, re, sys
+sys.path.insert(0, "/")
+from password import stored
+salts = set()
+for line in sys.stdin:
+    account, password, text = line.rstrip("\n").split("\t")
+    form = re.fullmatch(r"\$([A-Za-z0-9+/]{22})\$[A-Za-z0-9+/]{43}", text) or sys.exit(f"{account}: not the new form")
+    stored(password, base64.b64decode(form[1] + "==")) == text or sys.exit(f"{account}: another password")
+    salts.add(form[1])
+print(len(salts))'
+}
+is_right() { printf '%s\t%s\t%s\n' "$1" "$2" "$(hash_of "$1")" | right; }
+in_file() { python3 -I -c 'import json,sys
+for row in json.load(open(sys.argv[1])): print(row["account"], row["password"], sep="\t")' "$1" | while IFS=$'\t' read -r who secret; do printf '%s\t%s\t%s\n' "$who" "$secret" "$(hash_of "$who")"; done; }
+not_new() { sql <<<"SELECT IFNULL(GROUP_CONCAT(name ORDER BY id),'none') FROM accounts WHERE password NOT REGEXP '^[$][A-Za-z0-9+/]{22}[$][A-Za-z0-9+/]{43}$'"; }
 make() { OWNER_PASSWORD=a CLIENT_PASSWORD=b BOT_PASSWORD=c GM_PASSWORD=d python3 -I "$repo/ardora/scripts/accounts.py" | sql; }
-make; make # twice: the second run must change nothing
+make; first=$(sql <<<"CHECKSUM TABLE accounts, players"); make
+expect "accounts, passwords and characters after a second run" "$first" "$(sql <<<"CHECKSUM TABLE accounts, players")"
 expect "test accounts" 24 "$(sql <<<'SELECT COUNT(*) FROM accounts')"
+expect "their passwords" 24 "$(sql <<<"SELECT name, CASE WHEN name='owner' THEN 'a' WHEN name LIKE 'client%' THEN 'b' WHEN name LIKE 'bot%' THEN 'c' ELSE 'd' END, password FROM accounts" | right)"
 expect "test characters" 34 "$(sql <<<'SELECT COUNT(*) FROM players')"
 expect "administrators" gm "$(sql <<<'SELECT GROUP_CONCAT(name) FROM accounts WHERE type > 1')"
 expect "default accounts after that" 0 "$(count)"
 
 # Accounts for people and bots, made with the same commands as on the real server.
 sql <<<"INSERT INTO towns (id,name) VALUES (3,'Rookgaard'),(8,'Thais') ON DUPLICATE KEY UPDATE name=VALUES(name)"
+# Two accounts from before Argon2: they stay as they are until they get a new password. The sleeper gets none before the move.
+sql <<<"INSERT INTO accounts (name,email,password,type) VALUES ('veteran','veteran@ardora.invalid',SHA1('an-older-one'),1),('sleeper','sleeper@ardora.invalid',SHA1('an-older-two'),1)"
 people() { python3 -I "$repo/ardora/scripts/people.py" "$@" -- docker exec -i "$name" mariadb -uroot ardora; }
 refused() { ! people "$@" <<<"long-enough-1" >/dev/null 2>&1 || { echo "FAILED: accepted: $*" >&2; exit 1; }; }
 people new-account friend <<<"long-enough-1" >/dev/null
-expect "password of the new account" "$(printf long-enough-1 | sha1sum | cut -d' ' -f1) 1" "$(sql <<<"SELECT CONCAT(password,' ',type) FROM accounts WHERE name='friend'")"
+expect "password of the new account" "1 1" "$(is_right friend long-enough-1) $(sql <<<"SELECT type FROM accounts WHERE name='friend'")"
 people new-character friend "Anna Bell" female >/dev/null
 expect "new character" "1 0 3 0 0 150" "$(sql <<<"SELECT CONCAT_WS(' ',level,vocation,town_id,experience,sex,health) FROM players WHERE name='Anna Bell'")"
 refused new-account friend; refused new-account "x'; --"; refused new-character nobody "Some Name" male
@@ -37,18 +61,16 @@ refused new-character friend "Anna Bell" female; refused new-character friend "g
 folder=$(mktemp -d); printf 'robot1\tRobo One\tmale\tknight\tThais\t20\nrobot2\tRobo Two\tfemale\tdruid\tRookgaard\t8\n' >"$folder/list"
 people new-bots "$folder/list" "$folder/out" >/dev/null
 expect "bots" "20 4 8,8 2 3" "$(sql <<<"SELECT GROUP_CONCAT(CONCAT_WS(' ',level,vocation,town_id) ORDER BY name) FROM players WHERE name LIKE 'Robo %'")"
-expect "the bots' passwords" 2 "$(python3 -I -c 'import hashlib,json,sys
-for row in json.load(open(sys.argv[1])): print(hashlib.sha1(row["password"].encode()).hexdigest())' "$folder/out" | while read -r p; do sql <<<"SELECT name FROM accounts WHERE password='$p'"; done | wc -l)"
+expect "the bots' passwords" 2 "$(in_file "$folder/out" | right)"
 expect "who can read them" 600 "$(stat -c %a "$folder/out")"
 refused new-bots "$folder/list" "$folder/again"; [ ! -e "$folder/again" ] || { echo "FAILED: a password file without accounts" >&2; exit 1; }
 # New passwords: one that somebody types, and random ones for accounts that nobody should open with their old one.
-hash_of() { sql <<<"SELECT password FROM accounts WHERE name='$1'"; }
 others() { sql <<<"SELECT SUM(CRC32(CONCAT_WS('|',id,name,password,type,creation))) FROM accounts WHERE name NOT IN ('friend','robot1','gm')"; }
 before=$(others) old1=$(hash_of robot1) old2=$(hash_of gm)
 people new-password friend <<<"another-long-one" >/dev/null
-expect "changed password" "$(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of friend)"
+expect "changed password" 1 "$(is_right friend another-long-one)"; changed=$(hash_of friend)
 refused new-password nobody; refused new-password "x'; --"; ! people new-password friend <<<"short" >/dev/null 2>&1 || { echo "FAILED: a short new password was accepted" >&2; exit 1; }
-expect "password after a refusal" "$(printf another-long-one | sha1sum | cut -d' ' -f1)" "$(hash_of friend)"
+expect "password after a refusal" "$changed" "$(hash_of friend)"
 owner=$(hash_of owner)
 unlocked() { # what, answer, accounts: nothing may change
   local what=$1 answer=$2; shift 2; ! people lock "$@" <<<"$answer" >/dev/null 2>&1 || { echo "FAILED: locked: $what" >&2; exit 1; }
@@ -65,19 +87,22 @@ kept=$(sql <<<"SELECT SUM(CRC32(CONCAT(id,name,password))) FROM accounts WHERE n
 people bot-passwords "$folder/moved" robot1 robot2 >"$folder/said"
 expect "file for bots that came along" "robot1:Robo One robot2:Robo Two 600" "$(python3 -I -c 'import json,sys
 print(*(row["account"]+":"+row["character"] for row in json.load(open(sys.argv[1]))))' "$folder/moved") $(stat -c %a "$folder/moved")"
-python3 -I -c 'import hashlib,json,sys
-for row in json.load(open(sys.argv[1])): print(row["account"], hashlib.sha1(row["password"].encode()).hexdigest()); print(row["password"], file=sys.stderr)' "$folder/moved" >"$folder/hashes" 2>"$folder/secret"
-expect "their passwords" "$(sql <<<"SELECT CONCAT(name,' ',password) FROM accounts WHERE name IN ('robot1','robot2') ORDER BY name")" "$(cat "$folder/hashes")"
+in_file "$folder/moved" >"$folder/hashes"; expect "their passwords" 2 "$(right <"$folder/hashes")"; cut -f2 "$folder/hashes" >"$folder/secret"
 ! grep -qFf "$folder/secret" "$folder/said" || { echo "FAILED: a bot's password was shown" >&2; exit 1; }
 now=$(hash_of robot1); refused bot-passwords "$folder/moved" robot1; refused bot-passwords "$folder/other" robot1 nobody; refused bot-passwords "$folder/other" owner robot1; refused bot-passwords "$folder/other"
 expect "after refusals" "$now $kept no" "$(hash_of robot1) $(sql <<<"SELECT SUM(CRC32(CONCAT(id,name,password))) FROM accounts WHERE name NOT IN ('robot1','robot2')") $([ -e "$folder/other" ] && echo yes || echo no)"
 people lock owner <<<"lock owner" >/dev/null; [ "$(hash_of owner)" != "$owner" ] || { echo "FAILED: the owner's account cannot be locked on purpose" >&2; exit 1; }
-# After a move: every password is replaced, nothing else
+expect "accounts that are not in the new form" veteran,sleeper "$(not_new)"; expect "the account from before" 1 "$(sql <<<"SELECT password=SHA1('an-older-one') FROM accounts WHERE name='veteran'")"
+people new-password veteran <<<"a-newer-one-1" >/dev/null; expect "its new password" 1 "$(is_right veteran a-newer-one-1)"; expect "accounts that are not in the new form then" sleeper "$(not_new)"
+# After a move: every password is replaced, nothing else. Two that we know, one in each form, fit before and not afterwards.
+expect "known passwords before a move" "1 1" "$(sql <<<"SELECT password=SHA1('an-older-two') FROM accounts WHERE name='sleeper'") $(is_right friend another-long-one)"
 all() { sql <<<"SELECT COUNT(*), SUM(CRC32(CONCAT_WS('|',id,name,type,creation))) FROM accounts"; }
 number=$(all); sql <<<"SELECT password FROM accounts" >"$folder/old"; people lock-all >/dev/null
-expect "old passwords to look for" "$(cut -f1 <<<"$number")" "$(grep -cE '^[0-9a-f]{40}$' "$folder/old" || true)"
+expect "old passwords to look for" "$(cut -f1 <<<"$number")" "$(grep -cE '^([0-9a-f]{40}|[$][A-Za-z0-9+/]{22}[$][A-Za-z0-9+/]{43})$' "$folder/old" || true)"
 expect "accounts after a move" "$number" "$(all)"; expect "old passwords after a move" 0 "$(sql <<<"SELECT password FROM accounts" | grep -cFf "$folder/old" || true)"
-expect "a different one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT COUNT(DISTINCT password) FROM accounts")"
+expect "the password in the old form after a move" "sleeper: another password" "$(is_right sleeper an-older-two 2>&1 || true)"
+expect "the password in the new form after a move" "friend: another password" "$(is_right friend another-long-one 2>&1 || true)"
+expect "a different one for each" "$(cut -f1 <<<"$number")" "$(sql <<<"SELECT COUNT(DISTINCT password) FROM accounts")"; expect "accounts that are not in the new form after a move" none "$(not_new)"
 rm -r "$folder"
 # The list of contents: the same after a backup and a restore, another one after any change.
 contents() { bash "$repo/ardora/scripts/contents.sh" docker exec -i "$name" mariadb -uroot "$1"; }

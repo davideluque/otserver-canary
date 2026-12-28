@@ -133,7 +133,7 @@ for _ in $(seq 25); do last=$(sign_up ben Lamp "Ben Friend" | says error); done
 expect "an invented address does not escape the limit" too_many_tries "$last"
 refused "the account service reading names" "SELECT command denied" as ardora_signup mariadb -e "SELECT name FROM ardora.accounts"
 journalctl -u ardora-signup -o cat >/tmp/log; grep -q "Ardora accounts on" /tmp/log || fail "its log cannot be read"
-if grep -E 'Lamp|ben' /tmp/log; then fail "the log holds what somebody typed"; fi; echo "ok: its log holds nothing somebody typed"
+if grep -E 'Lamp|ben|[$][A-Za-z0-9+/]{22}[$]' /tmp/log; then fail "the log holds what somebody typed, or a stored password"; fi; echo "ok: its log holds nothing somebody typed, and no stored password"
 ardora signup off; expect "switched off" False "$(site | says open)"; systemctl disable -q --now nginx
 
 step "restart, and a crash"
@@ -195,7 +195,7 @@ expect "note on the other computer" yes "$([ -e /root/Desktop/ARDORA-BACKUP-FAIL
 step "everything moves to a new machine" # this one plays both here too
 systemctl stop ardora ardora-signup; mkdir /root/move; ardora backup move >/dev/null; mv /var/backups/ardora/move-*.gz /root/move/move.sql.gz; ardora contents >/root/move/move.txt
 past() { python3 -I -c 'import sqlite3,sys; db=sqlite3.connect("/var/lib/ardora-api/api.sqlite"); print(db.execute(sys.argv[1]).fetchall()); db.commit()' "$1"; }
-passwords() { gunzip -c "$1" | LC_ALL=C sed -n '/^INSERT INTO `accounts`/,/;$/p' | grep -aoE "'[0-9a-f]{40}'" | sort; } # the rows are on their own lines
+passwords() { gunzip -c "$1" | LC_ALL=C sed -n '/^INSERT INTO `accounts`/,/;$/p' | grep -aoE "'([0-9a-f]{40}|[$][A-Za-z0-9+/]+[$][A-Za-z0-9+/]+)'" | sort; } # the rows are on their own lines
 accounts=$(awk '$1 == "accounts" {print $2}' /root/move/move.txt); [ "$accounts" -gt 0 ] || fail "no accounts to move"
 systemctl stop ardora-api; past "INSERT INTO events(time,type,player) VALUES(9999999999,'death','From The Old Machine')" >/dev/null
 python3 -I /srv/ardora/current/ardora/scripts/history.py save /var/lib/ardora-api/api.sqlite /var/lib/ardora/events /root/move/history.sqlite
@@ -244,6 +244,9 @@ expect "all of it on $(uname -m)" "$(cat "$tests/moved/move.txt")" "$(bash /srv/
 
 step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"
+argon=$(python3 -I -c 'import argon2; print(*argon2.__path__)'); mv "$argon" "$argon.away"
+refused "an update without python3-argon2" "apt-get install python3-argon2" ardora update $second "$(sum $second)"; mv "$argon.away" "$argon"
+expect "version" "$first" "$(running)"; expect "nothing of the new version" no "$([ -e /srv/ardora/releases/$second ] && echo yes || echo no)"
 ardora update $second "$(sum $second)"; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"
 was=$(grep ^db= /srv/ardora/before-update); sed -i 's/^db=.*/db=0/' /srv/ardora/before-update # as if the update had changed the database
 ardora restore "$good" stopped >/dev/null; refused "going back after a restore, without a word about it" "NOT the backup you put back" ardora go-back

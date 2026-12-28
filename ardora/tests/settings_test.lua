@@ -35,6 +35,11 @@ equal(0, forgeInfluencedLimit, "forge, influenced monsters")
 equal(0, forgeFiendishLimit, "forge, fiendish monsters")
 equal(true, allowOldProtocol, "8.60 clients")
 equal("", mysqlPass, "no password in the file")
+local writer = io.open("ardora/scripts/password.py"):read("*a")
+local rounds, memory, shift, lanes = writer:match("ROUNDS, MEMORY_KB, LANES = (%d+), (%d+) << (%d+), (%d+)")
+equal(memory .. "<<" .. shift, memoryConst, "memory for passwords, in the game and in our scripts")
+equal(tonumber(rounds), temporaryConst, "rounds for passwords")
+equal(tonumber(lanes), parallelism, "lanes for passwords")
 
 dofile("ardora/stages.lua")
 -- Only this one function of Canary's library; the rest needs a running server.

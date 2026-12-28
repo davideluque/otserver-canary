@@ -51,6 +51,12 @@ statusProtocolPort = 7573
 legacy1100GameProtocolPort = 7574
 legacy860GameProtocolPort = 7575
 
+-- How strongly passwords are stored (Argon2). The same numbers are in ardora/scripts/password.py.
+-- Never change them while there are accounts: nobody could log in any more.
+memoryConst = "19<<10"
+temporaryConst = 2
+parallelism = 1
+
 -- Save every 15 minutes. What players dropped stays on the floor until the daily restart.
 toggleSaveInterval = true
 saveIntervalType = "minute"

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/combat/condition.hpp"
 #include "creatures/creature.hpp"
@@ -136,6 +137,11 @@ TEST_F(FieldUnderCreatureTest, ARejectedFieldDoesNotHit) {
 }
 
 TEST_F(FieldUnderCreatureTest, AMonstersFieldLeavesTheBurnOfAnotherMonsterAlone) {
+	// Without a settings file every monster has health 0
+	const auto settings = g_configManager().getConfigFileLua();
+	g_configManager().setConfigFileLua("tests/fixture/config/imbuements_test.lua");
+	ASSERT_TRUE(g_configManager().reload());
+	g_configManager().setConfigFileLua(settings);
 	const auto dragon = std::make_shared<Monster>(std::make_shared<MonsterType>("dragon"));
 	const auto victim = std::make_shared<Monster>(std::make_shared<MonsterType>("victim"));
 	tile->addThing(victim);

@@ -66,6 +66,9 @@ toggleSaveIntervalCleanMap = false
 -- Nobody loses a house because they were away for a while. Canary takes it after 30 days.
 houseLoseAfterInactivity = 0
 
+-- Raids as rare as in Tibia: with 50 about two or three a day, the orcs at Thais about every three weeks. Canary has 1: 18 a day.
+raidsRarer = 50
+
 -- Nothing is fetched from or sent to the internet.
 toggleDownloadMap = false
 generateLuaApiDocs = false

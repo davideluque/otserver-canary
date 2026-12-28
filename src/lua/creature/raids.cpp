@@ -93,8 +93,6 @@ bool Raids::loadFromXml() {
 	return true;
 }
 
-static constexpr int32_t MAX_RAND_RANGE = 10000000;
-
 bool Raids::startup() {
 	if (!isLoaded() || isStarted() || g_configManager().getBoolean(DISABLE_LEGACY_RAIDS)) {
 		return false;
@@ -126,7 +124,7 @@ void Raids::checkRaids() {
 			const auto &raid = *it;
 			if (now >= (getLastRaidEnd() + raid->getMargin())) {
 				const auto roll = static_cast<uint32_t>(uniform_random(0, MAX_RAND_RANGE));
-				const auto required = static_cast<uint64_t>(MAX_RAND_RANGE) * CHECK_RAIDS_INTERVAL / raid->getInterval();
+				const auto required = raidStartsUpTo(raid->getInterval(), g_configManager().getNumber(RAIDS_RARER));
 				const auto shouldStart = required >= roll;
 				if (shouldStart) {
 					setRunning(raid);

@@ -96,6 +96,9 @@ protected:
 			type.pickupable = true;
 			type.movable = true;
 		}
+		auto &kit = Item::items.getItemType(ITEM_DECORATION_KIT);
+		kit.wrapable = true; // so says appearances.dat
+		kit.wrapableTo = ITEM_DECORATION_KIT;
 		auto &chest = Item::items.getItemType(chestId);
 		chest.id = chestId;
 		chest.group = ITEM_GROUP_CONTAINER;
@@ -144,6 +147,15 @@ TEST_F(HouseThingsTest, WhatIsInAChestReachesTheInboxBesideThePackedChest) {
 	}
 	EXPECT_EQ((std::multiset<uint16_t> { coinId, ITEM_DECORATION_KIT }), ids);
 	EXPECT_FALSE(house->hasItemOnTile());
+}
+
+TEST_F(HouseThingsTest, APackedKitStaysTheSameKit) {
+	const auto kit = std::make_shared<Item>(ITEM_DECORATION_KIT);
+	kit->setCustomAttribute("unWrapId", static_cast<int64_t>(chestId));
+	tile->internalAddThing(0, kit);
+	EXPECT_TRUE(house->transferToDepot(formerOwner, tile));
+	ASSERT_EQ(1, formerOwner->getInbox()->getItemHoldingCount());
+	EXPECT_EQ(chestId, formerOwner->getInbox()->getItemByIndex(0)->getCustomAttribute("unWrapId")->getInteger());
 }
 
 TEST_F(HouseTileTest, AnOpenPlaceNeedsAnInvitation) {

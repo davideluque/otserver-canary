@@ -344,11 +344,13 @@ This brings a world from a server that was run with `ardora/server.sh`, also fro
    ```
 
    **You should see** `ready:` and the folder.
-3. **On your own computer,** which can log in to both. `USER@OLD_MACHINE` is your login on the old one. The folder holds all accounts, so send it only this way:
+3. **On your own computer,** which can log in to both. `USER@OLD_MACHINE` is your login on the old one, and `/FULL/PATH` is where `move` lies there. It also works if the server belongs to another user than you. The folder holds all accounts, so send it only this way:
 
    ```sh
-   scp -3 -r USER@OLD_MACHINE:move ubuntu@SERVER_IP:
+   (set -o pipefail; ssh USER@OLD_MACHINE 'sudo tar -C /FULL/PATH -cz move' | ssh ubuntu@SERVER_IP 'tar -xz') && echo OK
    ```
+
+   **You should see** `OK`. If the connection broke off, run the same line again. `sudo` can't ask for a password here: if it needs one on the old machine, log in there as the user the folder belongs to, and leave `sudo` out.
 
 4. **On the new machine.** It names the accounts that it replaces. That should be only `trytest`, so type `yes`:
 

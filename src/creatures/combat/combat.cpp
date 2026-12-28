@@ -1242,12 +1242,12 @@ void Combat::combatTileEffects(const CreatureVector &spectators, const std::shar
 		ReturnValue ret = g_game().internalAddItem(tile, item);
 		if (ret == RETURNVALUE_NOERROR) {
 			item->startDecaying();
-			// Whoever stands here is hit as if they had walked in; walls do no damage and are left out
+			// Whoever stands here is hit as if they had walked in. Not: walls, which do no damage, and creatures the caster may not hurt (a monster another monster)
 			const auto &field = item->getMagicField();
 			const auto* standing = tile->getCreatures();
 			if (field && standing && field->getParent() == tile && Item::items[itemId].conditionDamage) {
 				for (const auto &creature : CreatureVector(*standing)) { // a copy: the hit may kill
-					if (!creature->isRemoved() && creature->isAlive()) {
+					if (!creature->isRemoved() && creature->isAlive() && canDoCombat(caster, creature, true) == RETURNVALUE_NOERROR) {
 						field->onStepInField(creature);
 					}
 				}

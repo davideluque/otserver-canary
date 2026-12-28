@@ -3,6 +3,8 @@
 #include "creatures/combat/combat.hpp"
 #include "creatures/combat/condition.hpp"
 #include "creatures/creature.hpp"
+#include "creatures/monsters/monster.hpp"
+#include "creatures/monsters/monsters.hpp"
 #include "game/game.hpp"
 #include "injection_fixture.hpp"
 #include "items/tile.hpp"
@@ -131,4 +133,27 @@ TEST_F(FieldUnderCreatureTest, ARejectedFieldDoesNotHit) {
 	EXPECT_EQ(wall, tile->getFieldItem());
 	EXPECT_FALSE(target->hasCondition(CONDITION_FIRE));
 	EXPECT_EQ(health, target->getHealth());
+}
+
+TEST_F(FieldUnderCreatureTest, AMonstersFieldLeavesTheBurnOfAnotherMonsterAlone) {
+	const auto dragon = std::make_shared<Monster>(std::make_shared<MonsterType>("dragon"));
+	const auto victim = std::make_shared<Monster>(std::make_shared<MonsterType>("victim"));
+	tile->addThing(victim);
+	const auto otherTile = std::make_shared<DynamicTile>(101, 100, 7);
+	otherTile->addThing(dragon);
+	ASSERT_TRUE(victim->isAlive());
+
+	const auto burn = std::make_shared<ConditionDamage>(CONDITIONID_COMBAT, CONDITION_FIRE); // as if a player had set it on fire
+	burn->addDamage(5, 9000, -1);
+	ASSERT_TRUE(victim->addCondition(burn));
+	Combat combat;
+	ASSERT_TRUE(combat.setParam(COMBAT_PARAM_CREATEITEM, ITEM_FIREFIELD_PVP_FULL));
+	combat.setParam(COMBAT_PARAM_AGGRESSIVE, 0); // the test aims at the monster itself; in the game the field covers it as part of an area
+	ASSERT_TRUE(combat.doCombat(dragon, victim));
+
+	ASSERT_TRUE(tile->getFieldItem());
+	const auto still = std::dynamic_pointer_cast<ConditionDamage>(victim->getCondition(CONDITION_FIRE));
+	ASSERT_TRUE(still);
+	EXPECT_LE(still->getTotalDamage(), 5); // the field's own burn would be 10 or more
+	EXPECT_TRUE(target->hasCondition(CONDITION_FIRE)) << "who may be hurt is still hit";
 }

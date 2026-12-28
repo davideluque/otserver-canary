@@ -306,7 +306,7 @@ The first `accounts` writes the list of names, the second takes over the account
    sudo bots accounts
    sudo ardora bot-passwords /opt/otbots/new-accounts/made.json bot1 bot2 bot3
    sudo bots accounts
-   sudo bots start 3
+   sudo bots start
    ```
 
 ## 8. The dashboard (you can do this later)

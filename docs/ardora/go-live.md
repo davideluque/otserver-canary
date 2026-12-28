@@ -38,7 +38,7 @@ Any provider will do. This is what it must have:
 
 **The swap file:** the installation tries to make one of 2 GB for short peaks, unless the machine has swap already. The game never uses it. After step 1, `swapon --show` names it: `/ardora.swap`, `2G`. If it shows nothing, there is none: the installation said why, and the game runs without it.
 
-**At night, all times UTC.** The game warns players, saves and restarts at 06:05. It takes about a minute. The backup runs at 06:30. Ubuntu checks for updates at 06:35 and starts installing them at 06:45. If the machine was off, Ubuntu skips the missed run. A database update restarts the game too (step 4). If an update needs a reboot, the machine reboots right away, even if you are logged in over SSH.
+**At night, all times UTC.** The game warns players, saves and restarts at 06:05. It takes about a minute. The backup runs at 06:30. Ubuntu checks for updates at 06:35 and starts installing them at 06:45. If the machine was off, Ubuntu skips the missed run. A database update restarts the game too (step 4), and so can an update of a part that the game uses. If an update needs a reboot, the machine reboots right away, even if you are logged in over SSH.
 
 **If the game stays off:** after ten starts within ten minutes it is not started again by itself, and `sudo ardora status` says `ardora is not running`. Look at `sudo ardora logs`, then `sudo ardora start`.
 
@@ -360,9 +360,9 @@ The file holds the players' (hashed) passwords: keep it private.
 
 ### Hear about trouble even if the server goes quiet
 
-Make an account at [healthchecks.io](https://healthchecks.io) and one check with **period 1 hour** and **grace 1 hour**. Copy its ping address. On the new server run `sudo ardora report-to` and paste it when asked. It stays out of the shell history. Keep it secret.
+Make an account at [healthchecks.io](https://healthchecks.io) and one check with **period 1 hour** and **grace 2 hours**. Copy its ping address. On the new server run `sudo ardora report-to` and paste it when asked. It stays out of the shell history. Keep it secret.
 
-**You should see** `the test report arrived`. At 20 past each hour the server checks again. If a problem lasts through a second check two minutes later, it sends the lines from `sudo ardora problems`. Healthchecks also warns you if reports stop coming. To switch it off, run `sudo ardora report-to off` and pause the check there.
+**You should see** `the test report arrived`. At 20 past each hour the server checks again. If a problem lasts through a second check two minutes later, it sends the lines from `sudo ardora problems`. Healthchecks also warns you after three hours without a report. To switch it off, run `sudo ardora report-to off` and pause the check there.
 
 ## 10. The real test: a friend
 
@@ -394,6 +394,8 @@ If all five work, Ardora is online.
 mkdir -p ~/packages/live-VERSION && mv ~/ardora-VERSION-$(uname -m).tar.gz ~/packages/live-VERSION/
 sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
 ```
+
+A server installed before 2026.12.28-3 runs `sudo ardora timers` once after its first update. Later updates do it by themselves.
 
 ## What was tested, and what was not
 

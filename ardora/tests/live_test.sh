@@ -141,7 +141,7 @@ class Ping(http.server.BaseHTTPRequestHandler):
             out.write(self.path.encode() + b" " + body + b"\n")
         self.send_response(403 if pathlib.Path("refuse").exists() else 200)
         self.end_headers()
-        self.wfile.write(self.path.encode())  # the answer must stay out of the log too
+        self.wfile.write(b"OK (not found)" if pathlib.Path("unknown").exists() else b"OK")
     do_POST = do_GET
 server = http.server.HTTPServer(("127.0.0.1", 0), Ping)
 tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -161,10 +161,11 @@ PYTHON
   chmod 755 bin/*; export PATH=$work/bin:$PATH
   ardora report-to <<<"$ping" >said 2>&1; grep -q 'test report arrived' said || fail "no answer to the test"
   expect "only root reads the address" "600 root" "$(stat -c '%a %U' /etc/ardora/report-to)"
-  for bad in "http://localhost" "$ping two" "$ping'" "$ping\"" "$ping"$'\nurl=more'; do
-    if ardora report-to "$bad" >>said 2>&1; then fail "accepted a bad address"; fi
+  for bad in "http://localhost/x" "$ping two" "$ping'" "$ping\"" "$ping?create=1" "$ping/"; do
+    if ardora report-to <<<"$bad" >>said 2>&1; then fail "accepted a bad address"; fi
   done
-  if ardora report-to off extra >>said 2>&1; then fail "accepted two arguments"; fi
+  if ardora report-to an-argument >>said 2>&1; then fail "accepted the address as an argument"; fi
+  touch unknown; if ardora report >>said 2>&1; then fail "an unknown address looked good"; fi; rm unknown; tail -n 1 received >last; sed -i '$d' received
   ardora report >>said 2>&1
   [ ! -e waited ] || fail "a good report waited"
   mkdir -p /etc/letsencrypt/live/{private,second}.invalid

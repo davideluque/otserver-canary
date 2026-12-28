@@ -25,8 +25,9 @@ usage: sudo ardora <command>
   backups                                          the backups that are there
   newest-backup                                    writes the newest one out, to keep it on another computer; refuses one that is too old
   problems                                         says what is wrong, and nothing if all is well (shown when you log in)
-  report-to [https address] | off                  asks for the secret address if left out, saves it and sends a test
+  report-to [off]                                  asks for the secret ping address, saves it and sends a test
   report                                           send the hourly report now, if set up
+  timers                                           sets the times for the backup, the report and Ubuntu's own updates; every update does it too
   restore <file> [stopped]                         put a backup back (saves the current state first); "stopped": do not start the game yet
   move-in <folder>                                 everything from the trial server, made there with "ardora/server.sh move-out". All passwords become new
   backup-login <public key> | off                  adds a login for another computer that can only fetch the newest backup
@@ -70,17 +71,17 @@ dump() { # the file's name is in $saved. Never inside $( ): there, a failure wou
 newest_backup() { ls -t $backups/*.sql.gz 2>/dev/null | head -1 || true; }
 hours() { echo $(( ($(date +%s) - $(stat -c %Y "$1")) / 3600 )); } # since a file was written
 check_address() {
-  local url='^https://([[:alnum:].-]+|\[[[:xdigit:]:]+\])(:[0-9]+)?(/.*)?$'
-  [[ $1 =~ $url && $1 != *[[:space:][:cntrl:]\"\'\\]* ]] || stop "give one https address without spaces or quotes"
+  [[ $1 =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_-]+)+$ ]] || stop "that is not a ping address, such as https://hc-ping.com/... (nothing after it, no ? or / at the end)"
 }
 send_report() {
-  local address=$1 code body=()
+  local address=$1 answer body=()
   check_address "$address"
   if [ -n "${2:-}" ]; then address+=/fail; body=(--data-binary "$2"); fi
   # Neither the process list nor an error from curl may show the address.
-  if ! code=$(printf 'url = "%s"\n' "$address" | curl -q -fs --globoff -m 10 --retry 2 --retry-connrefused \
-    -o /dev/null -w '%{http_code}' "${body[@]}" --config - 2>/dev/null) || [[ $code != 2?? ]]; then
-    stop "the report could not be sent"
+  # A wrong address is answered too, with "OK (not found)".
+  if ! answer=$(printf 'url = "%s"\n' "$address" | curl -q -fs --globoff -m 10 --retry 2 --retry-connrefused \
+    "${body[@]}" --config - 2>/dev/null) || [ "$answer" != OK ]; then
+    stop "the report could not be sent, or nobody knows this address"
   fi
 }
 unpack() { # a release from an unpacked package, with the map
@@ -102,7 +103,7 @@ unpack() { # a release from an unpacked package, with the map
 switch() { ln -sfn "releases/$1" $root/current.next && mv -Tf $root/current.next $root/current; }
 units() {
   install -m 644 $root/current/ardora/live/*.service $root/current/ardora/live/*.timer /etc/systemd/system/ || return 1
-  if [ "$cmd" = update ]; then bash "$root/current/ardora/live/ardora" timers; else systemctl daemon-reload; fi
+  if [ "$cmd" = update ]; then bash "$root/current/ardora/live/ardora" timers || echo "the night settings are not complete. Try: sudo ardora timers"; else systemctl daemon-reload; fi
 }
 try_out() { # a backup, in the database ardora_try that nothing else uses
   whole "$1" || stop "$1 is not a complete backup. Nothing was changed"
@@ -164,10 +165,9 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     whole "$newest" || stop "$newest is not complete"; cat "$newest"
     [ "${SUDO_USER:-}" != ardora_copy ] || touch $backups/last-copy ;;
   report-to)
-    [ "$#" -le 1 ] || stop "give one https address or off"
-    if [ "${1:-}" = off ]; then rm -f "$report_to"; echo "reports are off"; exit 0; fi
-    if [ "$#" = 1 ]; then address=$1
-    else IFS= read -rs -p "Secret ping address: " address || stop "no address given"; echo; fi
+    if [ "$*" = off ]; then rm -f "$report_to"; echo "reports are off"; exit 0; fi
+    [ "$#" = 0 ] || stop "do not write the address there, others could read it. Only: sudo ardora report-to"
+    IFS= read -rs -p "Secret ping address: " address || stop "no address given"; echo
     check_address "$address"
     part=$(mktemp "$report_to.XXXXXX"); trap 'rm -f "$part"' EXIT
     printf '%s\n' "$address" >"$part"; mv -T "$part" "$report_to"
@@ -179,6 +179,9 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [ ! -e "$report_to" ] || send_report "$(<"$report_to")" "$lines" ;;
   problems)
     for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer; do systemctl is-active -q "$unit" || echo "ARDORA: $unit is not running"; done
+    ! systemctl is-active -q ardora || game_ready || echo "ARDORA: the game runs, but nobody can log in"
+    starts=$(journalctl -u ardora --since "1 hour ago" -o cat 2>/dev/null | grep -c 'server online') || true
+    [ "${starts:-0}" -lt 4 ] || echo "ARDORA: the game started $starts times within an hour: sudo ardora logs"
     for unit in nginx otclient-proxy; do
       if systemctl is-enabled -q "$unit" 2>/dev/null; then systemctl is-active -q "$unit" || echo "ARDORA: $unit is not running"; fi
     done

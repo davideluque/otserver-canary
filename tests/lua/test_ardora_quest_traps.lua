@@ -97,7 +97,13 @@ for _, carried in ipairs({ 0, 1 }) do
 	new()
 	values[pit], items[131] = 2, carried
 	meet("muriel")
+	local addItem = player.addItem
+	player.addItem = function(self, id, count)
+		equal(0, items[131], "she takes the heavy container before she gives the ring")
+		addItem(self, id, count)
+	end
 	say("mission", "mission")
+	player.addItem = addItem
 	equal(3, values[pit], "Muriel is done")
 	equal(1, items[6299], "one reward, container carried: " .. carried)
 	equal(0, items[131], "she keeps the container")

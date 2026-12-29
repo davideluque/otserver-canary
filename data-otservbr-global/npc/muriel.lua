@@ -81,8 +81,9 @@ local function creatureSayCallback(npc, creature, type, message)
 			npcHandler:setTopic(playerId, 0)
 		elseif player:getStorageValue(Storage.Quest.U8_1.TibiaTales.IntoTheBonePit) == 2 then
 			player:setStorageValue(Storage.Quest.U8_1.TibiaTales.IntoTheBonePit, 3)
+			local carried = player:removeItem(131, 1)
 			player:addItem(6299, 1) -- also when Benjamin found the bone: it did reach her
-			if player:removeItem(131, 1) then
+			if carried then
 				npcHandler:say("Excellent! Now I can try to put my theoretical thoughts into practice and find a cure for the symptoms of undead. Here, take this for your efforts.", npc, creature)
 				npcHandler:setTopic(playerId, 0)
 			else

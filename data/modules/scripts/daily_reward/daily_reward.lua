@@ -326,11 +326,6 @@ DailyReward.init = function(playerId)
 		return false
 	end
 
-	-- Ardora: an 8.60 client can't collect it, so it can't lose anything either
-	if player:getClient().version < 1100 then
-		return true
-	end
-
 	if player:getJokerTokens() < 3 and tonumber(os.date("%m")) ~= player:getStorageValue(DailyReward.storages.avoidDoubleJoker) then
 		player:setStorageValue(DailyReward.storages.avoidDoubleJoker, tonumber(os.date("%m")))
 		player:setJokerTokens(player:getJokerTokens() + 1)
@@ -343,16 +338,21 @@ DailyReward.init = function(playerId)
 	end
 
 	local missedDays = DailyReward.getMissedDays(player, lastServerSave)
+	local hasRewards = player:getClient().version >= 1100 -- Ardora: an 8.60 client has none to collect, so don't speak of them
 	if missedDays > 0 and player:getStorageValue(DailyReward.storages.notifyReset) ~= lastServerSave then
 		player:setStorageValue(DailyReward.storages.notifyReset, lastServerSave)
 		if player:getJokerTokens() >= missedDays then
 			player:setJokerTokens(player:getJokerTokens() - missedDays)
-			player:sendTextMessage(MESSAGE_LOGIN, "You lost " .. missedDays .. " joker tokens to prevent losing your streak.")
+			if hasRewards then
+				player:sendTextMessage(MESSAGE_LOGIN, "You lost " .. missedDays .. " joker tokens to prevent losing your streak.")
+			end
 		else
 			player:setStreakLevel(0)
 			if player:getLastLoginSaved() > 0 then -- message wont appear at first character login
 				player:setJokerTokens(0)
-				player:sendTextMessage(MESSAGE_LOGIN, "You just lost your daily reward streak.")
+				if hasRewards then
+					player:sendTextMessage(MESSAGE_LOGIN, "You just lost your daily reward streak.")
+				end
 			end
 		end
 		DailyReward.settleMissedDays(player, lastServerSave)

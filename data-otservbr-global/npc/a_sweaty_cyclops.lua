@@ -233,8 +233,8 @@ local function creatureSayCallback(npc, creature, type, message)
 		return true
 	end
 
-	-- gear whell
-	if MsgContains(msg, "gear whell") then
+	-- gear wheel
+	if MsgContains(msg, "gear wheel") or MsgContains(msg, "gear wheels") then
 		npcHandler:say("Want to make gear wheel from iron ore?", npc, creature)
 		npcHandler:setTopic(playerId, 11)
 		return true

@@ -65,6 +65,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | The event log is written in a thread of its own | `event_log.hpp` | The whole game waited while the disk was busy (#139) |
 | Raids choose their places without looking at every square | `zones.lua`, `encounters.lua` | A big raid stopped the game for over a second (#143) |
 | No messages about the daily reward for 8.60 clients | `daily_reward.lua` | They have none to collect (#144) |
+| One mistake no longer ends five quests for good | `lokur.lua`, `kroox.lua`, `olrik.lua`, `muriel.lua`, `padreia.lua`, `umar.lua`, `ubaid.lua`, `a_sweaty_cyclops.lua` | Asking twice, a lost flask or container, or joining the djinns in between blocked them; the smith knew only a misspelt word |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

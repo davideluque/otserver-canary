@@ -326,6 +326,11 @@ DailyReward.init = function(playerId)
 		return false
 	end
 
+	-- Ardora: an 8.60 client can't collect it, so it can't lose anything either
+	if player:getClient().version < 1100 then
+		return true
+	end
+
 	if player:getJokerTokens() < 3 and tonumber(os.date("%m")) ~= player:getStorageValue(DailyReward.storages.avoidDoubleJoker) then
 		player:setStorageValue(DailyReward.storages.avoidDoubleJoker, tonumber(os.date("%m")))
 		player:setJokerTokens(player:getJokerTokens() + 1)

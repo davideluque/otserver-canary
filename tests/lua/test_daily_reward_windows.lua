@@ -82,7 +82,7 @@ end
 
 function Player:getClient()
 	-- Collection-state bindings are checked below; no wire serialization is needed.
-	return { version = 1100 }
+	return { version = self.version or 1100 }
 end
 
 function Player:sendTextMessage(kind, text)
@@ -240,6 +240,23 @@ test("legacy 25-hour claim deadline cannot hide a completed server-save window",
 	assert_equal(DAILY_REWARD_NOTCOLLECTED, player.rewardState)
 	assert_equal(false, DailyReward.isRewardTaken(player:getId()))
 end)
+
+-- Ardora: an 8.60 client has no daily reward to collect
+for _, jokers in ipairs({ 3, 0 }) do
+	test("8.60 login with " .. jokers .. " jokers keeps the same books, without a message", function()
+		local new = fixture({ jokers = jokers })
+		login(new)
+		assert_equal(1, #new.messages)
+		local old = fixture({ jokers = jokers })
+		old.version = 860
+		login(old)
+		assert_equal(0, #old.messages)
+		assert_equal(new:getJokerTokens(), old:getJokerTokens())
+		assert_equal(new:getStreakLevel(), old:getStreakLevel())
+		assert_equal(new:getNextRewardTime(), old:getNextRewardTime())
+		assert_equal(new.rewardState, old.rewardState)
+	end)
+end
 
 test("legacy settlement is not charged again on repeated login", function()
 	local player = fixture()

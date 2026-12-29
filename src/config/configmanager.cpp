@@ -359,6 +359,7 @@ bool ConfigManager::load() {
 	loadIntConfig(L, PZ_LOCKED, "pzLocked", 60000);
 	loadIntConfig(L, RATE_EXPERIENCE, "rateExp", 1);
 	loadIntConfig(L, RATE_KILLING_IN_THE_NAME_OF_POINTS, "rateKillingInTheNameOfPoints", 1);
+	loadIntConfig(L, RAIDS_RARER, "raidsRarer", 1);
 	loadIntConfig(L, RATE_LOOT, "rateLoot", 1);
 	loadIntConfig(L, RATE_MAGIC, "rateMagic", 1);
 	loadIntConfig(L, RATE_SKILL, "rateSkill", 1);

@@ -59,6 +59,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | What is sent to a full backpack goes into the bags inside it | one function in `player.cpp` | With a full backpack loot was refused although a bag in it had room (#104) |
 | 8.60 clients can loot all bodies nearby with one press | one function in `game.cpp`, a few lines in `protocolgame.cpp`, one in `player_choices.lua` | As in Tibia today, and the client can't choose containers for loot (#105) |
 | A fire, poison or energy field hurts whoever stands where it is thrown | a few lines in `combat.cpp` | It did nothing until they walked (#110) |
+| One setting divides the chance of every raid of the old list | `raids.hpp`, one line in `raids.cpp`, the setting `raidsRarer` | 18 raids a day, the orcs at Thais every three days (#113) |
 | A clicked way starts at once, and a new click forgets the thing clicked before | one line each in `game.cpp`, `creature.cpp` and `protocolgame.cpp` | A click waited a whole step before it began, and the character went back to the old thing (#111) |
 | Things left in a house reach the owner's inbox, also out of chests and racks | a few lines in `house.cpp` | They stayed on the floor for the next owner, and what was in furniture vanished (#134) |
 | The event log is written in a thread of its own | `event_log.hpp` | The whole game waited while the disk was busy (#139) |

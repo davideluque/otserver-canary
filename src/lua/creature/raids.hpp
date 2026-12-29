@@ -29,6 +29,12 @@ static constexpr int32_t MAXIMUM_TRIES_PER_MONSTER = 10;
 static constexpr int32_t CHECK_RAIDS_INTERVAL = 60;
 static constexpr int32_t RAID_MINTICKS = 1000;
 
+// A raid rolls once in CHECK_RAIDS_INTERVAL, from 0 to MAX_RAND_RANGE, and starts up to this number. interval in seconds; rarer: divides the chance (config.lua, raidsRarer)
+static constexpr int32_t MAX_RAND_RANGE = 10000000;
+constexpr uint64_t raidStartsUpTo(uint32_t interval, int32_t rarer) {
+	return static_cast<uint64_t>(MAX_RAND_RANGE) * CHECK_RAIDS_INTERVAL / (static_cast<uint64_t>(interval) * static_cast<uint64_t>(rarer < 1 ? 1 : rarer));
+}
+
 class Raid;
 class RaidEvent;
 

@@ -61,6 +61,9 @@ Where things stand and what comes next. The rules and traps for working here are
 | A fire, poison or energy field hurts whoever stands where it is thrown | a few lines in `combat.cpp` | It did nothing until they walked (#110) |
 | A clicked way starts at once, and a new click forgets the thing clicked before | one line each in `game.cpp`, `creature.cpp` and `protocolgame.cpp` | A click waited a whole step before it began, and the character went back to the old thing (#111) |
 | Things left in a house reach the owner's inbox, also out of chests and racks | a few lines in `house.cpp` | They stayed on the floor for the next owner, and what was in furniture vanished (#134) |
+| The event log is written in a thread of its own | `event_log.hpp` | The whole game waited while the disk was busy (#139) |
+| Raids choose their places without looking at every square | `zones.lua`, `encounters.lua` | A big raid stopped the game for over a second (#143) |
+| No messages about the daily reward for 8.60 clients | `daily_reward.lua` | They have none to collect (#144) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

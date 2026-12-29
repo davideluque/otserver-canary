@@ -9,7 +9,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | Game server | runs as a lasting trial server, since 2026-12-24 |
 | Fast game: attacks, steps and levels for short sessions | live since 2026-12-25 |
 | Web client and bots | play on it with the 8.60 messages, each from its own repository |
-| Going online | the [guide](ardora/go-live.md) and the package are being tried out (#76 to #82). **Only the owner puts it online**; nothing is installed yet |
+| Going online | the [guide](ardora/go-live.md) and the package went through on a first real x86 machine, and are being tried there (#76, #80, #81). **Only the owner puts it online** |
 | 15.25 in the web client, and its modern windows | later. **Do not begin without the owner** |
 
 ## What the owner decided
@@ -38,6 +38,7 @@ Where things stand and what comes next. The rules and traps for working here are
 | Attack speed for each kind of weapon and walking speed are settings | `player_speeds.hpp`, a few lines in `player.cpp` | The game must feel fast |
 | Extra damage only against monsters; no tiredness | `scripts/ardora/pace.lua` | The same |
 | More coins in a body, counted once; a boss reward gives more than one stack | `monstertype.lua`, `container.lua` | The same |
+| Vascalir takes newcomers at any level, mission 6 of The Rookie Guard can be finished, and a first letter names places worth finding | `vascalir.lua`, `mission06_run_like_wolf.lua`, `send_first_items.lua` | Levels come fast, and the island is worth exploring |
 | The Oracle takes newcomers above level 9 too, and asks again before it changes anything | `the_oracle.lua`, `rookgaard_advance.lua` | Levels come fast, so nobody may be locked in |
 | The Oracle gives the starting set of the new vocation | `the_oracle.lua`, `send_first_items.lua` | Nobody starts the mainland with a club |
 | Captain Charles in Port Hope answers the first request, and his shortcut works | `charles.lua` | He ignored it after every start (#59) |
@@ -57,8 +58,13 @@ Where things stand and what comes next. The rules and traps for working here are
 | The daily restart is announced twice, in plain words | `global_server_save.lua` | A red countdown every minute. The bots listen for the words "Ardora restarts in" (#96) |
 | What is sent to a full backpack goes into the bags inside it | one function in `player.cpp` | With a full backpack loot was refused although a bag in it had room (#104) |
 | 8.60 clients can loot all bodies nearby with one press | one function in `game.cpp`, a few lines in `protocolgame.cpp`, one in `player_choices.lua` | As in Tibia today, and the client can't choose containers for loot (#105) |
+| A fire, poison or energy field hurts whoever stands where it is thrown | a few lines in `combat.cpp` | It did nothing until they walked (#110) |
 | One setting divides the chance of every raid of the old list | `raids.hpp`, one line in `raids.cpp`, the setting `raidsRarer` | 18 raids a day, the orcs at Thais every three days (#113) |
 | A clicked way starts at once, and a new click forgets the thing clicked before | one line each in `game.cpp`, `creature.cpp` and `protocolgame.cpp` | A click waited a whole step before it began, and the character went back to the old thing (#111) |
+| Things left in a house reach the owner's inbox, also out of chests and racks | a few lines in `house.cpp` | They stayed on the floor for the next owner, and what was in furniture vanished (#134) |
+| The event log is written in a thread of its own | `event_log.hpp` | The whole game waited while the disk was busy (#139) |
+| Raids choose their places without looking at every square | `zones.lua`, `encounters.lua` | A big raid stopped the game for over a second (#143) |
+| No messages about the daily reward for 8.60 clients | `daily_reward.lua` | They have none to collect (#144) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 

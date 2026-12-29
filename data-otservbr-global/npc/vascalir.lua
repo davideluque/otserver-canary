@@ -62,20 +62,8 @@ end
 local function greetCallback(npc, creature)
 	local playerId = creature:getId()
 	local player = Player(creature)
-	-- Reject to start missions
-	if player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Questline) == -1 and player:getLevel() > 5 then
-		npcHandler:say("Welcome, adventurer |PLAYERNAME|. Thank you for offering your help - but you are already too experienced to start this quest. Just go on hunting monsters, you'll be better off that way.", npc, creature)
-		return false
-		-- Warn if started missions and reached level 8
-	elseif player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Questline) == 1 and player:getLevel() == 8 and player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Level8Warning) == -1 then
-		npcHandler:setMessage(MESSAGE_GREET, {
-			"|PLAYERNAME| - a small word of advice before we continue this mission. You are level 8 now, while it is possible to reach higher levels while still on Rookgaard, you should consider leaving Rookgaard at about level 9. ...",
-			"You can still go on with this mission, but you won't be able to finish the quest once you've reached level 9. So only kill the monsters you absolutely have to kill - if you want to finish this quest! ...",
-			"If you don't care about that, you can also simply leave Rookgaard now and learn a vocation by talking to the oracle above the academy. It's up to you. Or - I could simply clean up your questlog, if you prefer. ...",
-			"What would you like to do? {Continue} the mission or {delete} the unfinished questline from your questlog?",
-		})
-		-- Completed all missions
-	elseif player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Questline) == 2 then
+	-- Ardora: newcomers can start and finish the quest at any level.
+	if player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Questline) == 2 then
 		npcHandler:say("|PLAYERNAME|, the only thing left for you to do here is to talk to the oracle above the academy and leave for the Isle of Destiny. Thanks again for your great work and good luck on your journeys!", npc, creature)
 		return false
 		-- Not started mission 2
@@ -306,8 +294,7 @@ mission3:addChildKeyword(
 		npcHandler = npcHandler,
 		text = {
 			"Nice. I've marked two rat dungeons on your map. Kill 5 rats and return to me. If you should happen to forget how many you have killed in the meantime, simply check your questlog. ...",
-			"I should also give you a small word of warning - once you reach level 8, you should leave this island. Thus you won't be able to continue this quest once you've reached level 9. ...",
-			"It's not good to reach level 9 without having chosen a vocation - you'll be weaker than normal. ...",
+			"From level 9 on, you'll be weaker while you're still without a vocation. ...",
 			"No need to be scared, just saying you don't need to plan large hunting sessions while helping me with this mission or kill more rats than I've asked you to. So, good hunting!",
 		},
 	},
@@ -901,40 +888,6 @@ end, function(player)
 	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.AcademyDoor, -1)
 end)
 keywordHandler:addAliasKeyword({ "no" })
-
--- Missions: Confirm - Continue (Level 8)
-keywordHandler:addKeyword({ "continue" }, StdModule.say, {
-	npcHandler = npcHandler,
-	text = "Alright. Talk to me again to continue with your mission, but heed my words!",
-	ungreet = true,
-}, function(player)
-	return player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Questline) == 1 and player:getLevel() == 8 and player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Level8Warning) == -1
-end, function(player)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Level8Warning, 1)
-end)
-
--- Missions: Confirm - Delete (Level 8)
-keywordHandler:addKeyword({ "delete" }, StdModule.say, {
-	npcHandler = npcHandler,
-	text = "Alright.",
-	ungreet = true,
-}, function(player)
-	return player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Questline) == 1 and player:getLevel() == 8 and player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.Level8Warning) == -1
-end, function(player)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Questline, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission01, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission02, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission03, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission04, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission05, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission06, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission07, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission08, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission09, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission10, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission11, -1)
-	player:setStorageValue(Storage.Quest.U9_1.TheRookieGuard.Mission12, -1)
-end)
 
 npcHandler:setCallback(CALLBACK_GREET, greetCallback)
 npcHandler:setMessage(MESSAGE_FAREWELL, "Farewell.")

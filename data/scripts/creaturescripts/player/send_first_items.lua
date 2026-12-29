@@ -139,6 +139,24 @@ function Player:giveVocationItems()
 	end
 end
 
+-- Ardora: a stamped letter is readable but cannot be rewritten.
+local islandLetter = [[Welcome to Rookgaard!
+
+First, visit Vascalir near the academy in the village.
+He has a long quest for you.
+
+Five places worth finding along the way:
+- North-east caves, bear room: chain armor and a brass helmet.
+- Underground to the north-east: a katana.
+- Minotaurs' cave far to the north: a Carlin sword.
+- Dead dragon underground to the south-east: a copper shield and a legion helmet.
+- Orc fortress to the west: only with Vascalir's help.
+
+When you've seen enough, visit the Oracle above the academy.
+From level 8 on, the Oracle can send you to the mainland.
+
+A friend on the island]]
+
 local sendFirstItems = CreatureEvent("SendFirstItems")
 
 function sendFirstItems.onLogin(player)
@@ -165,6 +183,12 @@ function sendFirstItems.onLogin(player)
 	if targetVocation.container then
 		for i = 1, #targetVocation.container do
 			backpack:addItem(targetVocation.container[i][1], targetVocation.container[i][2])
+		end
+	end
+	if targetVocation == config[VOCATION.ID.NONE] then
+		local letter = backpack:addItem(3506, 1)
+		if letter then
+			letter:setAttribute(ITEM_ATTRIBUTE_TEXT, islandLetter)
 		end
 	end
 	return true

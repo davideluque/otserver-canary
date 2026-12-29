@@ -6,6 +6,7 @@ target_sources(
             dispatcher_wdrr_test.cpp
             game_shutdown_spawns_test.cpp
             events_scheduler_test.cpp
+            field_under_creature_test.cpp
             highscores_test.cpp
             monster_combat_intention_test.cpp
             monster_compute_service_test.cpp

@@ -362,18 +362,34 @@ bool House::transferToDepot(const std::shared_ptr<Player> &player, const std::sh
 	}
 
 	std::unordered_set<std::shared_ptr<Player>> playersToSave = { player };
-	for (const auto &item : moveItemList) {
+	std::map<uint32_t, std::shared_ptr<Player>> itemOwners; // one of each: whoever is offline is loaded anew every time, and only the last one saved would count
+	for (const auto &listedItem : moveItemList) {
+		const bool needsPacking = listedItem->isWrapable() && listedItem->getID() != ITEM_DECORATION_KIT;
+		if (const auto &container = listedItem->getContainer(); container && needsPacking && !container->empty()) {
+			g_logger().warn("[{}] '{}' at {} could not be emptied, so it stays: packing would destroy what is in it", __FUNCTION__, listedItem->getName(), tile->getPosition().toString());
+			continue;
+		}
+
 		std::shared_ptr<Player> targetPlayer = player;
 
-		if (item->hasOwner() && !item->isOwner(targetPlayer)) {
-			const auto &itemOwner = g_game().getPlayerByGUID(item->getOwnerId(), true);
+		if (listedItem->hasOwner() && !listedItem->isOwner(targetPlayer)) {
+			auto &itemOwner = itemOwners[listedItem->getOwnerId()];
+			if (!itemOwner) {
+				itemOwner = g_game().getPlayerByGUID(listedItem->getOwnerId(), true);
+			}
 			if (itemOwner) {
 				targetPlayer = itemOwner;
 				playersToSave.insert(targetPlayer);
 			} else {
-				g_logger().warn("[{}] owner of item '{}' (GUID: {}) not found, skipping transfer", __FUNCTION__, item->getName(), item->getOwnerId());
+				g_logger().warn("[{}] owner of item '{}' (GUID: {}) not found, skipping transfer", __FUNCTION__, listedItem->getName(), listedItem->getOwnerId());
 				continue;
 			}
+		}
+
+		const auto &item = needsPacking ? g_game().wrapItem(listedItem, tile->getHouse()) : listedItem;
+		if (needsPacking && item->isRemoved() && !item->getParent()) {
+			g_logger().warn("[{}] item removed during wrapping - check ground type - player name: {} item id: {} position: {}", __FUNCTION__, player->getName(), listedItem->getID(), tile->getPosition().toString());
+			continue;
 		}
 
 		const auto &itemParent = item->getParent();
@@ -382,7 +398,8 @@ bool House::transferToDepot(const std::shared_ptr<Player> &player, const std::sh
 			continue;
 		}
 
-		ReturnValue result = g_game().internalMoveItem(itemParent, targetPlayer->getInbox(), INDEX_WHEREEVER, item, item->getItemCount(), nullptr, FLAG_NOLIMIT, targetPlayer);
+		// Moved by the server, not by the player: at a restart the house is not theirs any more, and onlyInvitedCanMoveHouseItems would refuse it
+		ReturnValue result = g_game().internalMoveItem(itemParent, targetPlayer->getInbox(), INDEX_WHEREEVER, item, item->getItemCount(), nullptr, FLAG_NOLIMIT);
 		if (result != RETURNVALUE_NOERROR) {
 			g_logger().error("[{}] Failed to transfer item '{}' (id: {}, pos: {}) to '{}', error: {}", __FUNCTION__, item->getName(), item->getID(), tile->getPosition(), targetPlayer->getName(), result);
 			failedItemTransfers.push_back(fmt::format("{} (id: {}) at {}", item->getName(), item->getID(), tile->getPosition().toString()));
@@ -471,18 +488,9 @@ void House::handleWrapableItem(ItemList &moveItemList, const std::shared_ptr<Ite
 		return;
 	}
 
-	if (item->isWrapContainer()) {
-		g_logger().debug("[{}] found wrapable container '{}'", __FUNCTION__, item->getName());
-		collectMovableItemsFromContainer(moveItemList, item->getContainer(), player, houseTile);
-	}
-
-	const auto &newItem = g_game().wrapItem(item, houseTile->getHouse());
-	if (newItem->isRemoved() && !newItem->getParent()) {
-		g_logger().warn("[{}] item removed during wrapping - check ground type - player name: {} item id: {} position: {}", __FUNCTION__, player->getName(), item->getID(), houseTile->getPosition().toString());
-		return;
-	}
-
-	moveItemList.push_back(newItem);
+	// What is inside comes first in the list. The furniture is packed when its turn comes: packing destroys whatever is still in it
+	collectMovableItemsFromContainer(moveItemList, item->getContainer(), player, houseTile);
+	moveItemList.push_back(item);
 }
 
 void House::collectMovableItemsFromContainer(ItemList &moveItemList, const std::shared_ptr<Container> &container, const std::shared_ptr<Player> &player, const std::shared_ptr<HouseTile> &houseTile) const {

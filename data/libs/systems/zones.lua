@@ -10,30 +10,40 @@
 ---@method getItems
 
 function Zone:randomPosition()
-	local positions = self:getPositions()
-	if #positions == 0 then
+	local positions = self:randomPositions(1)
+	return positions and positions[1]
+end
+
+function Zone:randomPositions(amount)
+	local candidates = self:getPositions()
+	if #candidates == 0 then
 		logger.error("Zone:randomPosition() - Zone {} has no positions", self:getName())
 		return nil
 	end
 
-	local validPositions = {}
-	for _, position in ipairs(positions) do
-		local tile = position:getTile()
-		if tile and tile:isWalkable(false, false, false, false, true) then
-			table.insert(validPositions, position)
-		else
-			logger.debug("Zone:randomPosition() - Position {} is invalid (Tile: {}, Walkable: {})", position, tile or "nil", tile and tile:isWalkable(false, false, false, false, true) or "false")
+	local positions, walkable = {}, {}
+	for i = 1, amount do
+		while true do
+			local index = math.random(1, #candidates)
+			local position = candidates[index]
+			if not walkable[position] then
+				local tile = position:getTile()
+				walkable[position] = tile and tile:isWalkable(false, false, false, false, true)
+			end
+			if walkable[position] then
+				positions[i] = position
+				break
+			end
+
+			candidates[index] = candidates[#candidates]
+			candidates[#candidates] = nil
+			if #candidates == 0 then
+				logger.error("Zone:randomPosition() - No valid positions in Zone {}", self:getName())
+				return nil
+			end
 		end
 	end
-
-	if #validPositions == 0 then
-		logger.error("Zone:randomPosition() - No valid positions in Zone {}", self:getName())
-		return nil
-	end
-
-	local destination = validPositions[math.random(1, #validPositions)]
-	logger.debug("Zone:randomPosition() - Selected valid position: {}", destination)
-	return destination
+	return positions
 end
 
 function Zone:sendTextMessage(...)

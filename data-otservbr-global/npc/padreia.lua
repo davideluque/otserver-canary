@@ -72,7 +72,12 @@ local function creatureSayCallback(npc, creature, type, message)
 			}, npc, creature)
 			npcHandler:setTopic(playerId, 2)
 		elseif player:getStorageValue(Storage.Quest.U8_1.TibiaTales.TheExterminator) == 1 then
-			npcHandler:say("You MUST find that slime pool immediately or life here in Carlin will not be the same anymore.", npc, creature)
+			if player:getItemCount(135) == 0 then -- used on something else, or lost
+				player:addItem(135, 1)
+				npcHandler:say("You MUST find that slime pool immediately or life here in Carlin will not be the same anymore. Here is another flask of the poison, and only the pool needs it.", npc, creature)
+			else
+				npcHandler:say("You MUST find that slime pool immediately or life here in Carlin will not be the same anymore.", npc, creature)
+			end
 		elseif player:getStorageValue(Storage.Quest.U8_1.TibiaTales.TheExterminator) == 2 then
 			local itemId = { 3033, 3032, 3030, 3029 }
 			for i = 1, #itemId do

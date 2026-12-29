@@ -68,7 +68,7 @@ local function creatureSayCallback(npc, creature, type, message)
 			npcHandler:say("...", npc, creature)
 			npcHandler:setTopic(playerId, 0)
 		end
-	elseif MsgContains(message, "yes") then
+	elseif MsgContains(message, "yes") and npcHandler:getTopic(playerId) == 1 then
 		if player:getMoney() + player:getBankBalance() >= 5 then
 			player:removeMoneyBank(5)
 			local number = math.random(6)

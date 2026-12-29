@@ -63,7 +63,8 @@ local function greetCallback(npc, creature, message)
 		return false
 	end
 
-	if player:getStorageValue(Storage.Quest.U7_4.DjinnWar.EfreetFaction.Start) == 1 then
+	-- Kazzan's envoy is heard, whichever side they joined on the way (To Appease the Mighty)
+	if player:getStorageValue(Storage.Quest.U7_4.DjinnWar.EfreetFaction.Start) == 1 and player:getStorageValue(Storage.Quest.U8_1.TibiaTales.ToAppeaseTheMightyQuest) ~= 1 then
 		npcHandler:say({
 			"Hahahaha! ...",
 			"|PLAYERNAME|, that almost sounded like the word of greeting. Humans - cute they are!",
@@ -116,7 +117,8 @@ local function creatureSayCallback(npc, creature, type, message)
 			"How dare you lie to me?!? The caliph should choose his envoys more carefully. We will not accept his peace-offering ...",
 			"...but we are always looking for support in our fight against the evil Efreets. Tell me if you would like to join our fight.",
 		}, npc, creature)
-		player:setStorageValue(Storage.Quest.U8_1.TibiaTales.ToAppeaseTheMightyQuest, player:getStorageValue(Storage.Quest.U8_1.TibiaTales.ToAppeaseTheMightyQuest) + 1)
+		player:setStorageValue(Storage.Quest.U8_1.TibiaTales.ToAppeaseTheMightyQuest, 2)
+		npcHandler:setTopic(playerId, 0)
 	end
 
 	if MsgContains(message, "passage") then

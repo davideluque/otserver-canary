@@ -27,6 +27,7 @@ end
 
 local values, items, money, experience, outfits, achievements, sex, now, position
 local topic, talk, greet, shop, opened, event
+local focused = true
 local player, npc = anything(), anything()
 local function new()
 	values, items, outfits, achievements = {}, {}, {}, {}
@@ -109,7 +110,7 @@ KeywordHandler = { new = anything }
 CALLBACK_GREET, CALLBACK_MESSAGE_DEFAULT = "greet", "talk"
 NpcHandler = { new = function()
 	local handler = anything()
-	handler.checkInteraction = function() return true end
+	handler.checkInteraction = function() return focused end
 	handler.getTopic = function() return topic end
 	handler.setTopic = function(_, _, value) topic = value end
 	handler.setCallback = function(_, kind, callback)
@@ -123,7 +124,7 @@ local function meet(name)
 	topic, talk, greet, shop, opened = 0, nil, nil, nil, false
 	dofile(root .. "npc/" .. name .. ".lua")
 	assert(talk, name .. " listens")
-	if greet then return greet(npc, player) end
+	if greet then return greet(npc, player, "hi") end
 end
 local function say(...)
 	for _, message in ipairs({ ... }) do talk(npc, player, 0, message) end
@@ -468,7 +469,7 @@ values[court.BurriedCatedral.WordCount] = 4
 assert(bookUse(context, player))
 equal(3, values[court.HauntedHouse.Questline], "the book is read")
 equal(nil, position, "still at the table")
-values[court.HauntedHouse.Questline], values[court.BurriedCatedral.FacelessTimer] = 4, now + 1
+values[court.HauntedHouse.Questline], values[court.BurriedCatedralGlobal.FacelessTimer] = 4, now + 1
 assert(bookUse(context, player))
 equal(nil, position, "the boss needs its rest")
 now = now + 1
@@ -500,19 +501,73 @@ equal(10, StdModule.travelDiscount(npc, player, { "postman" }), "grand postman i
 values[post.Rank] = 5
 equal(10, StdModule.travelDiscount(npc, player, "postman"), "arch postman")
 
-local conditions = {}
-KeywordHandler = { new = function()
-	return { addKeyword = function(_, words, _, _, condition)
-		conditions[words[1]] = condition or "always"
-		return anything()
-	end }
-end }
+-- The captains' real keywords, with a travel that only notes where it goes.
+local answer, sailed
+StdModule.say = function(_, _, _, _, parameters)
+	answer = parameters.text
+	return true
+end
+StdModule.travel = function(_, _, _, _, parameters)
+	sailed = parameters.destination
+	return true
+end
 string.titleCase = string.titleCase or function(text) return text end
-dofile(root .. "npc/sebastian.lua")
+KeywordHandler = nil
+dofile("data/npclib/npc_system/keyword_handler.lua")
+local makeKeywords, keywords = KeywordHandler.new, nil
+KeywordHandler.new = function(...)
+	keywords = makeKeywords(...)
+	return keywords
+end
+local function captain(name)
+	dofile(root .. "npc/" .. name .. ".lua")
+end
+local function tell(...)
+	answer, sailed = nil, nil
+	for _, message in ipairs({ ... }) do keywords:processMessage(npc, player, message) end
+end
+captain("sebastian")
 new()
-equal("always", conditions["liberty bay"], "home is always open")
-equal(false, conditions.nargor(player), "no way to Nargor")
+tell("nargor", "yes")
+assert(not answer and not sailed, "no way to Nargor")
+tell("liberty bay", "yes")
+equal(Position(32316, 32702, 7), sailed, "home is always open")
+tell("liberty bay", "nargor", "yes")
+equal(nil, sailed, "a refused Nargor does not sail to Liberty Bay")
 values[isles.AccessToNargor] = 1
-equal(true, conditions.nargor(player), "with permission")
+tell("liberty bay", "nargor", "yes")
+equal(Position(32025, 32812, 7), sailed, "with permission")
+
+-- A captain with a discount names the price that he takes.
+local function prices(node)
+	local text = node.parameters and node.parameters.text
+	for _, child in ipairs(node.children) do
+		if text and child.parameters and child.parameters.discount and child.callback == StdModule.travel then
+			assert(not text:find("%d+ gold"), "fixed price: " .. text)
+			assert(not text:find("|TRAVELCOST|", 1, true) or node.parameters.cost and node.parameters.discount, "price without a cost: " .. text)
+		end
+		prices(child)
+	end
+end
+for _, name in ipairs({ "captain_max", "buddel", "buddel_helheim", "buddel_okolnir", "buddel_raider_camp", "buddel_tyrsung" }) do
+	captain(name)
+	prices(keywords:getRoot())
+end
+
+-- Who was turned away gets no quest by talking on.
+KeywordHandler = { new = anything }
+getPlayerStorageValue = function(_, key) return values[key] or -1 end
+for name, word in pairs({ atrad = "addon", emperor_rehal = "nokmir" }) do
+	new()
+	values[quest.U8_4.TheHiddenCityOfBeregar.JusticeForAll] = 1
+	player.getCondition = function() return false end
+	meet(name)
+	focused = false
+	say(word)
+	equal(0, topic, name .. " hears nothing")
+	focused = true
+	say(word)
+	assert(topic > 0, name .. " listens in a conversation")
+end
 
 print("quest repairs: ok")

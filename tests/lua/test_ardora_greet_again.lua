@@ -161,4 +161,26 @@ assert(npc.shop, "shop open")
 welcome, heard = false, 0
 turnedAway("hi")
 assert(not npc.shop, "the shop closes too")
+
+-- The second sentence is for one player. Once that player is gone, nobody else hears it.
+local late, spoken = nil, 0
+function addEvent(fn, _, ...)
+	late = { fn, ... }
+	return 1
+end
+local speaker = { sayWithDelay = Npc.sayWithDelay, say = function() spoken = spoken + 1 end, getPosition = function() return {} end }
+Npc = function() return speaker end
+local online = true
+Player = function() return online and player or nil end
+local function speak(target)
+	speaker:sayWithDelay(10, "Humans, how cute.", TALKTYPE_SAY, 1000, {}, target)
+	late[1](unpack(late, 2, 6))
+end
+speak(1)
+assert(spoken == 1, "the player hears it")
+online = false
+speak(1)
+assert(spoken == 1, "nobody hears it for a player who left")
+speak(nil)
+assert(spoken == 2, "words for everybody are still said")
 print("greet again: ok")

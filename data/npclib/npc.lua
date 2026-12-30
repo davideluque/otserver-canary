@@ -6,6 +6,11 @@ local sayFunction = function(npcId, text, type, eventDelay, playerId)
 		return false
 	end
 
+	-- Words for a player who has left would be heard by everybody nearby.
+	if playerId and not Player(playerId) then
+		return false
+	end
+
 	npc:say(text, type, false, playerId, npc:getPosition())
 	eventDelay.done = true
 end

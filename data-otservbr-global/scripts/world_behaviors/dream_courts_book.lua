@@ -1,6 +1,6 @@
 local questline = Storage.Quest.U12_00.TheDreamCourts.HauntedHouse.Questline
 local wordsCount = Storage.Quest.U12_00.TheDreamCourts.BurriedCatedral.WordCount
-local facelessTime = Storage.Quest.U12_00.TheDreamCourts.BurriedCatedral.FacelessTimer
+local facelessTime = Storage.Quest.U12_00.TheDreamCourts.BurriedCatedralGlobal.FacelessTimer
 
 -- The world file owns this one book, so an action for its item id would never run.
 local book = WorldBehavior("world.dream_courts_book", 1)

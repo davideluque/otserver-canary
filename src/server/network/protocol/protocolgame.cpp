@@ -1183,7 +1183,7 @@ void ProtocolGame::logout(bool displayEffect, bool forced) {
 
 	acceptPackets = false;
 	clearReusableSessionHints();
-	if (oldProtocol && forced && player->getOfflineTrainingSkill() != SKILL_NONE) { // 8.60 has no reason for the end of a session
+	if (oldProtocol && player->getOfflineTrainingSkill() != SKILL_NONE) { // 8.60 has no reason for the end of a session
 		disconnectClient("You are training now. Come back after more than 10 minutes to get your skills.");
 	} else {
 		sendSessionEndInformation(forced ? SESSION_END_FORCECLOSE : SESSION_END_LOGOUT);
@@ -1633,6 +1633,7 @@ void ProtocolGame::parsePacketDead(uint8_t recvbyte) {
 
 		if (!player->spawn()) {
 			disconnect();
+			player->leaveGroups();
 			g_game().removeCreature(player, true);
 			return;
 		}

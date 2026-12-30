@@ -1,6 +1,6 @@
 local save = GlobalEvent("save")
 
--- Ardora: players are told nothing. The game waits only a fraction of a second, and nobody has to find a safe place for that.
+-- Ardora: players are told nothing. The game goes on meanwhile, and nobody has to find a safe place for that.
 function save.onTime(interval)
 	if not configManager.getBoolean(configKeys.TOGGLE_SAVE_INTERVAL) then
 		return true
@@ -10,8 +10,8 @@ function save.onTime(interval)
 		cleanMap()
 	end
 
-	saveServer()
-	local message = string.format("Server save complete. Next save in %d %s%s!", SAVE_INTERVAL_CONFIG_TIME, SAVE_INTERVAL_TYPE, SAVE_INTERVAL_CONFIG_TIME > 1 and "s" or "")
+	saveServer(true) -- Ardora: in steps, so the game never waits for all characters at once
+	local message = string.format("Server save started. Next save in %d %s%s!", SAVE_INTERVAL_CONFIG_TIME, SAVE_INTERVAL_TYPE, SAVE_INTERVAL_CONFIG_TIME > 1 and "s" or "")
 	logger.info(message)
 	Webhook.sendMessage("Server save", message, WEBHOOK_COLOR_WARNING)
 	return true

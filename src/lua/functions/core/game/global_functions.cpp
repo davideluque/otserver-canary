@@ -759,8 +759,13 @@ int GlobalFunctions::luaStopEvent(lua_State* L) {
 }
 
 int GlobalFunctions::luaSaveServer(lua_State* L) {
+	// saveServer(inSteps = false)
 	g_globalEvents().save();
-	g_saveManager().scheduleAll();
+	if (Lua::getBoolean(L, 1, false)) {
+		g_saveManager().saveInSteps();
+	} else {
+		g_saveManager().scheduleAll();
+	}
 	Lua::pushBoolean(L, true);
 	return 1;
 }

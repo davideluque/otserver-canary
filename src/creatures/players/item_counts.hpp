@@ -14,6 +14,8 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <map>
 	#include <string>
+
+	#include <fmt/format.h>
 #endif
 
 /** Ardora: "items <number>:<amount> ...", everything a character carries, for the hotkeys of the web client. docs/ardora/canary-profile.md has the messages. */

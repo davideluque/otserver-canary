@@ -10742,7 +10742,7 @@ void ProtocolGame::parseExtendedOpcode(NetworkMessage &msg) {
 	uint8_t opcode = msg.getByte();
 	const std::string &buffer = msg.getString();
 
-	if (oldProtocol && opcode == PLAYER_CHOICES && buffer == "items") { // Ardora
+	if (isCipsoft860Profile(protocolProfile) && opcode == PLAYER_CHOICES && buffer == "items") { // Ardora
 		itemCountsWanted = true;
 		itemCountsSent.clear();
 		sendInventoryIds();

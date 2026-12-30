@@ -142,6 +142,17 @@ local function script(path)
 	dofile(root .. "scripts/" .. path .. ".lua")
 	return assert(event, path)
 end
+local function scripts(path)
+	local found, make = {}, Action
+	Action = function()
+		local callback = make()
+		callback.register = function(self) found[#found + 1] = self end
+		return callback
+	end
+	dofile(root .. "scripts/" .. path .. ".lua")
+	Action = make
+	return found
+end
 
 -- Santiago lets somebody who already has the club come back with the legs.
 local start = quest.U8_2.TheBeginningQuest
@@ -164,6 +175,38 @@ equal(100, experience, "one reward")
 say("right", "yes", "yes", "yes", "yes", "yes")
 equal(13, values[start.SantiagoNpcGreetStorage], "sent to Zirella")
 equal(11, values[start.SantiagoQuestLog], "Cockroach Plague complete")
+
+-- Zirella's firewood: a branch from a dead tree, pushed to her cart and used with it.
+local ground = {}
+Tile = function(pos)
+	return { getItemById = function(_, id) return ground[pos] == id and {} or nil end }
+end
+Game.createItem = function(id, _, pos) ground[pos] = id end
+new()
+meet("zirella")
+local firewood = "quests/the_beginning/actions_firewood"
+local tree, branch = unpack(scripts(firewood))
+equal(7753, tree.itemId, "dead tree")
+equal(7752, branch.itemId, "branch")
+assert(not tree.onUse(player), "no branch before she asks")
+say("yes", "yes", "yes", "yes", "yes", "yes", "yes")
+equal(6, values[start.ZirellaNpcGreetStorage], "she explained it all")
+local here = player:getPosition()
+assert(tree.onUse(player))
+equal(7752, ground[here], "the branch lies on the ground")
+local removed = 0
+local wood = { remove = function() removed = removed + 1 end }
+assert(not branch.onUse(player, wood, here, { itemid = 7753 }, here), "only her cart takes it")
+assert(branch.onUse(player, wood, here, { itemid = 7751 }, here))
+equal(1, removed, "the branch is used up")
+equal(7, values[start.ZirellaNpcGreetStorage], "delivered")
+equal(7, values[start.ZirellaQuestLog], "quest log")
+assert(not branch.onUse(player, wood, here, { itemid = 7751 }, here), "one branch is enough")
+experience = 0
+meet("zirella")
+say("yes")
+equal(50, experience, "reward")
+equal(8, values[start.ZirellaNpcGreetStorage], "done")
 
 -- Albinius buys tomes and still accepts the separate temple donation.
 new()

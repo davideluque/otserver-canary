@@ -90,7 +90,7 @@ local function greetCallback(npc, creature)
 		npcHandler:setMessage(MESSAGE_GREET, "Right, thank you sweetheart! This will be enough to heat my oven. Oh, and you are probably waiting for your reward, {yes}?")
 		storeTalkCid[playerId] = 8
 	elseif player:getStorageValue(Storage.Quest.U8_2.TheBeginningQuest.ZirellaNpcGreetStorage) == 8 then
-		npcHandler:setMessage(MESSAGE_GREET, "Oh, welcome back, dear Isleth Eagonst! Are you here for a little chat? Just use the highlighted {keywords} again to choose a {topic}.")
+		npcHandler:setMessage(MESSAGE_GREET, "Oh, welcome back, dear |PLAYERNAME|! Are you here for a little chat? Just use the highlighted {keywords} again to choose a {topic}.")
 	end
 	return true
 end

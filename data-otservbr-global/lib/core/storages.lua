@@ -1027,6 +1027,10 @@ Storage = {
 				Machine2 = 41660,
 				Machine3 = 41661,
 				Machine4 = 41662,
+				KnightSoil = 41663,
+				PaladinSoil = 41664,
+				DruidSoil = 41665,
+				SorcererSoil = 41666,
 			},
 			MachineryOfWar = {},
 			TheBeginningQuest = {

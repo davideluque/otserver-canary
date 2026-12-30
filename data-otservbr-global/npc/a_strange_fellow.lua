@@ -69,7 +69,7 @@ local function creatureSayCallback(npc, creature, type, message)
 			npcHandler:setTopic(playerId, 7)
 		end
 	elseif MsgContains(message, "yes") then
-		if player:removeItem(3216, 1) and npcHandler:getTopic(playerId) == 7 then
+		if npcHandler:getTopic(playerId) == 7 and player:removeItem(3216, 1) then
 			npcHandler:say("Ok, ok, I'll take it. I guess I have no other choice anyways. And now leave me alone in my misery please.", npc, creature)
 			player:setStorageValue(Storage.Quest.U7_24.ThePostmanMissions.Mission03, 2)
 			npcHandler:setTopic(playerId, 0)

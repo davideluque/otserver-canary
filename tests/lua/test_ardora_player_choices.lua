@@ -72,10 +72,10 @@ assert(registered.PlayerChoices, "the message reaches the script")
 sent = {}
 anna:setVocation({ getBaseId = function() return 0 end })
 equal(0, #sent, "a client that never asked hears nothing")
-equal("1 food 0|1 can loot-nearby|1 can items|1 end 0", says(anna, "get"), "nothing saved yet, no vocation yet")
+equal("1 food 0|1 can loot-nearby|1 can loot-list|1 can items|1 end 0", says(anna, "get"), "nothing saved yet, no vocation yet")
 equal("1 saved hotkeys 1000000", says(anna, "put hotkeys 0 {\"a\": [1, 2]}"), "the first save")
-equal("1 part hotkeys 1000000 {\"a\": [1, 2]}|1 food 0|1 can loot-nearby|1 can items|1 end 0", says(anna, "get"), "what was saved comes back, spaces too")
-equal("2 food 0|2 can loot-nearby|2 can items|2 end 0", says(bert, "get"), "nobody gets the choices of another character")
+equal("1 part hotkeys 1000000 {\"a\": [1, 2]}|1 food 0|1 can loot-nearby|1 can loot-list|1 can items|1 end 0", says(anna, "get"), "what was saved comes back, spaces too")
+equal("2 food 0|2 can loot-nearby|2 can loot-list|2 can items|2 end 0", says(bert, "get"), "nobody gets the choices of another character")
 
 now = 1020
 equal("1 saved hotkeys 1020000", says(anna, "put hotkeys 1000000 new"), "a later save")
@@ -118,7 +118,7 @@ sent = {}
 equal(true, anna:feed(180), "eating works as before")
 equal("1 food 180", table.concat(sent, "|"), "a meal: the seconds that the food lasts")
 now = 3020
-assert(says(anna, "get"):find("|1 food 180|1 can loot-nearby|1 can items|1 end 0", 1, true), "asking tells it too")
+assert(says(anna, "get"):find("|1 food 180|1 can loot-nearby|1 can loot-list|1 can items|1 end 0", 1, true), "asking tells it too")
 sent = {}
 character(3):feed(60)
 equal(0, #sent, "a client that never asked hears nothing of food")
@@ -144,11 +144,41 @@ unreadable = true
 equal("", says(cleo, "get"), "the database can't be read: no answer is better than 'you have nothing'")
 equal("3 refused hotkeys wait", says(cleo, "put hotkeys 0 lost"), "and nothing is overwritten")
 unreadable = false
-equal("3 part hotkeys 5000000 mine|3 food 60|3 can loot-nearby|3 can items|3 end 0", (says(cleo, "get"):gsub("food 0", "food 60")), "what was there is still there")
+equal("3 part hotkeys 5000000 mine|3 food 60|3 can loot-nearby|3 can loot-list|3 can items|3 end 0", (says(cleo, "get"):gsub("food 0", "food 60")), "what was there is still there")
 broken = true
 local dora = character(4)
 equal("", says(dora, "get"), "no database at the first question either")
 equal("4 refused fight wait", says(dora, "put fight 0 x"), "nor at the first save")
 broken = false
 equal("4 saved fight 5020000", says(dora, "put fight 0 x"), "and later it works")
+now = 6000
+local looter = character(5)
+local lists = {}
+function Player.setLootList(_, only, ids) lists[#lists + 1] = (only and "only" or "except") .. " " .. table.concat(ids, ",") return true end
+says(looter, "get")
+equal(0, #lists, "who has no list takes everything, as before")
+equal("5 saved loot 6000000", says(looter, "put loot 0 except 3031 2920"), "never loot these")
+equal("5 saved loot 6000001", says(looter, "put loot 6000000 only 3035"), "only these")
+equal("5 saved loot 6000002", says(looter, "put loot 6000001 all 3035 3043"), "everything, and the list is kept")
+equal("5 saved loot 6000003", says(looter, "put loot 6000002 only"), "an empty list")
+equal("except 3031,2920|only 3035|except |only ", table.concat(lists, "|"), "each counts at once")
+now, lists = 6020, {}
+says(looter, "put loot 6000002 all")
+equal(0, #lists, "a device with an old number changes nothing")
+for _, wrong in ipairs({ "", "some 1", "only x", "only 0", "only 65536", "only 5 5", "only  5", "only 5 ", "onlyx 5", "only 5,6", "only -5", "only 1.5", "only 99999999999999999999" }) do
+	now = now + 20
+	equal("5 refused loot text", says(looter, "put loot 6000003 " .. wrong), "not a list: '" .. wrong .. "'")
+end
+local many = {}
+for id = 1, 501 do many[id] = id end
+equal("5 refused loot text", says(looter, "put loot 6000003 only " .. table.concat(many, " ")), "at most 500")
+many[501] = nil
+assert(says(looter, "put loot 6000003 only " .. table.concat(many, " ")):find("5 saved loot", 1, true), "500 fit")
+now, lists = 9000, {}
+assert(says(looter, "get"):find("5 part loot", 1, true), "it comes back with the other choices")
+equal("only " .. table.concat(many, ","), table.concat(lists, "|"), "and counts again after a login")
+stores["player.5.choices.loot"] = "7 rubbish"
+now, lists = 9020, {}
+assert(says(looter, "get"):find("5 end 0", 1, true))
+equal(0, #lists, "a list that can't be read stops nothing")
 print("player choices: ok")

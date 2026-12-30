@@ -77,6 +77,7 @@ class PlayerFunctions {
 
 	static int luaPlayerSendInventory(lua_State* L);
 	static int luaPlayerSendLootStats(lua_State* L);
+	static int luaPlayerSetLootList(lua_State* L);
 	static int luaPlayerUpdateKillTracker(lua_State* L);
 	static int luaPlayerUpdateSupplyTracker(lua_State* L);
 

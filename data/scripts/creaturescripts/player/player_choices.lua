@@ -3,7 +3,7 @@
 local MESSAGE = 70 -- our number inside the 0x32 message
 local GREATEST = 3500 -- bytes; the server closes a connection that sends more than 4096 at once
 local EFFORT, SECONDS, ASKING = 20, 10, 5 -- a player may do this much in this time: a save counts 1, asking for everything 5
-local PARTS = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight", "letters" }
+local PARTS = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight", "letters", "loot" }
 
 local known = {}
 for _, part in ipairs(PARTS) do
@@ -69,6 +69,31 @@ local function load(player, part)
 	return number and tonumber(number), text
 end
 
+-- "all", "except" or "only", then item numbers. The loot button takes everything, everything but these, or only these. Nothing when it isn't such a list
+local function lootList(text)
+	local word, rest = text:match("^(%l+)(.*)$")
+	if not (word == "all" or word == "except" or word == "only") or rest:gsub(" %d+", "") ~= "" then
+		return nil
+	end
+	local ids, seen = {}, {}
+	for number in rest:gmatch("%d+") do
+		local id = tonumber(number)
+		if id < 1 or id > 65535 or seen[id] or #ids == 500 then
+			return nil
+		end
+		seen[id] = true
+		ids[#ids + 1] = id
+	end
+	return word, ids
+end
+
+local function useLootList(player, text)
+	local word, ids = lootList(text)
+	if word then
+		player:setLootList(word == "only", word == "all" and {} or ids)
+	end
+end
+
 local function sendAll(player)
 	local found = {}
 	for _, part in ipairs(PARTS) do
@@ -77,6 +102,9 @@ local function sendAll(player)
 			return -- "you have nothing" would make the client send an old copy
 		elseif number > 0 then
 			found[#found + 1] = string.format("part %s %.0f %s", part, number, text)
+			if part == "loot" then
+				useLootList(player, text)
+			end
 		end
 	end
 	asked[player:getGuid()] = player:getLastLoginSaved()
@@ -85,6 +113,7 @@ local function sendAll(player)
 	end
 	sayFood(player)
 	answer(player, "can loot-nearby") -- the message 0x8F of an 8.60 client
+	answer(player, "can loot-list") -- the part "loot"
 	answer(player, "can items") -- the server itself answers "items", see ProtocolGame::sendItemCounts
 	answer(player, "end " .. player:getVocation():getBaseId())
 end
@@ -98,6 +127,8 @@ local function save(player, part, base, text)
 		return "refused " .. part .. " size"
 	elseif text:find("[^\32-\126]") then
 		return "refused " .. part .. " text"
+	elseif part == "loot" and not lootList(text) then
+		return "refused " .. part .. " text"
 	end
 	local number, current = load(player, part)
 	if not number then
@@ -109,6 +140,9 @@ local function save(player, part, base, text)
 	number = math.max(os.time() * 1000, number + 1)
 	player:kv():scoped("choices"):set(part, string.format("%.0f %s", number, text))
 	partsOf(player)[part] = true
+	if part == "loot" then
+		useLootList(player, text)
+	end
 	return string.format("saved %s %.0f", part, number)
 end
 

@@ -531,6 +531,10 @@ TEST_F(LootNearbyTest, ThePlayersLootListIsRespected) {
 	EXPECT_EQ(Lines({ { looted, "You looted 1 item." } }), press());
 	EXPECT_EQ(1U, backpack->getItemTypeCount(swordId));
 	EXPECT_EQ(1U, monster->getItemTypeCount(stoneId));
+
+	pauseIsOver();
+	EXPECT_EQ(Lines({ { refused, "Your loot list takes nothing here." } }), press());
+	EXPECT_EQ(1U, monster->size());
 }
 
 // --- how often ---

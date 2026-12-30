@@ -6878,6 +6878,7 @@ namespace {
 		const auto maxBodies = static_cast<size_t>(std::max<int32_t>(1, g_configManager().getNumber(QUICK_LOOT_MAX_CORPSES)));
 		std::vector<NearbyLootBody> bodies; // only those with something to take
 		bool foundBody = false;
+		bool foundLoot = false; // also what the player's list leaves
 		for (int32_t x = -1; x <= 1; ++x) {
 			for (int32_t y = -1; y <= 1; ++y) {
 				const TileItemVector* tileItems = getNearbyLootItems(game, player->getPosition(), x, y);
@@ -6894,6 +6895,7 @@ namespace {
 
 					foundBody = true;
 					const auto &body = resolveNearbyLootContainer(player, corpse);
+					foundLoot = foundLoot || (body && !body->empty());
 					// two bosses that died in the same second share one reward
 					if (body && bodies.size() < maxBodies && std::ranges::any_of(body->getItemList(), isWanted) && std::ranges::find(bodies, body, &NearbyLootBody::loot) == bodies.end()) {
 						bodies.push_back({ corpse, body });
@@ -6903,7 +6905,7 @@ namespace {
 		}
 
 		if (bodies.empty()) {
-			player->sendCancelMessage(foundBody ? "No loot." : "No lootable corpses nearby.");
+			player->sendCancelMessage(foundLoot ? "Your loot list takes nothing here." : foundBody ? "No loot." : "No lootable corpses nearby.");
 			return;
 		}
 

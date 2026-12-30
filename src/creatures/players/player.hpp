@@ -445,6 +445,8 @@ public:
 	bool addPartyInvitation(const std::shared_ptr<Party> &party);
 	void removePartyInvitation(const std::shared_ptr<Party> &party);
 	void clearPartyInvitations();
+	/** A character who will not come back leaves the party, the guild's list of who is online and the channels. */
+	void leaveGroups();
 
 	void sendUnjustifiedPoints() const;
 	void sendOpenPvpSituations();

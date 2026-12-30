@@ -4384,6 +4384,21 @@ void Player::despawn() {
 	}
 
 	setDead(true);
+	if (!client) { // nobody is there to come back from the death window
+		leaveGroups();
+	}
+}
+
+void Player::leaveGroups() {
+	const auto &player = static_self_cast<Player>();
+	if (m_party) {
+		m_party->leaveParty(player, true);
+	}
+	if (guild) {
+		guild->removeMember(player);
+	}
+	g_chat().removeUserFromAllChannels(player);
+	clearPartyInvitations();
 }
 
 bool Player::dropCorpse(const std::shared_ptr<Creature> &lastHitCreature, const std::shared_ptr<Creature> &mostDamageCreature, bool lastHitUnjustified, bool mostDamageUnjustified) {

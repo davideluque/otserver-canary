@@ -931,6 +931,9 @@ void ProtocolGame::release() {
 			g_loginAttempts().connectionLost(player->getAccountId(), LoginAttempts::now());
 		}
 		player->client.reset();
+		if (player->isDead()) { // closed in the death window: the next login makes a new character
+			player->leaveGroups();
+		}
 		player = nullptr;
 	}
 
@@ -1180,7 +1183,11 @@ void ProtocolGame::logout(bool displayEffect, bool forced) {
 
 	acceptPackets = false;
 	clearReusableSessionHints();
-	sendSessionEndInformation(forced ? SESSION_END_FORCECLOSE : SESSION_END_LOGOUT);
+	if (oldProtocol && forced && player->getOfflineTrainingSkill() != SKILL_NONE) { // 8.60 has no reason for the end of a session
+		disconnectClient("You are training now. Come back after more than 10 minutes to get your skills.");
+	} else {
+		sendSessionEndInformation(forced ? SESSION_END_FORCECLOSE : SESSION_END_LOGOUT);
+	}
 
 	g_game().removeCreature(player, true);
 }

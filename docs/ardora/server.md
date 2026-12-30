@@ -74,6 +74,8 @@ What was checked, and how the server for friends is protected: [security.md](sec
 
 The server appends what happens to files in `$ARDORA_HOME/events` (one a day, a week is kept). The container `api` reads them, and the database through the user `ardora_api`, which can only SELECT the columns in `ardora/sql/api-user.sql`; `start` and `restart` set exactly these rights again. Its own memory is `$ARDORA_HOME/api/api.sqlite`; without that file it starts again from the last week of events.
 
+**Tell the players that the server closes:** write the minutes, a number from 1 to 99, into a file `closing` in the events folder, as the user the game runs as. Within five seconds everybody in the game reads "Ardora closes in 5 minutes. Please go to a safe place and log out.", and the file is gone. It only says it; stopping the server is your next step.
+
 The game never waits for the API: a line that cannot be written is dropped. To switch the events off, remove `ARDORA_EVENTS` from `ardora/docker/compose.yml` and restart. Stopping only the API: `docker stop ardora-api-1`.
 
 ## After a crash

@@ -1,0 +1,409 @@
+-- Run from the repository root with luajit. Exercise the real conversations and item callbacks.
+local root = "data-otservbr-global/"
+local function read(path)
+	local file = assert(io.open(path))
+	local text = file:read("*a")
+	file:close()
+	return text
+end
+
+local function equal(expected, actual, what)
+	assert(expected == actual, string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)))
+end
+
+local function anything()
+	return setmetatable({}, { __index = function(self) return function() return self end end })
+end
+
+dofile(root .. "lib/core/storages.lua")
+local quest = Storage.Quest
+assert(loadstring(assert(read("data/npclib/npc.lua"):match("function MsgContains.-\nend\n"))))()
+function table.contains(list, value)
+	for _, entry in ipairs(list) do
+		if entry == value then return true end
+	end
+	return false
+end
+
+local values, items, money, experience, outfits, achievements, sex, now, position
+local topic, talk, greet, shop, opened, event
+local player, npc = anything(), anything()
+local function new()
+	values, items, outfits, achievements = {}, {}, {}, {}
+	money, experience, now, position = 40000, 0, 1000000, nil
+end
+
+local positions = {}
+function Position(x, y, z)
+	local key = string.format("%d,%d,%d", x, y, z)
+	positions[key] = positions[key] or { x = x, y = y, z = z, sendMagicEffect = function() end }
+	return positions[key]
+end
+
+os.time = function() return now end
+PLAYERSEX_MALE, PLAYERSEX_FEMALE = 1, 0
+Player = function() return player end
+player.getPlayer = Player
+player.getId = function() return 1 end
+player.getName = function() return "Test" end
+player.getLevel = function() return 100 end
+player.getSex = function() return sex end
+player.isPremium = function() return true end
+player.getPosition = function() return position or Position(1, 1, 1) end
+player.teleportTo = function(_, pos)
+	position = pos
+	return true
+end
+player.addExperience = function(_, n) experience = experience + n end
+player.addAchievement = function(_, name) achievements[name] = true end
+player.addOutfit = function(_, id) outfits[id] = {} end
+player.hasOutfit = function(_, id) return outfits[id] ~= nil end
+player.addOutfitAddon = function(_, id, addon) outfits[id][addon] = true end
+player.getMoney = function() return money end
+player.getBankBalance = function() return 0 end
+player.removeMoneyBank = function(_, amount)
+	if money < amount then return false end
+	money = money - amount
+	return true
+end
+player.getStorageValue = function(_, key)
+	assert(type(key) == "number", "undefined storage")
+	return values[key] or -1
+end
+player.setStorageValue = function(_, key, value)
+	assert(type(key) == "number", "undefined storage")
+	values[key] = value
+end
+player.getItemCount = function(_, id) return items[id] or 0 end
+player.addItem = function(_, id, count)
+	items[id] = (items[id] or 0) + (count or 1)
+	return true
+end
+player.removeItem = function(_, id, count)
+	if (items[id] or 0) < count then return false end
+	items[id] = items[id] - count
+	return true
+end
+local function carried(id)
+	assert(player:getItemCount(id) > 0, "missing item " .. id)
+	local item = { itemid = id }
+	function item:remove() assert(player:removeItem(self.itemid, 1)) end
+	function item:transform(newId)
+		self:remove()
+		self.itemid = newId
+		player:addItem(newId)
+	end
+	return item
+end
+
+Game = {
+	createMonster = function() end,
+	createNpcType = function()
+		return { register = function(_, config) shop = config.shop end }
+	end,
+}
+npc.openShopWindow = function() opened = true end
+FocusModule = { new = function() end }
+StdModule = {}
+KeywordHandler = { new = anything }
+CALLBACK_GREET, CALLBACK_MESSAGE_DEFAULT = "greet", "talk"
+NpcHandler = { new = function()
+	local handler = anything()
+	handler.checkInteraction = function() return true end
+	handler.getTopic = function() return topic end
+	handler.setTopic = function(_, _, value) topic = value end
+	handler.setCallback = function(_, kind, callback)
+		if kind == "talk" then talk = callback end
+		if kind == "greet" then greet = callback end
+	end
+	return handler
+end }
+
+local function meet(name)
+	topic, talk, greet, shop, opened = 0, nil, nil, nil, false
+	dofile(root .. "npc/" .. name .. ".lua")
+	assert(talk, name .. " listens")
+	if greet then return greet(npc, player) end
+end
+local function say(...)
+	for _, message in ipairs({ ... }) do talk(npc, player, 0, message) end
+end
+
+function Action()
+	local callback = anything()
+	callback.register = function(self) event = self end
+	callback.aid = function(self, id) self.actionId = id end
+	callback.id = function(self, id) self.itemId = id end
+	return callback
+end
+MoveEvent, CreatureEvent = Action, Action
+local function script(path)
+	event = nil
+	dofile(root .. "scripts/" .. path .. ".lua")
+	return assert(event, path)
+end
+
+-- Santiago lets somebody who already has the club come back with the legs.
+local start = quest.U8_2.TheBeginningQuest
+new()
+values[start.SantiagoNpcGreetStorage], items[3562] = 3, 1
+player.getSlotItem = function() return { itemid = 3562 } end
+meet("santiago")
+say("yes", "action")
+equal(1, items[3270], "club")
+equal(5, values[start.SantiagoNpcGreetStorage], "after the club")
+items[7882] = 2
+assert(not meet("santiago"))
+equal(2, items[7882], "two legs stay")
+items[7882] = 6
+assert(meet("santiago"))
+equal(7, values[start.SantiagoNpcGreetStorage], "accepted at five")
+meet("santiago")
+equal(3, items[7882], "one hand-in")
+equal(100, experience, "one reward")
+say("right", "yes", "yes", "yes", "yes", "yes")
+equal(13, values[start.SantiagoNpcGreetStorage], "sent to Zirella")
+equal(11, values[start.SantiagoQuestLog], "Cockroach Plague complete")
+
+-- Albinius buys tomes and still accepts the separate temple donation.
+new()
+meet("albinius")
+say("tomes", "buy")
+assert(opened)
+local goods = {}
+for _, offer in ipairs(shop) do goods[offer.clientId] = offer end
+equal(3, #shop, "one shop with all three goods")
+equal(30, goods[23986].sell, "heavy old tome")
+equal(25000, goods[51442].buy, "scroll")
+equal(30000, goods[51443].buy, "etcher")
+items[23986] = 10
+say("temple", "yes", "yes")
+equal(5, items[23986], "one donation")
+equal(1, values[quest.U11_02.ForgottenKnowledge.Tomes], "temple")
+
+-- Hugo makes the outfit first. Both of Simon's offers lead to the staff.
+local beggar = quest.U7_8.BeggarOutfits
+for _, gender in ipairs({ PLAYERSEX_MALE, PLAYERSEX_FEMALE }) do
+	new()
+	sex, items[5883] = gender, 200
+	meet("simon_the_beggar")
+	say("100 ape fur", "yes")
+	equal(200, items[5883], "no fur before Hugo")
+	equal(40000, money, "no early payment")
+	meet("hugo")
+	say("outfit", "yes", "yes")
+	items[5913], items[5878], items[5894], items[5921] = 20, 50, 10, 30
+	say("20 brown pieces of cloth", "yes", "50 minotaur leathers", "yes", "10 bat wings", "yes", "30 heaven blossoms", "yes")
+	equal(5, values[beggar.BeggarOutfit], "Hugo is sewing")
+	now = now + 86401
+	say("outfit", "yes")
+	equal(6, values[beggar.BeggarOutfit], "Hugo is done")
+	meet("simon_the_beggar")
+	say("100 ape fur", "yes")
+	equal(6, values[beggar.BeggarOutfit], "no deal yet")
+	say("outfit", "yes", "yes")
+	equal(7, values[beggar.BeggarOutfit], "deal")
+	money = 19999
+	say("100 ape fur", "yes")
+	equal(200, items[5883], "no partial payment")
+	money = 40000
+	say("100 ape fur", "yes", "100 ape fur", "yes")
+	equal(8, values[beggar.BeggarOutfit], "paid")
+	equal(100, items[5883], "fur once")
+	equal(20000, money, "gold once")
+	if sex == PLAYERSEX_MALE then
+		say("beard", "100 ape fur", "yes", "beard")
+		equal(9, values[beggar.BeggarOutfit], "potion takes time")
+		now = now + 432000
+		say("beard")
+		assert(outfits[153][1])
+	else
+		say("gypsy dress")
+		assert(outfits[157][1])
+	end
+	equal(10, values[beggar.BeggarOutfit], "first addon")
+	say("addon", "staff", "yes", "yes")
+	equal(11, values[beggar.BeggarOutfit], "staff requested")
+	items[6107] = 2
+	say("staff", "yes", "staff", "yes", "100 ape fur", "yes")
+	assert(outfits[153][2] and outfits[157][2])
+	equal(1, items[6107], "staff once")
+	equal(100, items[5883], "no more fur")
+	equal(20000, money, "no further charge")
+end
+
+-- Bozo must not credit the prank until Sam has the signed contract.
+local fool = quest.U8_1.WhatAFoolishQuest
+local sign = script("quests/what_a_foolish_quest/action_contract").onUse
+new()
+values[fool.Questline] = 28
+meet("bozo")
+say("mission")
+equal(4, values[fool.Mission9], "sign the contract")
+local ink = carried(127)
+assert(not sign(player, ink, nil, { itemid = 129 }))
+meet("sam")
+say("2000 steel shields", "yes", "yes", "2000 steel shields", "yes", "yes", "contract", "yes")
+equal(1, items[129], "one unsigned contract")
+equal(0, values[fool.Contract], "unsigned")
+meet("bozo")
+say("mission", "yes")
+equal(29, values[fool.Questline], "too soon to report")
+assert(sign(player, ink, nil, carried(129)))
+equal(0, items[127], "ink used")
+equal(1, items[128], "signed")
+meet("sam")
+say("2000 steel shields", "yes", "yes")
+equal(0, items[129], "no second contract while carrying the signed one")
+say("contract", "yes", "2000 steel shields", "yes", "yes")
+equal(0, items[128], "Sam has it")
+equal(0, items[129], "no new order")
+equal(1, values[fool.Contract], "returned")
+meet("bozo")
+say("mission", "yes")
+equal(5, values[fool.Mission9], "ninth mission complete")
+equal(30, values[fool.Questline], "next prank")
+
+local isles, ice = quest.U7_8.TheShatteredIsles, quest.U8_0.TheIceIslands
+for _, progress in ipairs({ 8, 9 }) do
+	new()
+	values[isles.RaysMission2], values[ice.Questline] = 1, progress
+	meet("duncan")
+	say("mission", "yes")
+	items[6125] = 2
+	say("mission", "yes", "mission", "yes")
+	equal(1, items[6125], "one tortoise egg")
+	equal(2, values[isles.TortoiseEggNargorDoor], "egg rescued")
+	equal(16, values[isles.ReputationInSabrehaven], "reputation")
+	equal(progress == 9, achievements["Animal Activist"] == true, "seal mission also required")
+end
+
+new()
+values[ice.Questline] = 5
+meet("siflind")
+say("mission", "yes")
+local ants = script("quests/the_ice_islands_quest/actions_anthill").onUse
+local jug = carried(7243)
+ants(player, jug, nil, { itemid = 1079 }, Position(1, 1, 1))
+equal(7244, jug.itemid, "filled")
+items[7243] = 1
+ants(player, jug, nil, { itemid = 4940 }, Position(32360, 31366, 7))
+equal(1, items[7244], "wrong mast")
+ants(player, jug, nil, { itemid = 4940 }, Position(32360, 31365, 7))
+equal(0, items[7244], "filled jug used")
+equal(1, items[7243], "spare empty jug stays")
+equal(3, values[ice.Mission03], "ants released")
+say("mission", "yes", "yes")
+equal(8, values[ice.Questline], "Siflind gives the next mission")
+
+local post = quest.U7_24.ThePostmanMissions
+new()
+values[post.Mission01], values[post.Mission02] = 6, 2
+meet("kevin")
+say("mission", "yes", "yes")
+meet("a_strange_fellow")
+say("yes", "hat", "yes")
+equal(1, items[3216], "bill stays until he admits who he is")
+say("hat", "hat", "hat", "hat", "bill", "yes")
+equal(0, items[3216], "bill delivered")
+equal(2, values[post.Mission03], "delivery counted")
+meet("kevin")
+say("mission", "yes")
+equal(3, values[post.Mission03], "Kevin accepts the report")
+
+new()
+values[post.Mission01], values[post.Mission08], values[post.Rank] = 6, 2, 3
+items[3219] = 1
+meet("kevin")
+say("mission", "yes", "advancement", "yes", "advancement", "yes")
+equal(4, values[post.Rank], "special operations")
+equal(1, items[2957], "one post horn")
+equal(nil, items[3252], "no horn of sundering")
+say("mission", "yes")
+equal(1, values[post.Mission09], "letters to Santa")
+
+local society = quest.U7_6.ExplorerSociety
+new()
+values[society.QuestLine] = 56
+meet("lurik")
+say("mission", "yes")
+equal(nil, values[society.TheIslandofDragons], "portals required")
+values[society.TheAstralPortals] = 56
+say("mission", "yes")
+equal(57, values[society.TheIslandofDragons], "offered after portals")
+script("quests/the_explorer_society/actions_dragon").onUse(player, { uid = 40042 }, nil, nil, Position(1, 1, 1))
+say("mission")
+equal(59, values[society.QuestLine], "scale delivered")
+equal(0, items[7314], "scale consumed")
+equal(50, items[3035], "reward")
+say("mission")
+script("quests/the_explorer_society/actions_resonance").onUse(player, carried(7242), nil, { uid = 40043 }, Position(1, 1, 1))
+say("mission")
+equal(62, values[society.QuestLine], "ice music")
+equal(1, values[society.IceMusicDoor], "astral bridge")
+
+-- Each entrance remembers its own exit, even with earlier post officers already measured.
+VOCATION = { BASE_ID = { KNIGHT = 4, PALADIN = 3, DRUID = 2, SORCERER = 1 } }
+local enter = script("quests/elemental_spheres/movements_soil_entrance").onStepIn
+local leave = script("quests/elemental_spheres/movements_soil_exit").onStepIn
+local measurements = { post.MeasurementsDove, post.MeasurementsLiane, post.MeasurementsChrystal, post.MeasurementsOlrik }
+local exits = { Position(33264, 31835, 10), Position(33272, 31835, 10), Position(33268, 31840, 10), Position(33268, 31831, 10) }
+for i, exit in ipairs(exits) do
+	new()
+	for j, key in ipairs(measurements) do
+		equal(10129 + j, key, "original Postman storage")
+		values[key] = j == i and 0 or 1
+	end
+	player.getVocation = function() return { getBaseId = function() return 5 - i end } end
+	enter(player, { uid = 1061 + i })
+	equal(0, values[measurements[i]], "entry does not take measurements")
+	equal(1, values[41662 + i], "sphere entered")
+	leave(player)
+	equal(exit, position, "correct exit " .. i)
+	equal(0, values[41662 + i], "sphere cleared")
+	for j, key in ipairs(measurements) do equal(j == i and 0 or 1, values[key], "measurements kept") end
+end
+
+-- The same AID is on the floor and door. Only the door takes the key.
+dofile(root .. "startup/tables/door_quest.lua")
+local guild = quest.U8_2.TheThievesGuildQuest
+local door = { itemid = 7941, actionid = guild.Mission04 }
+local tile = QuestDoorAction[door.actionid].itemPos[1]
+assert(tile.x == 32359 and tile.y == 32787 and tile.z == 6)
+local key = script("quests/the_thieves_guild_quest/actions_fish_napping_key")
+local slip = script("quests/the_thieves_guild_quest/actions_fish_napping_door")
+equal(door.actionid, slip.actionId, "door registered on map AID")
+new()
+values[guild.Questline], items[7939] = 6, 1
+meet("dorian")
+say("mission")
+meet("chantalle")
+say("key")
+local stolen = carried(7934)
+assert(not key.onUse(player, stolen, nil, { itemid = 409, actionid = door.actionid }))
+slip.onUse(player, door)
+equal(nil, position, "key required")
+assert(key.onUse(player, stolen, nil, door))
+equal(0, items[7934], "key broke")
+equal(Position(32359, 32788, 6), position, "inside")
+
+RETURNVALUE_NOERROR = 0
+Game.createItem = function(id) return { itemid = id, getCount = function() return 1 end } end
+ItemType = function()
+	return { isRune = function() return false end, getArticle = function() return "a" end, getName = function() return "goldfish" end }
+end
+player.addItemEx = function(_, item)
+	player:addItem(item.itemid)
+	return RETURNVALUE_NOERROR
+end
+script("actions/other/others/quest_system2").onUse(player, { uid = 9266 })
+equal(3, values[guild.Mission06], "fish taken")
+slip.onUse(player, { itemid = 409, actionid = door.actionid })
+equal(Position(32359, 32788, 6), position, "floor is not a door")
+slip.onUse(player, door)
+equal(Position(32359, 32786, 6), position, "out again")
+meet("dorian")
+say("mission", "yes")
+equal(4, values[guild.Mission06], "Dorian takes the fish")
+
+print("quest repairs: ok")

@@ -90,7 +90,7 @@ local function creatureSayCallback(npc, creature, type, message)
 				npcHandler:setTopic(playerId, 1)
 			end
 		end
-	elseif MsgContains(message, "100 ape fur") then
+	elseif MsgContains(message, "100 ape fur") and player:getStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarOutfit) == 7 then
 		npcHandler:say("Have you brought me the 100 pieces of ape fur and 20000 gold pieces?", npc, creature)
 		npcHandler:setTopic(playerId, 3)
 	elseif MsgContains(message, "beard") then
@@ -131,6 +131,8 @@ local function creatureSayCallback(npc, creature, type, message)
 		if player:getSex() == PLAYERSEX_FEMALE then
 			if player:getStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarOutfit) == 8 then
 				npcHandler:say("Oh, I'm sorry... I almost forgot! Okay, okay... here is your promised dress. I'm sure it will look so much better on you than on me- I mean, my, err, sister.", npc, creature)
+				player:setStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarOutfit, 10)
+				player:setStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarFirstAddonDoor, 1)
 				player:addOutfitAddon(157, 1)
 			end
 		end
@@ -156,7 +158,7 @@ local function creatureSayCallback(npc, creature, type, message)
 			npcHandler:say("Great! Come back to me once you have the 100 pieces of ape fur and I'll do my part of the deal.", npc, creature)
 			player:setStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarOutfit, 7)
 			npcHandler:setTopic(playerId, 0)
-		elseif npcHandler:getTopic(playerId) == 3 then
+		elseif npcHandler:getTopic(playerId) == 3 and player:getStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarOutfit) == 7 then
 			if player:isPremium() then
 				if player:getStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarFirstAddonDoor) == -1 then
 					if player:getItemCount(5883) >= 100 and player:getMoney() + player:getBankBalance() >= 20000 then
@@ -205,7 +207,7 @@ local function creatureSayCallback(npc, creature, type, message)
 		end
 	end
 
-	if MsgContains(message, "staff") and player:getStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarOutfit) == 11 then
+	if MsgContains(message, "staff") and player:getStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarOutfit) == 11 and player:getStorageValue(Storage.Quest.U7_8.BeggarOutfits.BeggarSecondAddon) ~= 2 then
 		npcHandler:say("Did you bring my favourite staff??", npc, creature)
 		npcHandler:setTopic(playerId, 7)
 	elseif MsgContains(message, "yes") then

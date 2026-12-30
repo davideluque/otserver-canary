@@ -531,6 +531,22 @@ TEST_F(LootNearbyTest, ThePlayersLootListIsRespected) {
 	EXPECT_EQ(Lines({ { looted, "You looted 1 item." } }), press());
 	EXPECT_EQ(1U, backpack->getItemTypeCount(swordId));
 	EXPECT_EQ(1U, monster->getItemTypeCount(stoneId));
+
+	pauseIsOver();
+	EXPECT_EQ(Lines({ { refused, "Your loot list takes nothing here." } }), press());
+	EXPECT_EQ(1U, monster->size());
+}
+
+TEST_F(LootNearbyTest, TheLootListIsOnlyForLoot) {
+	const auto backpack = wear(bag());
+	g_game().playerSetQuickLootFallback(player->getID(), true);
+	describe(swordId).slotPosition = SLOTP_LEFT;
+	static_cast<Cylinder &>(*player).addThing(CONST_SLOT_LEFT, make(swordId));
+	g_game().playerQuickLootBlackWhitelist(player->getID(), QUICKLOOTFILTER_ACCEPTEDLOOT, { ITEM_GOLD_COIN });
+
+	g_game().playerEquipItem(player->getID(), swordId); // worn, so this takes it off
+	EXPECT_FALSE(player->getInventoryItem(CONST_SLOT_LEFT));
+	EXPECT_EQ(1U, backpack->getItemTypeCount(swordId));
 }
 
 // --- how often ---

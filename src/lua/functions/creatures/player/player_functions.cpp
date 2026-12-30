@@ -172,6 +172,7 @@ void PlayerFunctions::init(lua_State* L) {
 
 	Lua::registerMethod(L, "Player", "sendInventory", PlayerFunctions::luaPlayerSendInventory);
 	Lua::registerMethod(L, "Player", "sendLootStats", PlayerFunctions::luaPlayerSendLootStats);
+	Lua::registerMethod(L, "Player", "setLootList", PlayerFunctions::luaPlayerSetLootList);
 	Lua::registerMethod(L, "Player", "updateSupplyTracker", PlayerFunctions::luaPlayerUpdateSupplyTracker);
 	Lua::registerMethod(L, "Player", "updateKillTracker", PlayerFunctions::luaPlayerUpdateKillTracker);
 
@@ -539,6 +540,30 @@ int PlayerFunctions::luaPlayerSendInventory(lua_State* L) {
 	player->sendInventoryIds();
 	Lua::pushBoolean(L, true);
 
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerSetLootList(lua_State* L) {
+	// player:setLootList(onlyListed, itemIds)
+	// Ardora: what quick looting takes, only these items or everything but these
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player || !lua_istable(L, 3)) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	std::vector<uint16_t> itemIds;
+	const auto count = lua_objlen(L, 3);
+	itemIds.reserve(count);
+	for (size_t i = 1; i <= count; ++i) {
+		lua_rawgeti(L, 3, static_cast<int>(i));
+		itemIds.push_back(Lua::getNumber<uint16_t>(L, -1));
+		lua_pop(L, 1);
+	}
+
+	const auto filter = Lua::getBoolean(L, 2) ? QUICKLOOTFILTER_ACCEPTEDLOOT : QUICKLOOTFILTER_SKIPPEDLOOT;
+	g_game().playerQuickLootBlackWhitelist(player->getID(), filter, itemIds);
+	Lua::pushBoolean(L, true);
 	return 1;
 }
 

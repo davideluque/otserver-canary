@@ -3,7 +3,7 @@
 local MESSAGE = 70 -- our number inside the 0x32 message
 local GREATEST = 3500 -- bytes; the server closes a connection that sends more than 4096 at once
 local EFFORT, SECONDS, ASKING = 20, 10, 5 -- a player may do this much in this time: a save counts 1, asking for everything 5
-local PARTS = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight", "letters" }
+local PARTS = { "hotkeys", "preset1", "preset2", "preset3", "preset4", "preset5", "phrases", "markers1", "markers2", "markers3", "markers4", "fight", "letters", "loot" }
 
 local known = {}
 for _, part in ipairs(PARTS) do
@@ -69,6 +69,40 @@ local function load(player, part)
 	return number and tonumber(number), text
 end
 
+-- "<all|except|only> never <item numbers> only <item numbers>": the loot button takes everything, everything but the first list, or only the second.
+-- Returns the first word and both lists, or nothing when it isn't such a text
+local function lootLists(text)
+	local mode, never, only = text:match("^(%l+) never([ %d]*) only([ %d]*)$")
+	if mode ~= "all" and mode ~= "except" and mode ~= "only" then
+		return nil
+	end
+	local count = 0
+	local function numbers(list)
+		local ids, seen = {}, {}
+		for number in list:gmatch(" (%d+)") do
+			local id = tonumber(number)
+			count = count + 1
+			if id < 1 or id > 65535 or seen[id] or count > 500 then
+				return nil
+			end
+			seen[id] = true
+			ids[#ids + 1] = id
+		end
+		return list:gsub(" %d+", "") == "" and ids or nil
+	end
+	never, only = numbers(never), numbers(only)
+	if never and only then
+		return mode, never, only
+	end
+end
+
+local function useLootLists(player, text)
+	local mode, never, only = lootLists(text)
+	if mode then
+		player:setLootList(mode == "only", mode == "only" and only or mode == "except" and never or {})
+	end
+end
+
 local function sendAll(player)
 	local found = {}
 	for _, part in ipairs(PARTS) do
@@ -77,6 +111,9 @@ local function sendAll(player)
 			return -- "you have nothing" would make the client send an old copy
 		elseif number > 0 then
 			found[#found + 1] = string.format("part %s %.0f %s", part, number, text)
+			if part == "loot" then
+				useLootLists(player, text)
+			end
 		end
 	end
 	asked[player:getGuid()] = player:getLastLoginSaved()
@@ -85,6 +122,7 @@ local function sendAll(player)
 	end
 	sayFood(player)
 	answer(player, "can loot-nearby") -- the message 0x8F of an 8.60 client
+	answer(player, "can loot-list") -- the part "loot"
 	answer(player, "can items") -- the server itself answers "items", see ProtocolGame::sendItemCounts
 	answer(player, "end " .. player:getVocation():getBaseId())
 end
@@ -98,6 +136,8 @@ local function save(player, part, base, text)
 		return "refused " .. part .. " size"
 	elseif text:find("[^\32-\126]") then
 		return "refused " .. part .. " text"
+	elseif part == "loot" and not lootLists(text) then
+		return "refused " .. part .. " text"
 	end
 	local number, current = load(player, part)
 	if not number then
@@ -109,6 +149,9 @@ local function save(player, part, base, text)
 	number = math.max(os.time() * 1000, number + 1)
 	player:kv():scoped("choices"):set(part, string.format("%.0f %s", number, text))
 	partsOf(player)[part] = true
+	if part == "loot" then
+		useLootLists(player, text)
+	end
 	return string.format("saved %s %.0f", part, number)
 end
 

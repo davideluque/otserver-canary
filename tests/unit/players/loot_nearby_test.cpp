@@ -539,7 +539,7 @@ TEST_F(LootNearbyTest, ThePlayersLootListIsRespected) {
 
 TEST_F(LootNearbyTest, TheLootListIsOnlyForLoot) {
 	const auto backpack = wear(bag());
-	player->quickLootFallbackToMainContainer = true;
+	g_game().playerSetQuickLootFallback(player->getID(), true);
 	describe(swordId).slotPosition = SLOTP_LEFT;
 	static_cast<Cylinder &>(*player).addThing(CONST_SLOT_LEFT, make(swordId));
 	g_game().playerQuickLootBlackWhitelist(player->getID(), QUICKLOOTFILTER_ACCEPTEDLOOT, { ITEM_GOLD_COIN });

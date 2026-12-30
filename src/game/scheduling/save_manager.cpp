@@ -28,7 +28,7 @@ SaveManager &SaveManager::getInstance() {
 
 void SaveManager::saveAll() {
 	Benchmark bm_saveAll;
-	m_steps.clear(); // what a save in steps has not reached yet is saved here
+	m_dropSteps = true; // what a save in steps has not reached yet is saved here
 	logger.info("Saving server...");
 	Benchmark bm_players;
 	const auto &players = game.getPlayers();
@@ -107,18 +107,28 @@ void SaveManager::saveInSteps() {
 		scheduleAll();
 		return;
 	}
-	if (!m_steps.empty()) {
+	if (game.getGameState() == GAME_STATE_SHUTDOWN) {
+		return; // the stop saves everything
+	}
+	if (!m_steps.empty() && !m_dropSteps) {
 		logger.warn("The save before is still running, so this one is left out.");
 		return;
 	}
 
+	m_steps.clear();
+	m_dropSteps = false;
 	for (const auto &[_, onlinePlayer] : game.getPlayers()) {
 		m_steps.emplace_back([this, weakPlayer = std::weak_ptr<Player>(onlinePlayer)] {
 			// Who left meanwhile was saved at that moment, and may be back as a new object: the old one must not be saved over it
 			const auto &player = weakPlayer.lock();
-			if (player && game.getPlayerByID(player->getID()) == player) {
-				updateLoginPosition(player);
+			if (!player || game.getPlayerByID(player->getID()) != player) {
+				return;
+			}
+			updateLoginPosition(player);
+			try {
 				doSavePlayer(player);
+			} catch (const std::exception &e) {
+				logger.error("Failed to save player {}: {}", player->getName(), e.what());
 			}
 		});
 	}
@@ -136,8 +146,11 @@ void SaveManager::saveInSteps() {
 }
 
 void SaveManager::saveNextStep() {
+	if (m_dropSteps) {
+		m_steps.clear();
+	}
 	if (m_steps.empty()) {
-		return; // saveAll() came in between
+		return;
 	}
 
 	const auto step = std::move(m_steps.front());
@@ -146,7 +159,7 @@ void SaveManager::saveNextStep() {
 	try {
 		step();
 	} catch (const std::exception &e) {
-		logger.error("A step of the save failed: {}", e.what());
+		logger.error("Failed to save a part of the world: {}", e.what());
 	}
 	const double duration = bm_step.duration();
 	m_longestStep = std::max(m_longestStep, duration);
@@ -156,7 +169,10 @@ void SaveManager::saveNextStep() {
 		logger.info("Server saved in {:.1f} milliseconds at most without a break, {:.1f} in all.", m_longestStep, m_allSteps);
 		return;
 	}
-	g_dispatcher().scheduleEvent(50, [this] { saveNextStep(); }, "SaveManager::saveNextStep");
+	if (g_dispatcher().scheduleEvent(20, [this] { saveNextStep(); }, "SaveManager::saveNextStep") == 0) {
+		logger.warn("The next step of the save could not be planned, so everything is saved at once.");
+		saveAll();
+	}
 }
 
 void SaveManager::scheduleAll() {

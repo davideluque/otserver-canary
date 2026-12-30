@@ -69,8 +69,8 @@ private:
 	std::atomic<std::chrono::steady_clock::time_point> m_scheduledAt;
 	phmap::parallel_flat_hash_map<uint32_t, std::chrono::steady_clock::time_point> m_playerMap;
 
-	// only used by the thread that runs the game
-	std::deque<std::function<void()>> m_steps;
+	std::deque<std::function<void()>> m_steps; // only used by the thread that runs the game
+	std::atomic<bool> m_dropSteps = false; // saveAll() saved everything, so the rest of the steps is not needed
 	double m_longestStep = 0;
 	double m_allSteps = 0;
 

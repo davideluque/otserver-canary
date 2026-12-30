@@ -127,6 +127,8 @@ pace() { # /etc/ardora/pace.lua belongs to you: an update replaces it only if yo
 }
 people() { python3 -I $root/current/ardora/scripts/people.py "$@" -- mariadb "${database:-ardora}"; }
 cmd=${1:-}; shift || true
+closed=/etc/ardora/closed # with this file there, systemd starts nothing of ours: an update would look broken and be taken back
+case $cmd in start | restart | update | go-back | restore | move-in) [ ! -e $closed ] || stop "everything is closed on purpose ($closed). Open it first. Nothing was changed" ;; esac
 case $cmd in
   status)
     for unit in mariadb ardora ardora-api ardora-signup ardora-backup.timer ardora-report.timer; do printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" || true)"; done

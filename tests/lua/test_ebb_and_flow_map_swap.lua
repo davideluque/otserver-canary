@@ -453,13 +453,14 @@ test("after a scripts reload (callbacks cleared) the swap still refreshes the pl
 	assert(#world.callbacks == 1, "expected one callback after the reload, got " .. #world.callbacks)
 end)
 
-test("the save hook clears the pool timers and keeps the map callback", function()
+test("a save while people play keeps the warning before the flood", function()
 	local world = newWorld()
 	world.startup()
 	assert(world.scheduled == 1, "the ebb should schedule the pool timer once")
-	world.globalEvents["EbbFlowCleanupOnSave"].onSave()
-	assert(#world.stopped == 1, "the pending pool timer was not stopped")
-	assert(#world.callbacks == 1, "the save hook changed the callbacks")
+	for _, event in pairs(world.globalEvents) do
+		if event.onSave then event.onSave() end
+	end
+	assert(#world.stopped == 0, "the save stopped the pool timer")
 	local player = world.join({ name = "Hunter", kind = "player", pos = { x = 33939, y = 31021, z = 8 } })
 	world.swap()
 	assert(player.appear == 1, "the swap after a save did not refresh the player")

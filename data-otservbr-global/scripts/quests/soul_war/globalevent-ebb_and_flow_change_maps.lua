@@ -170,12 +170,3 @@ end
 
 eddAndFlowInundate:interval(SoulWarQuest.ebbAndFlow.intervalChangeMap * 60 * 1000)
 eddAndFlowInundate:register()
-
-local cleanupOnSave = GlobalEvent("EbbFlowCleanupOnSave")
-
-function cleanupOnSave.onSave()
-	clearPendingEvents()
-	return true
-end
-
-cleanupOnSave:register()

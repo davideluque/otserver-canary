@@ -93,12 +93,6 @@ local config = {
 	},
 }
 
-local function endConversationWithDelay(npcHandler, npc, creature)
-	addEvent(function()
-		npcHandler:unGreet(npc, creature)
-	end, 1000)
-end
-
 local function greetCallback(npc, creature)
 	local player = Player(creature)
 	local drunk = player:getCondition(CONDITION_DRUNK)
@@ -111,8 +105,7 @@ local function greetCallback(npc, creature)
 			return true
 		else
 			npcHandler:say("Oh, two t-trolls. Hellooo, wittle twolls. <hicks>", npc, creature)
-			endConversationWithDelay(npcHandler, npc, creature)
-			return false
+			return npcHandler:refuse(npc, creature)
 		end
 	end
 

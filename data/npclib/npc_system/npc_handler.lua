@@ -403,10 +403,33 @@ if NpcHandler == nil then
 		end
 	end
 
+	-- For a greeting callback that turns the player away: "return npcHandler:refuse(npc, player)".
+	-- What it said before is still heard, but no conversation starts, and an open one ends.
+	-- A plain "return false" only replaces the usual greeting.
+	function NpcHandler:refuse(npc, player)
+		if self:checkInteraction(npc, player) then
+			if npc:isMerchant() then
+				npc:closeShopWindow(player)
+			end
+			npc:removePlayerInteraction(player)
+			NpcDialog.remove(player, npc:getId())
+			NpcDialog.sendWindow(player)
+		end
+		return false, true
+	end
+
 	-- Greets the player, thus initiating the direct interaction between the npc and the player
 	function NpcHandler:greet(npc, player, message)
 		local callback = self:getCallback(CALLBACK_GREET)
-		if callback == nil or callback(npc, player, message) then
+		local welcome, refused = true, false
+		if callback then
+			welcome, refused = callback(npc, player, message)
+		end
+		if refused then
+			return
+		end
+
+		if welcome then
 			if self:processModuleCallback(CALLBACK_GREET, npc, player) then
 				local msg = self:getMessage(MESSAGE_GREET)
 				local playerName = player:getName() or -1
@@ -559,8 +582,10 @@ if NpcHandler == nil then
 	function NpcHandler:onGreet(npc, player, message)
 		if npc:isInTalkRange(Player(player):getPosition(), self:getTalkRange()) then
 			self:greet(npc, player, message)
-			NpcDialog.add(player, npc:getId())
-			NpcDialog.sendWindow(player)
+			if self:checkInteraction(npc, player) then
+				NpcDialog.add(player, npc:getId())
+				NpcDialog.sendWindow(player)
+			end
 			return true
 		end
 	end

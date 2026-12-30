@@ -449,4 +449,70 @@ meet("dorian")
 say("mission", "yes")
 equal(4, values[guild.Mission06], "Dorian takes the fish")
 
+-- The book in the Dream Courts counts the step before it takes anybody away.
+local court = quest.U12_00.TheDreamCourts
+local bookUse
+WorldBehavior = function() return { register = function(self) bookUse = self.onUse end } end
+dofile(root .. "scripts/world_behaviors/dream_courts_book.lua")
+local arrival = Position(33640, 32561, 13)
+local context = { relation = function(_, name)
+	assert(name == "destination")
+	return { getPosition = function() return arrival end }
+end }
+new()
+values[court.HauntedHouse.Questline], values[court.BurriedCatedral.WordCount] = 2, 3
+assert(bookUse(context, player))
+equal(2, values[court.HauntedHouse.Questline], "three words are too few")
+equal(nil, position, "nobody is moved")
+values[court.BurriedCatedral.WordCount] = 4
+assert(bookUse(context, player))
+equal(3, values[court.HauntedHouse.Questline], "the book is read")
+equal(nil, position, "still at the table")
+values[court.HauntedHouse.Questline], values[court.BurriedCatedral.FacelessTimer] = 4, now + 1
+assert(bookUse(context, player))
+equal(nil, position, "the boss needs its rest")
+now = now + 1
+assert(bookUse(context, player))
+equal(arrival, position, "after the chants the book leads in")
+
+-- The sea serpent's lookout goes by the tile, not by where the player is by then.
+local plain = Position
+Position = function(x, y, z)
+	if type(x) == "table" then return plain(x.x, x.y, x.z) end
+	return plain(x, y, z)
+end
+local ladder = script("quests/the_hunt_for_the_sea_serpent/movements_teleports").onStepIn
+new()
+position = Position(31943, 31046, 3)
+ladder(player, nil, Position(31943, 31046, 2), nil)
+equal(Position(31943, 31044, 7), position, "down from the lookout")
+
+-- Only the travel word of a grand postman is cheaper, and Nargor needs the pirates' permission.
+local discountOf = assert(read("data/npclib/npc_system/custom_modules.lua"):match("(local travelDiscounts.-\nend)\n"))
+assert(loadstring(discountOf))()
+new()
+equal(0, StdModule.travelDiscount(npc, player, "postman"), "no postman")
+values[post.Rank] = 2
+equal(0, StdModule.travelDiscount(npc, player, { "postman" }), "a postman pays all")
+values[post.Rank] = 3
+equal(10, StdModule.travelDiscount(npc, player, "postman"), "grand postman")
+equal(10, StdModule.travelDiscount(npc, player, { "postman" }), "grand postman in a list")
+values[post.Rank] = 5
+equal(10, StdModule.travelDiscount(npc, player, "postman"), "arch postman")
+
+local conditions = {}
+KeywordHandler = { new = function()
+	return { addKeyword = function(_, words, _, _, condition)
+		conditions[words[1]] = condition or "always"
+		return anything()
+	end }
+end }
+string.titleCase = string.titleCase or function(text) return text end
+dofile(root .. "npc/sebastian.lua")
+new()
+equal("always", conditions["liberty bay"], "home is always open")
+equal(false, conditions.nargor(player), "no way to Nargor")
+values[isles.AccessToNargor] = 1
+equal(true, conditions.nargor(player), "with permission")
+
 print("quest repairs: ok")

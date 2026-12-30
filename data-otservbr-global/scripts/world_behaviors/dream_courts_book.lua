@@ -2,13 +2,10 @@ local questline = Storage.Quest.U12_00.TheDreamCourts.HauntedHouse.Questline
 local wordsCount = Storage.Quest.U12_00.TheDreamCourts.BurriedCatedral.WordCount
 local facelessTime = Storage.Quest.U12_00.TheDreamCourts.BurriedCatedral.FacelessTimer
 
-local actions_bookOnTable = Action()
+-- The world file owns this one book, so an action for its item id would never run.
+local book = WorldBehavior("world.dream_courts_book", 1)
 
-function actions_bookOnTable.onUse(player, item, fromPosition, target, toPosition, isHotkey)
-	if not player then
-		return true
-	end
-
+function book.onUse(context, player, item, fromPosition, target, toPosition, isHotkey)
 	if player:getStorageValue(questline) == 2 and player:getStorageValue(wordsCount) >= 4 then
 		player:setStorageValue(questline, 3)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "This book tells you about a spell that draws its wielder towards the most energetic being next to him.")
@@ -18,7 +15,7 @@ function actions_bookOnTable.onUse(player, item, fromPosition, target, toPositio
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have to wait to challange this enemy again!")
 			return true
 		else
-			player:teleportTo(Position(33640, 32561, 13))
+			player:teleportTo(context:relation("destination"):getPosition())
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "All chants have been sung in the right order, you are deemed worthy. You are transported away...")
 			player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 		end
@@ -27,5 +24,4 @@ function actions_bookOnTable.onUse(player, item, fromPosition, target, toPositio
 	return true
 end
 
-actions_bookOnTable:id(29954)
-actions_bookOnTable:register()
+book:register()

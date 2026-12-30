@@ -13,7 +13,7 @@ function teleports.onStepIn(creature, item, position, fromPosition)
 		return true
 	end
 	for b = 1, #config do
-		if player:getPosition() == Position(config[b].teleportPos) then
+		if position == Position(config[b].teleportPos) then
 			if config[b].condition then
 				if player:getStorageValue(config[b].condition) == 2 then
 					if player:getSlotItem(CONST_SLOT_HEAD) then

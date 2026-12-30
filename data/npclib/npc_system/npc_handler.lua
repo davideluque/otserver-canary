@@ -405,10 +405,6 @@ if NpcHandler == nil then
 
 	-- Greets the player, thus initiating the direct interaction between the npc and the player
 	function NpcHandler:greet(npc, player, message)
-		if self:checkInteraction(npc, player) then
-			return
-		end
-
 		local callback = self:getCallback(CALLBACK_GREET)
 		if callback == nil or callback(npc, player, message) then
 			if self:processModuleCallback(CALLBACK_GREET, npc, player) then
@@ -442,6 +438,29 @@ if NpcHandler == nil then
 		end
 	end
 
+	function NpcHandler:greetAgain(npc, player, message)
+		local root = self.keywordHandler:getRoot()
+		local lower = message:lower()
+		for _, node in pairs(root.children) do
+			if node.isGreeting and node:checkMessage(player, lower) then
+				-- Removing the interaction would also close the shop.
+				local playerId = player:getId()
+				self:resetNpc(npc, player)
+				self:setTopic(playerId, 0)
+				stopEvent(self:getEventSay(playerId))
+				self:setEventSay(playerId, nil)
+				if self:getEventDelayedSay(playerId) then
+					self:cancelNPCTalk(self:getEventDelayedSay(playerId))
+					self:setEventDelayedSay(playerId, nil)
+				end
+
+				self.keywordHandler:processKeyword(root, node, npc, player, lower)
+				return true -- A refused greeting still counts as handled.
+			end
+		end
+		return false
+	end
+
 	-- Handles onSay events. If you with to handle this yourself, please use the CALLBACK_ON_SAY callback.
 	function NpcHandler:onSay(npc, player, msgtype, msg)
 		local playerId = player:getId()
@@ -461,7 +480,10 @@ if NpcHandler == nil then
 				end
 
 				if self.keywordHandler ~= nil then
-					if self:checkInteraction(npc, player) and msgtype == TALKTYPE_PRIVATE_PN or not self:checkInteraction(npc, player) then
+					local interacting = self:checkInteraction(npc, player)
+					if interacting and self:greetAgain(npc, player, msg) then
+						self:setTalkStart(playerId, os.time())
+					elseif not interacting or msgtype == TALKTYPE_PRIVATE_PN then
 						local ret = self.keywordHandler:processMessage(npc, player, msg)
 						if not ret then
 							callback = self:getCallback(CALLBACK_MESSAGE_DEFAULT)
@@ -536,9 +558,7 @@ if NpcHandler == nil then
 	-- Tries to greet the player with the given player.
 	function NpcHandler:onGreet(npc, player, message)
 		if npc:isInTalkRange(Player(player):getPosition(), self:getTalkRange()) then
-			if not self:checkInteraction(npc, player) then
-				self:greet(npc, player, message)
-			end
+			self:greet(npc, player, message)
 			NpcDialog.add(player, npc:getId())
 			NpcDialog.sendWindow(player)
 			return true

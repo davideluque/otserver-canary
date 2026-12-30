@@ -105,6 +105,7 @@ if KeywordHandler == nil then
 
 		local prevNode = self.children[#self.children]
 		local new = KeywordNode:new(keywords, prevNode.callback, prevNode.parameters, prevNode.condition, prevNode.action)
+		new.isGreeting = prevNode.isGreeting
 		for i = 1, #prevNode.children do
 			new:addChildKeywordNode(prevNode.children[i])
 		end
@@ -172,23 +173,25 @@ if KeywordHandler == nil then
 		return false
 	end
 
-	-- Tries to process the given message using the node parameter's children
-	-- Calls the node's callback function if found
-	-- Returns the childNode which processed the message or nil if no such node was found
-	function KeywordHandler:processNodeMessage(node, npc, player, message)
+	function KeywordHandler:processKeyword(node, childNode, npc, player, message)
 		local playerId = player:getId()
+		local oldLast = self.lastNode[playerId]
+		self.lastNode[playerId] = childNode
+		-- A child can belong to several parents.
+		childNode.parent = node
+		if childNode:processMessage(npc, player, message) then
+			childNode:processAction(player, message)
+			return true
+		end
+		self.lastNode[playerId] = oldLast
+		return false
+	end
+
+	function KeywordHandler:processNodeMessage(node, npc, player, message)
 		local messageLower = message:lower()
 		for _, childNode in pairs(node.children) do
-			if childNode:checkMessage(player, messageLower) then
-				local oldLast = self.lastNode[playerId]
-				self.lastNode[playerId] = childNode
-				-- Make sure node is the parent of childNode (as one node can be parent to several nodes).
-				childNode.parent = node
-				if childNode:processMessage(npc, player, messageLower) then
-					childNode:processAction(player, messageLower)
-					return true
-				end
-				self.lastNode[playerId] = oldLast
+			if childNode:checkMessage(player, messageLower) and self:processKeyword(node, childNode, npc, player, messageLower) then
+				return true
 			end
 		end
 		return false

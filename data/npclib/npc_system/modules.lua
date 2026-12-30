@@ -290,7 +290,7 @@ if Modules == nil then
 			local obj = {}
 			obj[#obj + 1] = word
 			obj.callback = FOCUS_GREETWORDS.callback or FocusModule.messageMatcher
-			handler.keywordHandler:addKeyword(obj, FocusModule.onGreet, { module = self })
+			handler.keywordHandler:addKeyword(obj, FocusModule.onGreet, { module = self }).isGreeting = true
 		end
 
 		if farewellCallback == false then

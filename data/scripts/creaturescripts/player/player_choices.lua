@@ -85,6 +85,7 @@ local function sendAll(player)
 	end
 	sayFood(player)
 	answer(player, "can loot-nearby") -- the message 0x8F of an 8.60 client
+	answer(player, "can items") -- the server itself answers "items", see ProtocolGame::sendItemCounts
 	answer(player, "end " .. player:getVocation():getBaseId())
 end
 

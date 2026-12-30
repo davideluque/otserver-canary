@@ -106,7 +106,8 @@ The server keeps them for each character, so every device shows the same. Both d
 
 - After a `get`, `vocation <vocation>` comes whenever the vocation changes, until the next login. Vocation: 0 none, 1 sorcerer, 2 druid, 3 paladin, 4 knight, 9 monk. A promoted character has the same number as before.
 - After a `get`, `food <seconds>` comes after every meal too: how long the food still lasts. The client counts down by itself. In today's Tibia the hungry icon shows as long as the character can still eat something; here that is below 1200. One very big meal can give more than that. After a death the food is gone and no message comes: ask again with `get`.
-- `can <name>`: something this server understands beyond 8.60; so far `loot-nearby`, see 0x8F under "Messages". A client ignores names it doesn't know.
+- `can <name>`: something this server understands beyond 8.60; `loot-nearby`, see 0x8F under "Messages", and `items`, see the next line. A client ignores names it doesn't know.
+- `items`, sent once after each new connection, asks how many of each thing the character carries. The answer is `items <number>:<amount> <number>:<amount> ...`, and it comes again by itself after every change, at most four times a second. It is always the whole list: what isn't in it is gone, and `items` alone means nothing is carried. Worn things and all bags count, closed ones and the bags themselves too; the depot doesn't. Fluid containers have one number whatever is in them. `items-off` instead: too many kinds for one message, so no amount is known until the next list.
 - Names: `hotkeys`, `preset1` to `preset5`, `phrases`, `markers1` to `markers4`, `fight`, `letters` (which messages to new players were read).
 - Number: 0 for a part that the server doesn't have yet, otherwise the last one it gave. It always grows and has 13 digits, too many for 32 bits.
 - Text: at most 3,500 bytes, only the ASCII characters from space to `~`. It may be empty.

@@ -69,28 +69,37 @@ local function load(player, part)
 	return number and tonumber(number), text
 end
 
--- "all", "except" or "only", then item numbers. The loot button takes everything, everything but these, or only these. Nothing when it isn't such a list
-local function lootList(text)
-	local word, rest = text:match("^(%l+)(.*)$")
-	if not (word == "all" or word == "except" or word == "only") or rest:gsub(" %d+", "") ~= "" then
+-- "<all|except|only> never <item numbers> only <item numbers>": the loot button takes everything, everything but the first list, or only the second.
+-- Returns the first word and both lists, or nothing when it isn't such a text
+local function lootLists(text)
+	local mode, never, only = text:match("^(%l+) never([ %d]*) only([ %d]*)$")
+	if mode ~= "all" and mode ~= "except" and mode ~= "only" then
 		return nil
 	end
-	local ids, seen = {}, {}
-	for number in rest:gmatch("%d+") do
-		local id = tonumber(number)
-		if id < 1 or id > 65535 or seen[id] or #ids == 500 then
-			return nil
+	local count = 0
+	local function numbers(list)
+		local ids, seen = {}, {}
+		for number in list:gmatch(" (%d+)") do
+			local id = tonumber(number)
+			count = count + 1
+			if id < 1 or id > 65535 or seen[id] or count > 500 then
+				return nil
+			end
+			seen[id] = true
+			ids[#ids + 1] = id
 		end
-		seen[id] = true
-		ids[#ids + 1] = id
+		return list:gsub(" %d+", "") == "" and ids or nil
 	end
-	return word, ids
+	never, only = numbers(never), numbers(only)
+	if never and only then
+		return mode, never, only
+	end
 end
 
-local function useLootList(player, text)
-	local word, ids = lootList(text)
-	if word then
-		player:setLootList(word == "only", word == "all" and {} or ids)
+local function useLootLists(player, text)
+	local mode, never, only = lootLists(text)
+	if mode then
+		player:setLootList(mode == "only", mode == "only" and only or mode == "except" and never or {})
 	end
 end
 
@@ -103,7 +112,7 @@ local function sendAll(player)
 		elseif number > 0 then
 			found[#found + 1] = string.format("part %s %.0f %s", part, number, text)
 			if part == "loot" then
-				useLootList(player, text)
+				useLootLists(player, text)
 			end
 		end
 	end
@@ -127,7 +136,7 @@ local function save(player, part, base, text)
 		return "refused " .. part .. " size"
 	elseif text:find("[^\32-\126]") then
 		return "refused " .. part .. " text"
-	elseif part == "loot" and not lootList(text) then
+	elseif part == "loot" and not lootLists(text) then
 		return "refused " .. part .. " text"
 	end
 	local number, current = load(player, part)
@@ -141,7 +150,7 @@ local function save(player, part, base, text)
 	player:kv():scoped("choices"):set(part, string.format("%.0f %s", number, text))
 	partsOf(player)[part] = true
 	if part == "loot" then
-		useLootList(player, text)
+		useLootLists(player, text)
 	end
 	return string.format("saved %s %.0f", part, number)
 end

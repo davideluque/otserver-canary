@@ -69,12 +69,6 @@ function GreetModule.greet(npc, player, message, keywords, parameters)
 		return true
 	end
 
-	if parameters.npcHandler:checkInteraction(npc, player) then
-		NpcDialog.add(player, npc:getId())
-		NpcDialog.sendWindow(player)
-		return true
-	end
-
 	local parseInfo = { [TAG_PLAYERNAME] = Player(player):getName() }
 	parameters.npcHandler:say(parameters.npcHandler:parseMessage(parameters.text, parseInfo), npc, player)
 	parameters.npcHandler:setInteraction(npc, player)
@@ -99,16 +93,15 @@ end
 
 -- Adds a keyword which acts as a greeting word
 function KeywordHandler:addGreetKeyword(keys, parameters, condition, action)
-	local localKeys = keys
-	localKeys.callback = FocusModule.messageMatcherDefault
-	return self:addKeyword(localKeys, GreetModule.greet, parameters, condition, action)
+	return self:addCustomGreetKeyword(keys, GreetModule.greet, parameters, condition, action)
 end
 
 -- Function adapted to be able to create a single call to the NPC and per function
 function KeywordHandler:addCustomGreetKeyword(keys, callbackFunction, parameters, condition, action)
-	local localKeys = keys
-	localKeys.callback = FocusModule.messageMatcherDefault
-	return self:addKeyword(localKeys, callbackFunction, parameters, condition, action)
+	keys.callback = FocusModule.messageMatcherDefault
+	local node = self:addKeyword(keys, callbackFunction, parameters, condition, action)
+	node.isGreeting = true
+	return node
 end
 
 -- Adds a keyword which acts as a farewell word

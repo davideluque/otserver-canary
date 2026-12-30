@@ -52,38 +52,14 @@ npcType.onCloseChannel = function(npc, creature)
 	npcHandler:onCloseChannel(npc, creature)
 end
 
-local function creatureSayCallback(npc, creature, type, message)
-	local player = Player(creature)
-	local playerId = player:getId()
-
-	if MsgContains(message, "nargor") then
-		if player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.AccessToNargor) == 1 then
-			npcHandler:say("Do you want to sail Nargor for 50 gold coins?", npc, creature)
-			npcHandler:setTopic(playerId, 1)
-		end
-	elseif MsgContains(message, "yes") then
-		if npcHandler:getTopic(playerId) == 1 then
-			if player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.AccessToNargor) == 1 then
-				if player:removeMoneyBank(50) then
-					npcHandler:say("Set the sails!", npc, creature)
-					player:teleportTo(Position(32024, 32813, 7))
-					player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
-					npcHandler:setTopic(playerId, 0)
-				end
-			end
-		end
-	end
-	return true
-end
-
 -- Travel
-local function addTravelKeyword(keyword, cost, destination)
+local function addTravelKeyword(keyword, cost, destination, condition)
 	local travelKeyword = keywordHandler:addKeyword({ keyword }, StdModule.say, {
 		npcHandler = npcHandler,
 		text = "Do you want to sail " .. keyword:titleCase() .. " for |TRAVELCOST|?",
 		cost = cost,
 		discount = "postman",
-	})
+	}, condition)
 	travelKeyword:addChildKeyword({ "yes" }, StdModule.travel, {
 		npcHandler = npcHandler,
 		premium = false,
@@ -99,7 +75,13 @@ local function addTravelKeyword(keyword, cost, destination)
 end
 
 addTravelKeyword("liberty bay", 50, Position(32316, 32702, 7))
-addTravelKeyword("nargor", 50, Position(32025, 32812, 7))
+addTravelKeyword("nargor", 50, Position(32025, 32812, 7), function(player)
+	return player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.AccessToNargor) == 1
+end)
+-- Without permission he stays silent, and an offer made before no longer stands.
+keywordHandler:addKeyword({ "nargor" }, function(npc, player)
+	return npcHandler:checkInteraction(npc, player)
+end)
 
 -- Basic
 keywordHandler:addKeyword({ "passage" }, StdModule.say, {
@@ -118,7 +100,6 @@ keywordHandler:addKeyword({ "captain" }, StdModule.say, {
 npcHandler:setMessage(MESSAGE_GREET, "Greetings, daring adventurer. If you need a {passage}, let me know.")
 npcHandler:setMessage(MESSAGE_FAREWELL, "Good bye.")
 npcHandler:setMessage(MESSAGE_WALKAWAY, "Oh well.")
-npcHandler:setCallback(CALLBACK_MESSAGE_DEFAULT, creatureSayCallback)
 npcHandler:addModule(FocusModule:new(), npcConfig.name, true, true, true)
 
 -- npcType registering the npcConfig table

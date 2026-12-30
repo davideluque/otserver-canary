@@ -3,7 +3,8 @@
     "behaviors/quest_reward.behavior.json",
     "behaviors/lever_remove_item.behavior.json",
     "behaviors/player_teleport.behavior.json",
-    "behaviors/tile_mechanism.behavior.json"
+    "behaviors/tile_mechanism.behavior.json",
+    "behaviors/dream_courts_book.behavior.json"
   ],
   "id": "world",
   "items": "../../data/items/items.xml",

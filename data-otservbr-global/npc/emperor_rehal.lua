@@ -52,19 +52,12 @@ npcType.onCloseChannel = function(npc, creature)
 	npcHandler:onCloseChannel(npc, creature)
 end
 
-local function endConversationWithDelay(npcHandler, npc, creature)
-	addEvent(function()
-		npcHandler:unGreet(npc, creature)
-	end, 1000)
-end
-
 local function greetCallback(npc, creature, message)
 	local player = Player(creature)
 	local playerId = player:getId()
 
 	if not MsgContains(message, "hail emperor") then
-		endConversationWithDelay(npcHandler, npc, creature)
-		return false
+		return npcHandler:refuse(npc, creature)
 	end
 
 	npcHandler:say("May Fire and Earth bless you, stranger. What leads you to Beregar, the dwarven city?", npc, creature)
@@ -76,6 +69,10 @@ end
 local function creatureSayCallback(npc, creature, type, message)
 	local player = Player(creature)
 	local playerId = player:getId()
+
+	if not npcHandler:checkInteraction(npc, creature) then
+		return false
+	end
 
 	if MsgContains(message, "nokmir") then
 		if player:getStorageValue(Storage.Quest.U8_4.TheHiddenCityOfBeregar.JusticeForAll) == 1 then

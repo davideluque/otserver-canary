@@ -53,20 +53,13 @@ npcType.onCloseChannel = function(npc, creature)
 	npcHandler:onCloseChannel(npc, creature)
 end
 
-local function endConversationWithDelay(npcHandler, npc, creature)
-	addEvent(function()
-		npcHandler:unGreet(npc, creature)
-	end, 1000)
-end
-
 local function greetCallback(npc, creature, message)
 	local player = Player(creature)
 	local playerId = player:getId()
 
 	if not MsgContains(message, "djanni'hah") and player:getStorageValue(Storage.Quest.U7_4.DjinnWar.Faction.Greeting) < 0 then
 		npcHandler:say("Whoa! A human! This is no place for you, |PLAYERNAME|. Go and play somewhere else.", npc, creature)
-		endConversationWithDelay(npcHandler, npc, creature)
-		return false
+		return npcHandler:refuse(npc, creature)
 	end
 
 	if player:getStorageValue(Storage.Quest.U7_4.DjinnWar.EfreetFaction.Start) == 1 then
@@ -74,8 +67,7 @@ local function greetCallback(npc, creature, message)
 			"Hahahaha! ...",
 			"|PLAYERNAME|, that almost sounded like the word of greeting. Humans - cute they are!",
 		}, npc, creature)
-		endConversationWithDelay(npcHandler, npc, creature)
-		return false
+		return npcHandler:refuse(npc, creature)
 	end
 
 	if player:getStorageValue(Storage.Quest.U7_4.DjinnWar.Faction.Greeting) == -1 then
@@ -83,15 +75,13 @@ local function greetCallback(npc, creature, message)
 			"Hahahaha! ...",
 			"|PLAYERNAME|, that almost sounded like the word of greeting. Humans - cute they are!",
 		}, npc, creature)
-		endConversationWithDelay(npcHandler, npc, creature)
-		return false
+		return npcHandler:refuse(npc, creature)
 	end
 
 	if player:getStorageValue(Storage.Quest.U7_4.DjinnWar.Faction.MaridDoor) == 1 then
 		npcHandler:say("Hey! A human! What are you doing in my kitchen, |PLAYERNAME|?", npc, creature)
 	else
-		endConversationWithDelay(npcHandler, npc, creature)
-		return false
+		return npcHandler:refuse(npc, creature)
 	end
 
 	npcHandler:setInteraction(npc, creature)

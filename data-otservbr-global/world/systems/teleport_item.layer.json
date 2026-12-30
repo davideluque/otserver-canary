@@ -777,14 +777,11 @@
       },
       "behaviors": [
         {
-          "id": "world.player_teleport",
+          "id": "world.dream_courts_book",
           "contractVersion": 1,
           "events": [
             "onUse"
           ],
-          "parameters": {
-            "effect": 11
-          },
           "relations": {
             "destination": {
               "object": "legacy.teleportitemunique.15004.d5ddc7b84283"

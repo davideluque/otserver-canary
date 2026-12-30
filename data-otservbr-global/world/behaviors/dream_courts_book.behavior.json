@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "id": "world.dream_courts_book",
+  "name": "The Dream Courts: the book on the table",
+  "events": [
+    "onUse"
+  ],
+  "relations": {
+    "destination": {
+      "type": "objectRef",
+      "targetKind": "anchor",
+      "required": true,
+      "label": "Arrival"
+    }
+  },
+  "contractVersion": 1,
+  "script": "../../scripts/world_behaviors/dream_courts_book.lua",
+  "targetKind": "item"
+}

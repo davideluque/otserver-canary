@@ -27,6 +27,7 @@ end
 
 local values, items, money, experience, outfits, achievements, sex, now, position
 local topic, talk, greet, shop, opened, event
+local focused = true
 local player, npc = anything(), anything()
 local function new()
 	values, items, outfits, achievements = {}, {}, {}, {}
@@ -109,7 +110,7 @@ KeywordHandler = { new = anything }
 CALLBACK_GREET, CALLBACK_MESSAGE_DEFAULT = "greet", "talk"
 NpcHandler = { new = function()
 	local handler = anything()
-	handler.checkInteraction = function() return true end
+	handler.checkInteraction = function() return focused end
 	handler.getTopic = function() return topic end
 	handler.setTopic = function(_, _, value) topic = value end
 	handler.setCallback = function(_, kind, callback)
@@ -123,7 +124,7 @@ local function meet(name)
 	topic, talk, greet, shop, opened = 0, nil, nil, nil, false
 	dofile(root .. "npc/" .. name .. ".lua")
 	assert(talk, name .. " listens")
-	if greet then return greet(npc, player) end
+	if greet then return greet(npc, player, "hi") end
 end
 local function say(...)
 	for _, message in ipairs({ ... }) do talk(npc, player, 0, message) end
@@ -448,5 +449,150 @@ equal(Position(32359, 32786, 6), position, "out again")
 meet("dorian")
 say("mission", "yes")
 equal(4, values[guild.Mission06], "Dorian takes the fish")
+
+-- The book in the Dream Courts counts the step before it takes anybody away.
+local court = quest.U12_00.TheDreamCourts
+local bookUse
+WorldBehavior = function() return { register = function(self) bookUse = self.onUse end } end
+dofile(root .. "scripts/world_behaviors/dream_courts_book.lua")
+local arrival = Position(33640, 32561, 13)
+local context = { relation = function(_, name)
+	assert(name == "destination")
+	return { getPosition = function() return arrival end }
+end }
+new()
+values[court.HauntedHouse.Questline], values[court.BurriedCatedral.WordCount] = 2, 3
+assert(bookUse(context, player))
+equal(2, values[court.HauntedHouse.Questline], "three words are too few")
+equal(nil, position, "nobody is moved")
+values[court.BurriedCatedral.WordCount] = 4
+assert(bookUse(context, player))
+equal(3, values[court.HauntedHouse.Questline], "the book is read")
+equal(nil, position, "still at the table")
+values[court.HauntedHouse.Questline] = 4
+local bossRests = true
+player.canFightBoss = function(_, name)
+	equal("Faceless Bane", name, "the lever's own waiting time")
+	return not bossRests
+end
+assert(bookUse(context, player))
+equal(nil, position, "the boss needs its rest")
+bossRests = false
+assert(bookUse(context, player))
+equal(arrival, position, "after the chants the book leads in")
+
+-- The sea serpent's lookout goes by the tile, not by where the player is by then.
+local plain = Position
+Position = function(x, y, z)
+	if type(x) == "table" then return plain(x.x, x.y, x.z) end
+	return plain(x, y, z)
+end
+local ladder = script("quests/the_hunt_for_the_sea_serpent/movements_teleports").onStepIn
+new()
+position = Position(31943, 31046, 3)
+ladder(player, nil, Position(31943, 31046, 2), nil)
+equal(Position(31943, 31044, 7), position, "down from the lookout")
+
+-- Only the travel word of a grand postman is cheaper, and Nargor needs the pirates' permission.
+local discountOf = assert(read("data/npclib/npc_system/custom_modules.lua"):match("(local travelDiscounts.-\nend)\n"))
+assert(loadstring(discountOf))()
+new()
+equal(0, StdModule.travelDiscount(npc, player, "postman"), "no postman")
+values[post.Rank] = 2
+equal(0, StdModule.travelDiscount(npc, player, { "postman" }), "a postman pays all")
+values[post.Rank] = 3
+equal(10, StdModule.travelDiscount(npc, player, "postman"), "grand postman")
+equal(10, StdModule.travelDiscount(npc, player, { "postman" }), "grand postman in a list")
+values[post.Rank] = 5
+equal(10, StdModule.travelDiscount(npc, player, "postman"), "arch postman")
+
+-- The captains' real keywords, with a travel that only notes where it goes.
+local answer, sailed
+StdModule.say = function(_, _, _, _, parameters)
+	if not focused then return false end
+	answer = parameters.text
+	return true
+end
+StdModule.travel = function(_, _, _, _, parameters)
+	sailed = parameters.destination
+	return true
+end
+string.titleCase = string.titleCase or function(text) return text end
+KeywordHandler = nil
+dofile("data/npclib/npc_system/keyword_handler.lua")
+local makeKeywords, keywords = KeywordHandler.new, nil
+KeywordHandler.new = function(...)
+	keywords = makeKeywords(...)
+	return keywords
+end
+local function captain(name)
+	dofile(root .. "npc/" .. name .. ".lua")
+end
+local function tell(...)
+	answer, sailed = nil, nil
+	for _, message in ipairs({ ... }) do keywords:processMessage(npc, player, message) end
+end
+captain("sebastian")
+new()
+tell("nargor", "yes")
+assert(not answer and not sailed, "no way to Nargor")
+tell("liberty bay", "yes")
+equal(Position(32316, 32702, 7), sailed, "home is always open")
+tell("liberty bay", "nargor", "yes")
+equal(nil, sailed, "a refused Nargor does not sail to Liberty Bay")
+values[isles.AccessToNargor] = 1
+tell("liberty bay", "nargor", "yes")
+equal(Position(32025, 32812, 7), sailed, "with permission")
+focused = false
+assert(not keywords:processMessage(npc, player, "hi nargor"), "a greeting is left for the greeting")
+focused = true
+
+-- A captain with a discount names the price that he takes.
+local function prices(node)
+	local text = node.parameters and node.parameters.text
+	for _, child in ipairs(node.children) do
+		if text and child.parameters and child.parameters.discount and child.callback == StdModule.travel then
+			assert(not text:find("%d+ gold"), "fixed price: " .. text)
+			assert(not text:find("|TRAVELCOST|", 1, true) or node.parameters.cost and node.parameters.discount, "price without a cost: " .. text)
+		end
+		prices(child)
+	end
+end
+for _, name in ipairs({ "captain_max", "buddel", "buddel_helheim", "buddel_okolnir", "buddel_raider_camp", "buddel_tyrsung" }) do
+	captain(name)
+	prices(keywords:getRoot())
+end
+
+-- Buddel sometimes loses his way, but he never takes a ring that was not offered.
+local ringTaken, chance = false, math.random
+player.getItemCount = function(_, id) return id == 3097 and 1 or items[id] or 0 end
+local takeItem = player.removeItem
+player.removeItem = function() ringTaken = true return true end
+math.random = function() return 1 end
+for _, name in ipairs({ "buddel", "buddel_helheim", "buddel_okolnir", "buddel_raider_camp", "buddel_tyrsung" }) do
+	captain(name)
+	new()
+	values[quest.U8_0.BarbarianTest.Questline] = 8
+	tell("svargrond", "no", "yes")
+	if not sailed then tell("okolnir", "no", "yes") end
+	assert(sailed and not ringTaken, name .. " sails for gold")
+end
+math.random, player.removeItem = chance, takeItem
+
+-- Who was turned away gets no quest by talking on.
+KeywordHandler = { new = anything }
+getPlayerStorageValue = function(_, key) return values[key] or -1 end
+for name, word in pairs({ atrad = "addon", emperor_rehal = "nokmir" }) do
+	new()
+	values[quest.U8_4.TheHiddenCityOfBeregar.JusticeForAll] = 1
+	player.getCondition = function() return false end
+	meet(name)
+	focused = false
+	say(word)
+	equal(0, topic, name .. " hears nothing")
+	focused = true
+	say(word)
+	assert(topic > 0, name .. " listens in a conversation")
+end
 
 print("quest repairs: ok")

@@ -25,6 +25,7 @@ end }
 NpcHandler = { new = function()
 	local handler = anything()
 	handler.checkInteraction = function() return true end
+	handler.refuse = function() return false, true end
 	handler.getTopic = function() return topic end
 	handler.setTopic = function(_, _, new) topic = new end
 	handler.say = function(_, text) answer = type(text) == "table" and table.concat(text, " ") or text end

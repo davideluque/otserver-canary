@@ -16,7 +16,8 @@ function registerHealKeyword(keywordHandler, npcHandler, text, condition, effect
 end
 
 local travelDiscounts = {
-	["postman"] = { price = 10, storage = Storage.Quest.ExampleQuest, value = 1 },
+	-- Grand postmen travel for less, as Kevin promises them.
+	["postman"] = { price = 10, storage = Storage.Quest.U7_24 and Storage.Quest.U7_24.ThePostmanMissions.Rank, value = 3 },
 }
 
 function StdModule.travelDiscount(npc, player, discounts)
@@ -24,13 +25,13 @@ function StdModule.travelDiscount(npc, player, discounts)
 	local discount = 0
 	if type(discounts) == "string" then
 		discount = travelDiscounts[discounts]
-		if discount and player:getStorageValue(discount.storage) >= discount.value then
+		if discount and discount.storage and player:getStorageValue(discount.storage) >= discount.value then
 			return discount.price
 		end
 	else
 		for i = 1, #discounts do
 			discount = travelDiscounts[discounts[i]]
-			if discount and player:getStorageValue(discount.storage) >= discount.value then
+			if discount and discount.storage and player:getStorageValue(discount.storage) >= discount.value then
 				discountPrice = discountPrice + discount.price
 			end
 		end

@@ -9,14 +9,14 @@ dofile("data/npclib/npc_system/npc_handler.lua")
 dofile("data/npclib/npc_system/modules.lua")
 dofile("data/npclib/npc_system/custom_modules.lua")
 
-local pending, serial = {}, 0
+local pending, stopped, serial = {}, {}, 0
 function addEvent(fn, delay, npcId, target, message)
 	serial = serial + 1
 	pending[serial] = fn == SayEvent and message or target
 	return serial
 end
 function stopEvent(id)
-	if id then pending[id] = nil end
+	if id then pending[id], stopped[id] = nil, true end
 end
 
 local player = {
@@ -124,4 +124,63 @@ handler:setCallback(CALLBACK_GREET, custom)
 handler:addModule(FocusModule:new(), "Guide", true, true, true)
 assert(say("hi maryza") == "Welcome back." and handler:getTopic(1) == 3)
 assert(say("hi maryza", TALKTYPE_PRIVATE_PN) == "No." and customCalls == 2, "no fallback to hi after refusal")
+
+-- An NPC that turns somebody away hears nothing more, says all it had to say, and closes an open talk.
+keywords = KeywordHandler:new()
+handler = NpcHandler:new(keywords)
+npc.open, npc.shop = false, false
+NpcDialogProfessionByName = nil
+local welcome, heard = false, 0
+local function guard()
+	if welcome then return true end
+	handler:say({ "Hahahaha!", "Humans, how cute." }, npc, player)
+	return handler:refuse(npc, player)
+end
+handler:setCallback(CALLBACK_GREET, guard)
+handler:setCallback(CALLBACK_MESSAGE_DEFAULT, function()
+	if npc.open then heard = heard + 1 end
+	return true
+end)
+keywords:addCustomGreetKeyword({ "djanni'hah" }, guard, { npcHandler = handler })
+handler:addModule(FocusModule:new(), "Guide", true, true, true)
+local function turnedAway(word)
+	say(word)
+	local parts = handler:getEventDelayedSay(1)
+	assert(#parts == 2 and not stopped[parts[1].event] and not stopped[parts[2].event], word .. ": both sentences come")
+	assert(not npc.open, word .. ": no conversation")
+	say("mission", TALKTYPE_PRIVATE_PN)
+	assert(heard == 0, word .. ": nothing more is heard")
+end
+turnedAway("hi")
+turnedAway("djanni'hah")
+welcome = true
+say("hi")
+assert(npc.open and say("mission", TALKTYPE_PRIVATE_PN) == nil and heard == 1, "welcome again")
+say("trade", TALKTYPE_PRIVATE_PN)
+assert(npc.shop, "shop open")
+welcome, heard = false, 0
+turnedAway("hi")
+assert(not npc.shop, "the shop closes too")
+
+-- The second sentence is for one player. Once that player is gone, nobody else hears it.
+local late, spoken = nil, 0
+function addEvent(fn, _, ...)
+	late = { fn, ... }
+	return 1
+end
+local speaker = { sayWithDelay = Npc.sayWithDelay, say = function() spoken = spoken + 1 end, getPosition = function() return {} end }
+Npc = function() return speaker end
+local online = true
+Player = function() return online and player or nil end
+local function speak(target)
+	speaker:sayWithDelay(10, "Humans, how cute.", TALKTYPE_SAY, 1000, {}, target)
+	late[1](unpack(late, 2, 6))
+end
+speak(1)
+assert(spoken == 1, "the player hears it")
+online = false
+speak(1)
+assert(spoken == 1, "nobody hears it for a player who left")
+speak(nil)
+assert(spoken == 2, "words for everybody are still said")
 print("greet again: ok")

@@ -52,12 +52,6 @@ npcType.onCloseChannel = function(npc, creature)
 	npcHandler:onCloseChannel(npc, creature)
 end
 
-local function endConversationWithDelay(npcHandler, npc, creature)
-	addEvent(function()
-		npcHandler:unGreet(npc, creature)
-	end, 1000)
-end
-
 local function greetCallback(npc, creature)
 	local player = Player(creature)
 	local fire = player:getCondition(CONDITION_FIRE)
@@ -66,13 +60,16 @@ local function greetCallback(npc, creature)
 		return true
 	end
 
-	endConversationWithDelay(npcHandler, npc, creature)
-	return false
+	return npcHandler:refuse(npc, creature)
 end
 
 local function creatureSayCallback(npc, creature, type, message)
 	local player = Player(creature)
 	local playerId = player:getId()
+
+	if not npcHandler:checkInteraction(npc, creature) then
+		return false
+	end
 
 	if MsgContains(message, "addon") or MsgContains(message, "outfit") then
 		if getPlayerStorageValue(creature, Storage.Atrad) < 1 then

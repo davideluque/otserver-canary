@@ -469,10 +469,15 @@ values[court.BurriedCatedral.WordCount] = 4
 assert(bookUse(context, player))
 equal(3, values[court.HauntedHouse.Questline], "the book is read")
 equal(nil, position, "still at the table")
-values[court.HauntedHouse.Questline], values[court.BurriedCatedralGlobal.FacelessTimer] = 4, now + 1
+values[court.HauntedHouse.Questline] = 4
+local bossRests = true
+player.canFightBoss = function(_, name)
+	equal("Faceless Bane", name, "the lever's own waiting time")
+	return not bossRests
+end
 assert(bookUse(context, player))
 equal(nil, position, "the boss needs its rest")
-now = now + 1
+bossRests = false
 assert(bookUse(context, player))
 equal(arrival, position, "after the chants the book leads in")
 
@@ -504,6 +509,7 @@ equal(10, StdModule.travelDiscount(npc, player, "postman"), "arch postman")
 -- The captains' real keywords, with a travel that only notes where it goes.
 local answer, sailed
 StdModule.say = function(_, _, _, _, parameters)
+	if not focused then return false end
 	answer = parameters.text
 	return true
 end
@@ -537,6 +543,9 @@ equal(nil, sailed, "a refused Nargor does not sail to Liberty Bay")
 values[isles.AccessToNargor] = 1
 tell("liberty bay", "nargor", "yes")
 equal(Position(32025, 32812, 7), sailed, "with permission")
+focused = false
+assert(not keywords:processMessage(npc, player, "hi nargor"), "a greeting is left for the greeting")
+focused = true
 
 -- A captain with a discount names the price that he takes.
 local function prices(node)
@@ -553,6 +562,22 @@ for _, name in ipairs({ "captain_max", "buddel", "buddel_helheim", "buddel_okoln
 	captain(name)
 	prices(keywords:getRoot())
 end
+
+-- Buddel sometimes loses his way, but he never takes a ring that was not offered.
+local ringTaken, chance = false, math.random
+player.getItemCount = function(_, id) return id == 3097 and 1 or items[id] or 0 end
+local takeItem = player.removeItem
+player.removeItem = function() ringTaken = true return true end
+math.random = function() return 1 end
+for _, name in ipairs({ "buddel", "buddel_helheim", "buddel_okolnir", "buddel_raider_camp", "buddel_tyrsung" }) do
+	captain(name)
+	new()
+	values[quest.U8_0.BarbarianTest.Questline] = 8
+	tell("svargrond", "no", "yes")
+	if not sailed then tell("okolnir", "no", "yes") end
+	assert(sailed and not ringTaken, name .. " sails for gold")
+end
+math.random, player.removeItem = chance, takeItem
 
 -- Who was turned away gets no quest by talking on.
 KeywordHandler = { new = anything }

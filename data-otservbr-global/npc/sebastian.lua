@@ -79,8 +79,8 @@ addTravelKeyword("nargor", 50, Position(32025, 32812, 7), function(player)
 	return player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.AccessToNargor) == 1
 end)
 -- Without permission he stays silent, and an offer made before no longer stands.
-keywordHandler:addKeyword({ "nargor" }, function()
-	return true
+keywordHandler:addKeyword({ "nargor" }, function(npc, player)
+	return npcHandler:checkInteraction(npc, player)
 end)
 
 -- Basic

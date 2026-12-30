@@ -26,6 +26,7 @@
 #include "creatures/players/grouping/team_finder.hpp"
 #include "creatures/players/highscore_category.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
+#include "creatures/players/item_counts.hpp"
 #include "creatures/players/livestream/livestream.hpp"
 #include "creatures/players/management/ban.hpp"
 #include "creatures/players/management/waitlist.hpp"
@@ -8929,6 +8930,9 @@ void ProtocolGame::sendInventoryIds() {
 		return;
 	}
 	if (oldProtocol) {
+		if (itemCountsWanted && !itemCountsPlanned) { // Ardora: several changes in one moment become one message
+			itemCountsPlanned = scheduleProtocolTask(250, [self = getThis()] { self->sendItemCounts(); }, "ProtocolGame::sendItemCounts") != 0;
+		}
 		return;
 	}
 
@@ -8963,6 +8967,25 @@ void ProtocolGame::sendInventoryIds() {
 	msg.add<uint16_t>(totalItemsCount);
 
 	writeToOutputBuffer(msg);
+}
+
+void ProtocolGame::sendItemCounts() {
+	itemCountsPlanned = false;
+	if (!player) {
+		return;
+	}
+
+	auto text = itemCountsText(player->getInventoryItemsId());
+	if (text == itemCountsSent) { // something only changed its place
+		return;
+	}
+
+	NetworkMessage msg;
+	msg.addByte(0x32);
+	msg.addByte(PLAYER_CHOICES);
+	msg.addString(text);
+	writeToOutputBuffer(msg);
+	itemCountsSent = std::move(text);
 }
 
 void ProtocolGame::sendAddContainerItem(uint8_t cid, uint16_t slot, const std::shared_ptr<Item> &item) {
@@ -10718,6 +10741,13 @@ void ProtocolGame::AddShopItem(NetworkMessage &msg, const ShopBlock &shopBlock) 
 void ProtocolGame::parseExtendedOpcode(NetworkMessage &msg) {
 	uint8_t opcode = msg.getByte();
 	const std::string &buffer = msg.getString();
+
+	if (isCipsoft860Profile(protocolProfile) && opcode == PLAYER_CHOICES && buffer == "items") { // Ardora
+		itemCountsWanted = true;
+		itemCountsSent.clear();
+		sendInventoryIds();
+		return;
+	}
 
 	// process additional opcodes via lua script event
 	g_game().parsePlayerExtendedOpcode(player->getID(), opcode, buffer);

@@ -503,6 +503,7 @@ private:
 	// inventory
 	void sendInventoryItem(Slots_t slot, const std::shared_ptr<Item> &item);
 	void sendInventoryIds();
+	void sendItemCounts();
 
 	// messages
 	void sendModalWindow(const ModalWindow &modalWindow);
@@ -641,6 +642,13 @@ private:
 	bool suppressPreLoginPackets = false;
 
 	bool oldProtocol = false;
+
+	// Ardora: a client that asked for it hears how many of each thing the character carries
+	static constexpr uint8_t PLAYER_CHOICES = 70; // the number inside 0x32, see player_choices.lua
+	bool itemCountsWanted = false;
+	bool itemCountsPlanned = false;
+	std::string itemCountsSent;
+
 	bool isOTC = false;
 	bool isOTCR = false;
 

@@ -10430,6 +10430,10 @@ ReturnValue Player::removeItem(const std::shared_ptr<Item> &item, uint32_t count
 		item->stopDecaying();
 	}
 
+	if (!m_batching) {
+		sendInventoryIds(); // Ardora: a part of a stack sold to an NPC, nothing else tells it
+	}
+
 	return RETURNVALUE_NOERROR;
 }
 

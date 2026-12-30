@@ -1,6 +1,7 @@
 target_sources(
     canary_ut
     PRIVATE click_walk_test.cpp
+            item_counts_test.cpp
             loot_free_space_test.cpp
             loot_nearby_test.cpp
             player_depot_test.cpp

@@ -7,7 +7,8 @@ Webhook = { sendMessage = function() end }
 logger = { info = function(text) logged[#logged + 1] = text end, error = function(text) error(text) end }
 Raid = { registry = {} }
 cleanMap = function() end
-saveServer = function() saves = saves + 1 end
+local inSteps
+saveServer = function(steps) saves, inSteps = saves + 1, steps end
 UpdateDailyRewardServerSave = function() end
 local clock, stops = 0, {}
 addEvent = function(call, delay, ...) later[#later + 1] = { call = call, at = clock + delay, args = { ... } } end
@@ -47,6 +48,7 @@ assert(events.save.every == 15 * 60 * 1000)
 for turn = 1, 3 do
 	assert(events.save.onTime(events.save.every) == true)
 	assert(saves == turn and #later == 0, "the save comes at once, every time")
+	assert(inSteps == true, "one character at a time, so the game never waits for all of them")
 end
 assert(#shown == 0, "players see nothing at a normal save")
 assert(#logged == 3 and logged[1]:find("Next save in 15 minutes", 1, true), "the log keeps it")

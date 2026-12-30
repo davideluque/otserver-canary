@@ -11,6 +11,11 @@
 
 #include "lib/thread/thread_pool.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <deque>
+	#include <functional>
+#endif
+
 class KVStore;
 class Logger;
 class Game;
@@ -29,10 +34,19 @@ public:
 	void saveAll();
 	void scheduleAll();
 
+	/**
+	 * Ardora: saves the same as saveAll(), but one character at a time, then the guilds, the houses and the stored values,
+	 * and the game runs in between. So a pause doesn't grow with the number of characters online.
+	 * For the save at intervals only: before a stop everything has to be saved at once, with saveAll().
+	 */
+	void saveInSteps();
+
 	bool savePlayer(std::shared_ptr<Player> player);
 	void saveGuild(std::shared_ptr<Guild> guild);
 
 private:
+	void saveNextStep();
+	void updateLoginPosition(const std::shared_ptr<Player> &player) const;
 	void saveMap();
 	void saveKV();
 
@@ -54,6 +68,11 @@ private:
 
 	std::atomic<std::chrono::steady_clock::time_point> m_scheduledAt;
 	phmap::parallel_flat_hash_map<uint32_t, std::chrono::steady_clock::time_point> m_playerMap;
+
+	std::deque<std::function<void()>> m_steps; // only used by the thread that runs the game
+	std::atomic<bool> m_dropSteps = false; // saveAll() saved everything, so the rest of the steps is not needed
+	double m_longestStep = 0;
+	double m_allSteps = 0;
 
 	ThreadPool &threadPool;
 	KVStore &kv;

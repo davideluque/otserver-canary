@@ -84,7 +84,8 @@ void IOMapSerialize::loadHouseItems(Map* map) {
 }
 
 bool IOMapSerialize::saveHouseItems() {
-	bool success = DBTransaction::executeWithinTransaction([]() {
+	// Ardora: it deletes first, so a failure must not leave the houses empty
+	bool success = DBTransaction::executeWithinTransactionRollbackOnFailure([]() {
 		return SaveHouseItemsGuard();
 	});
 

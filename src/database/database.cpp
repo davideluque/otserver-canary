@@ -176,13 +176,16 @@ void Database::createDatabaseBackup(bool compress) const {
 }
 
 bool Database::beginTransaction() {
+	// Ardora: first the lock. All threads share one connection, so a BEGIN without it could end up in the transaction of another thread,
+	// and this one would then write without any.
+	metrics::lock_latency measureLock("database");
+	std::unique_lock lock { databaseLock };
+	measureLock.stop();
+
 	if (!executeQuery("BEGIN")) {
 		return false;
 	}
-	metrics::lock_latency measureLock("database");
-	databaseLock.lock();
-	measureLock.stop();
-
+	lock.release(); // commit() and rollback() unlock it
 	return true;
 }
 

@@ -12,6 +12,7 @@
 #include "config/configmanager.hpp"
 #include "creatures/players/grouping/guild.hpp"
 #include "game/game.hpp"
+#include "game/scheduling/dispatcher.hpp"
 #include "io/ioguild.hpp"
 #include "io/iologindata.hpp"
 #include "kv/kv.hpp"
@@ -27,6 +28,7 @@ SaveManager &SaveManager::getInstance() {
 
 void SaveManager::saveAll() {
 	Benchmark bm_saveAll;
+	m_dropSteps = true; // what a save in steps has not reached yet is saved here
 	logger.info("Saving server...");
 	Benchmark bm_players;
 	const auto &players = game.getPlayers();
@@ -38,11 +40,7 @@ void SaveManager::saveAll() {
 	}
 
 	for (const auto &[_, player] : players) {
-		if (player->isDead()) {
-			player->loginPosition = player->getTemplePosition();
-		} else if (player->loginPosition != player->getTemplePosition()) {
-			player->loginPosition = player->getPosition();
-		}
+		updateLoginPosition(player);
 
 		if (savePlayersInParallel) {
 			auto fut = threadPool.submit_task([this, player] {
@@ -93,6 +91,87 @@ void SaveManager::saveAll() {
 		logger.info("Server saved in {:.2f} seconds.", duration_saveAll / 1000.0);
 	} else {
 		logger.info("Server saved in {} milliseconds.", duration_saveAll);
+	}
+}
+
+void SaveManager::updateLoginPosition(const std::shared_ptr<Player> &player) const {
+	if (player->isDead()) {
+		player->loginPosition = player->getTemplePosition();
+	} else if (player->loginPosition != player->getTemplePosition()) {
+		player->loginPosition = player->getPosition();
+	}
+}
+
+void SaveManager::saveInSteps() {
+	if (g_configManager().getBoolean(TOGGLE_SAVE_ASYNC)) {
+		scheduleAll();
+		return;
+	}
+	if (game.getGameState() == GAME_STATE_SHUTDOWN) {
+		return; // the stop saves everything
+	}
+	if (!m_steps.empty() && !m_dropSteps) {
+		logger.warn("The save before is still running, so this one is left out.");
+		return;
+	}
+
+	m_steps.clear();
+	m_dropSteps = false;
+	for (const auto &[_, onlinePlayer] : game.getPlayers()) {
+		m_steps.emplace_back([this, weakPlayer = std::weak_ptr<Player>(onlinePlayer)] {
+			// Who left meanwhile was saved at that moment, and may be back as a new object: the old one must not be saved over it
+			const auto &player = weakPlayer.lock();
+			if (!player || game.getPlayerByID(player->getID()) != player) {
+				return;
+			}
+			updateLoginPosition(player);
+			try {
+				doSavePlayer(player);
+			} catch (const std::exception &e) {
+				logger.error("Failed to save player {}: {}", player->getName(), e.what());
+			}
+		});
+	}
+	m_steps.emplace_back([this] {
+		for (const auto &[_, guild] : game.getGuilds()) {
+			saveGuild(guild);
+		}
+	});
+	m_steps.emplace_back([this] { saveMap(); });
+	m_steps.emplace_back([this] { saveKV(); });
+
+	logger.info("Saving {} players and the world in steps...", game.getPlayers().size());
+	m_longestStep = m_allSteps = 0;
+	saveNextStep();
+}
+
+void SaveManager::saveNextStep() {
+	if (m_dropSteps) {
+		m_steps.clear();
+	}
+	if (m_steps.empty()) {
+		return;
+	}
+
+	const auto step = std::move(m_steps.front());
+	m_steps.pop_front();
+	Benchmark bm_step;
+	try {
+		step();
+	} catch (const std::exception &e) {
+		logger.error("Failed to save a part of the world: {}", e.what());
+	}
+	const double duration = bm_step.duration();
+	m_longestStep = std::max(m_longestStep, duration);
+	m_allSteps += duration;
+
+	if (m_steps.empty()) {
+		logger.info("Server saved in {:.1f} milliseconds at most without a break, {:.1f} in all.", m_longestStep, m_allSteps);
+		return;
+	}
+	if (g_dispatcher().scheduleEvent(20, [this] { saveNextStep(); }, "SaveManager::saveNextStep") == 0) {
+		logger.warn("The next step of the save could not be planned, so everything is saved at once.");
+		saveAll();
 	}
 }
 

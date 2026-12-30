@@ -179,13 +179,13 @@ bool Database::beginTransaction() {
 	// Ardora: first the lock. All threads share one connection, so a BEGIN without it could end up in the transaction of another thread,
 	// and this one would then write without any.
 	metrics::lock_latency measureLock("database");
-	databaseLock.lock();
+	std::unique_lock lock { databaseLock };
 	measureLock.stop();
 
 	if (!executeQuery("BEGIN")) {
-		databaseLock.unlock();
 		return false;
 	}
+	lock.release(); // commit() and rollback() unlock it
 	return true;
 }
 

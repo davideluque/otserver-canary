@@ -128,4 +128,9 @@ Plain Canary gets these wrong for 8.60. On the branch `ardora` they are as on th
 - The packet that removes one spell effect (it reuses 0x84, the animated text) is not sent.
 - Packets that 8.60 does not have are not sent: 0x1C, 0x87, 0x89, 0x94, 0x95, 0xE8, 0xEC, 0xED, 0xF3.
 
+Two more endings and beginnings:
+
+- A 0x14 text while the character is in the game means the end: show it and do not come back by yourself. There are two: a training statue or a bed was used, or the character came in through another client. A restart, a kick or a lost connection closes without a text.
+- An NPC answers a second greeting, for example after a reloaded page: the conversation starts anew. Everything else said aloud to an NPC you already talk to is still ignored; use the NPC's own channel.
+
 A client should still survive an unknown packet: packets carry no length, so it must log the number and the packet before it, drop the rest of that frame and stay connected.

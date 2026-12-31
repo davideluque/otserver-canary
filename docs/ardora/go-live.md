@@ -311,7 +311,7 @@ It needs a web address of its own. Follow [its guide](https://github.com/davidel
 | Stop, start, restart | `sudo ardora stop`, `sudo ardora start`, `sudo ardora restart` |
 | See what went wrong | `sudo ardora logs` |
 | Update | `sudo ardora update VERSION SHA256`. It makes a backup first, and goes back by itself if the new version does not start |
-| Update with a new Discover list | `sudo ardora update VERSION SHA256 FILE SHA256_OF_THE_FILE`. Without a file, the list you have comes along. A server older than 2026.12.31-2 does not know this yet: unpack the new package there and run the same with `sudo bash ardora-VERSION/ardora/live/ardora update ...` |
+| Update with a new Discover list | `sudo ardora update VERSION SHA256 FILE SHA256_OF_THE_FILE`. Without a file, the list you have comes along. A server older than 2026.12.31-3 does not know this yet: unpack the new package there and run the same with `sudo bash ardora-VERSION/ardora/live/ardora update ...` |
 | Undo an update | `sudo ardora go-back`. The Discover list from before comes back too. If it says that the update also changed the database, going back would lose what was played since |
 | Put a backup back | `sudo ardora backups`, then `sudo ardora restore FILE`. It saves the current state first |
 | Update the website | [its guide](https://github.com/davideluque/otclient-web/blob/main/docs/hosting.md#update) |

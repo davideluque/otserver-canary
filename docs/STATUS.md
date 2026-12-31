@@ -6,10 +6,10 @@ Where things stand and what comes next. The rules and traps for working here are
 
 | What | State |
 |---|---|
-| Game server | runs as a lasting trial server, since 2026-12-24 |
+| Game server | live for the owner and a few friends, on a machine of its own, since the end of December 2026. The trial server is stopped; its world is kept |
 | Fast game: attacks, steps and levels for short sessions | live since 2026-12-25 |
 | Web client and bots | play on it with the 8.60 messages, each from its own repository |
-| Going online | the [guide](ardora/go-live.md) and the package went through on a first real x86 machine, and are being tried there (#76, #80, #81). **Only the owner puts it online** |
+| Changes to the live server | **only the owner makes them**, with the [guide](ardora/go-live.md) and a package made and tried here. The next one: #173 |
 | 15.25 in the web client, and its modern windows | later. **Do not begin without the owner** |
 
 ## What the owner decided
@@ -65,7 +65,16 @@ Where things stand and what comes next. The rules and traps for working here are
 | The event log is written in a thread of its own | `event_log.hpp` | The whole game waited while the disk was busy (#139) |
 | Raids choose their places without looking at every square | `zones.lua`, `encounters.lua` | A big raid stopped the game for over a second (#143) |
 | No messages about the daily reward for 8.60 clients | `daily_reward.lua` | They have none to collect (#144) |
-| One mistake no longer ends five quests for good | `lokur.lua`, `kroox.lua`, `olrik.lua`, `muriel.lua`, `padreia.lua`, `umar.lua`, `ubaid.lua`, `a_sweaty_cyclops.lua` | Asking twice, a lost flask or container, or joining the djinns in between blocked them; the smith knew only a misspelt word |
+| Old quests can be finished, and none pays twice | many small places in `data-otservbr-global`; `tests/lua/test_ardora_quest_steps.lua` and its neighbours check them | One mistake, a lost item or another player ended them for good (#146, #151, #152, #155, #164, #165, #171, #172) |
+| Scripts no longer ask for storages or monsters that don't exist, but for a few known ones | `storages.lua` and many scripts, checked by `test_ardora_missing_names.lua` | They did nothing, or stopped with an error (#169) |
+| The save every 15 minutes goes one character at a time while the game goes on, and no character is saved only half | `save_interval.lua`, `save_manager.cpp`, `database.cpp`, `iomapserialize.cpp`, `iologindata_save_player.cpp` | It stopped the game for everybody at once (#154), and a broken connection to the database lost things (#168) |
+| The waiting list lets the right player in | `waitlist.cpp` | Premium players were taken off the wrong list (#168) |
+| A dead character leaves the party when nobody comes back | `player.cpp`, `protocolgame.cpp` | It stayed in the party and stopped the shared experience (#148) |
+| An NPC answers when it is greeted a second time | `data/npclib/npc_system` | After a reload of the page nobody answered (#149) |
+| The client hears how many of each thing a character carries | `item_counts.hpp`, a few lines in `player.cpp` and `protocolgame.cpp` | For the numbers on the hotkeys (#150) |
+| The loot button follows a list that each character keeps | `game.cpp`, `player_choices.lua` | What to take, and what never (#153) |
+| A player sees their unjustified kills, with `!frags` or as a list in the client | `frags.lua`, `player_choices.lua` | As in Tibia today (#166) |
+| The game tells its players that the server closes | `scripts/ardora/closing.lua` | For work on the machine (#147) |
 
 Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/pace.lua`.
 
@@ -83,6 +92,4 @@ Settings are not changes to Canary: they are in `ardora/config.lua` and `ardora/
 
 ## What is next
 
-Everything open is an issue. The pinned one, [Order of work](https://github.com/davideluque/otserver-canary/issues/44), lists them in order: take the first, close it with a short result, read the list again. New bugs and wishes become an issue first; ideas outside the current order go into [Later](https://github.com/davideluque/otserver-canary/issues/42).
-
-Before a restart of the lasting server: tell the web client, bots and dashboard sessions, wait until nobody plays, make a backup. Tell them again when it is back.
+Development rests since 31 December 2026, until the owner says go. Everything open is [an issue](https://github.com/davideluque/otserver-canary/issues); #173, the next version for the live server, comes first. New bugs and wishes become an issue first; small ideas go into [Later](https://github.com/davideluque/otserver-canary/issues/42).

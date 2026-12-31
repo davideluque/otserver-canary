@@ -74,13 +74,19 @@ cursedMiscItem:register()
 local TCC_SKELETON_PAPER_POS = Position(31974, 32907, 8)
 local TCC_SKELETON_BELL_POS = Position(32031, 32914, 8)
 
-local lastBlood = {} -- by player: whoever loses the blood gets more, but not at once
+-- By player: whoever loses the blood or the bell gets another, but not at once
+local lastBlood, lastBell = {}, {}
+
+local function waited(last, player)
+	return os.time() - (last[player:getId()] or 0) >= 10 * 60
+end
 
 local theCursedMiscAction = Action()
 
 function theCursedMiscAction.onUse(player, item, fromPosition, target, toPosition, isHotkey)
+	local progress = player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe) -- 3: the crystal is destroyed
 	if item.actionid == 40001 and item:getPosition() == TCC_SKELETON_PAPER_POS then
-		if player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe) < 1 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SheetOfPaper) < 1 then
+		if progress < 3 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SheetOfPaper) < 1 then
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have found a sheet of paper.")
 			local paperCursedCrystal = player:addItem(2820, 1)
 			paperCursedCrystal:setAttribute(
@@ -92,16 +98,16 @@ function theCursedMiscAction.onUse(player, item, fromPosition, target, toPositio
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The pile of bones is empty.")
 		end
 	elseif item.actionid == 40001 and item:getPosition() == TCC_SKELETON_BELL_POS then
-		if player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe) < 1 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell) < 1 then
+		if progress < 3 and (player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell) < 1 or player:getItemCount(21554) == 0 and waited(lastBell, player)) then
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have found a small crystal bell.")
 			player:addItem(21554, 1)
 			player:setStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell, 1)
+			lastBell[player:getId()] = os.time()
 		else
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The pile of bones is empty.")
 		end
 	elseif item.actionid == 40002 and item.itemid == 21572 then
-		local progress = player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe)
-		if progress < 3 and os.time() - (lastBlood[player:getId()] or 0) > 10 * 60 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SheetOfPaper) > 0 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell) > 0 then
+		if progress < 3 and waited(lastBlood, player) and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SheetOfPaper) > 0 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell) > 0 then
 			if player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Time) < os.time() then
 				player:addItem(21504, 1)
 				item:getPosition():sendMagicEffect(CONST_ME_MAGIC_RED)

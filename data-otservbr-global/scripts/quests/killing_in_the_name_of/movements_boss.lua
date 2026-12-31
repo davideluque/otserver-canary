@@ -387,6 +387,7 @@ local bosses = {
 }
 
 local boss = MoveEvent()
+local timers = {} -- for each room, the end of the ten minutes of whoever was in last
 
 function boss.onStepIn(creature, item, position, fromPosition)
 	local player = creature:getPlayer()
@@ -400,18 +401,25 @@ function boss.onStepIn(creature, item, position, fromPosition)
 				player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 				return true
 			end
-			player:setStorageValue(bosses[a].storage, 2)
-			player:teleportTo(bosses[a].playerPosition)
-			bosses[a].playerPosition:sendMagicEffect(CONST_ME_TELEPORT)
+			-- The room is empty of players: the time of the one before ends now, not in the middle of this fight
+			if timers[a] then
+				stopEvent(timers[a])
+				timers[a] = nil
+				clearBossRoom(nil, bosses[a].centerPosition, false, bosses[a].rangeX, bosses[a].rangeY, fromPosition)
+			end
 			local bossName = bosses[a].bossName
 			if type(bossName) == "table" then
 				bossName = bossName[math.random(#bossName)]
 			end
 			local monster = Game.createMonster(bossName, bosses[a].bossPosition)
-			if not monster then
+			if not monster then -- the chance is not used up
+				player:teleportTo(fromPosition)
 				return true
 			end
-			addEvent(clearBossRoom, 60 * 10 * 1000, player.uid, bosses[a].centerPosition, false, bosses[a].rangeX, bosses[a].rangeY, fromPosition)
+			player:setStorageValue(bosses[a].storage, 2)
+			player:teleportTo(bosses[a].playerPosition)
+			bosses[a].playerPosition:sendMagicEffect(CONST_ME_TELEPORT)
+			timers[a] = addEvent(clearBossRoom, 60 * 10 * 1000, player.uid, bosses[a].centerPosition, false, bosses[a].rangeX, bosses[a].rangeY, fromPosition)
 			player:say("You have ten minutes to kill and loot this boss. Otherwise you will lose that chance and will be kicked out.", TALKTYPE_MONSTER_SAY)
 		end
 	end

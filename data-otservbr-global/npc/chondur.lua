@@ -205,6 +205,7 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 			player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 1)
 			npcHandler:setTopic(playerId, 0)
 		elseif npcHandler:getTopic(playerId) == 11 then
+			npcHandler:setTopic(playerId, 0) -- another "yes" takes nothing more
 			if player:getItemCount(4330) > 0 then
 				player:removeItem(4330, 1)
 				player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 2)
@@ -214,8 +215,8 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 				npcHandler:say("You don't have the necessary items.", npc, creature)
 				return true
 			end
-			npcHandler:setTopic(playerId, 0)
 		elseif npcHandler:getTopic(playerId) == 12 then
+			npcHandler:setTopic(playerId, 0) -- another "yes" takes nothing more
 			if player:getItemCount(3994) > 0 then
 				player:removeItem(3994, 1)
 				player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 3)
@@ -225,8 +226,8 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 				npcHandler:say("You don't have the necessary items.", npc, creature)
 				return true
 			end
-			npcHandler:setTopic(playerId, 0)
 		elseif npcHandler:getTopic(playerId) == 13 then
+			npcHandler:setTopic(playerId, 0) -- another "yes" takes nothing more
 			if player:getItemCount(4095) > 0 then
 				player:removeItem(4095, 1)
 				player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 4)
@@ -236,7 +237,6 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 				npcHandler:say("You don't have the necessary items.", npc, creature)
 				return true
 			end
-			npcHandler:setTopic(playerId, 0)
 		end
 	elseif MsgContains(message, "stake") then
 		if player:getStorageValue(Storage.Quest.U7_8.FriendsAndTraders.TheBlessedStake) == 11 then

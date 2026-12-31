@@ -135,6 +135,9 @@ check("2 Counterspell", function()
 	meet("chondur")
 	say("counterspell", "yes", "yes")
 	assert(values[isles.TheCounterspell] == 1, "cannot resume at zero")
+	items[4330] = 2
+	say("counterspell", "yes", "yes")
+	assert(values[isles.TheCounterspell] == 2 and items[4330] == 1, "a second yes takes a second chicken")
 	values[isles.TheCounterspell], items[4330] = 4, 1
 	say("counterspell", "yes", "yes")
 	assert(values[isles.TheCounterspell] == 4 and items[4330] == 1)
@@ -162,7 +165,10 @@ check("4 Mahrdis", function()
 	local outside = Position(1, 2, 3)
 	enter(player, nil, nil, outside)
 	assert(position == outside)
-	values[tomb.DefaultStart], values[tomb.MahrdisTreasure] = 1, 1
+	values[tomb.DefaultStart] = 1
+	enter(player, nil, nil, outside)
+	assert(position == outside, "another tomb opens this one")
+	values[tomb.MahrdisTreasure] = 1
 	enter(player, nil, nil, outside)
 	assert(values[tomb.MahrdisTreasure] == 2)
 	exit(player, { uid = 3952 })
@@ -196,12 +202,18 @@ for _, pad in ipairs(entrances) do
 			name, spawn = kind, pos
 			return {}
 		end
-		clearBossRoom = function() end
+		local cleared, stopped = 0, nil
+		clearBossRoom = function(id, pos, players)
+			assert(id == nil and pos == center and not players)
+			cleared = cleared + 1
+		end
+		stopEvent = function(event) stopped = event end
 		addEvent = function(callback, delay, id, pos, players, x, y, exit)
 			assert(callback == clearBossRoom)
 			assert(delay == 600000 and id == player.uid and exit == outside)
 			assert(pos == center and not players and x == dx and y == dy)
-			timer = true
+			timer = 77
+			return timer
 		end
 		local function step()
 			position = pad
@@ -213,8 +225,13 @@ for _, pad in ipairs(entrances) do
 		step()
 		assert(position == outside and not spawn and not next(values))
 		busy = false
+		local create = Game.createMonster
+		Game.createMonster = function() end
 		step()
-		assert(timer and spawn)
+		assert(position == outside and not timer and not next(values), "the chance is lost without a boss")
+		Game.createMonster = create
+		step()
+		assert(timer and spawn and cleared == 0 and not stopped)
 		if pad == Position(31978, 32853, 1) then
 			assert(table.contains({ "brutus bloodbeard", "deadeye devious", "lethal lissy", "ron the ripper" }, name:lower()))
 		end
@@ -223,6 +240,10 @@ for _, pad in ipairs(entrances) do
 		end
 		step()
 		assert(position == outside)
+		for key in pairs(values) do values[key] = nil end -- the next one, before the ten minutes of the first are over
+		spawn = nil
+		step()
+		assert(spawn and stopped == 77 and cleared == 1, "the old timer ends the new fight")
 		addEvent = nil
 	end)
 end
@@ -442,6 +463,10 @@ for _, row in ipairs({
 		assert(values[society.QuestLine] == (uid == 14035 and 56 or uid == 14029 and 3 or assigned))
 		find(player, chest)
 		assert(items[id] == 1)
+		values[key], values[society.QuestLine], values[society.TheAstralPortals], values[uid] = assigned, 56, 56, nil
+		find(player, chest)
+		assert(values[society.QuestLine] == 56, "a finished society goes back")
+		values[society.TheAstralPortals], items[id] = nil, 1
 		-- An old early pickup was later assigned again.
 		values[key], items[id] = assigned, 0
 		find(player, chest)
@@ -486,8 +511,8 @@ check("17 Ahmet", function()
 	assert(items[7866] == 1 and money == 3000)
 	values[guild.Mission04], items[7866] = 3, nil
 	meet("ahmet")
-	say("documents", "yes", "documents", "yes")
-	assert(items[7866] == 1 and money == 2000 and values[guild.Mission04] == 5)
+	say("documents", "yes")
+	assert(not items[7866] and money == 3000, "documents without a kill")
 end)
 
 check("18 Collector", function()

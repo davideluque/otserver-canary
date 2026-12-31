@@ -39,6 +39,7 @@ function collectorCorpse.onUse(player, item, fromPosition, target, toPosition, i
 	player:setStorageValue(Storage.Quest.U8_54.SeaOfLight.Questline, 9)
 	player:setStorageValue(Storage.Quest.U8_54.SeaOfLight.Mission3, 3)
 	item:transform(9699)
+	return true
 end
 
 collectorCorpse:id(9698)

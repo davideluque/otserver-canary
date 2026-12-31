@@ -84,7 +84,7 @@ function explorerSocietyFindings.onUse(player, item, fromPosition, target, toPos
 		player:setStorageValue(item.uid, 1)
 	end
 	player:setStorageValue(uniqueItem.storageMission, uniqueItem.storageMissionValue)
-	if uniqueItem.storageQuestlineValue > 0 then
+	if uniqueItem.storageQuestlineValue > 0 and player:getStorageValue(Storage.Quest.U7_6.ExplorerSociety.TheAstralPortals) < 56 then -- never back once all is done
 		player:setStorageValue(Storage.Quest.U7_6.ExplorerSociety.QuestLine, uniqueItem.storageQuestlineValue)
 	end
 	return true

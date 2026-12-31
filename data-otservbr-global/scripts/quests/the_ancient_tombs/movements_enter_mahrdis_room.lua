@@ -7,7 +7,7 @@ function movements_enter_mahrdis_room.onStepIn(creature, item, position, fromPos
 	end
 
 	local destination = Position(33190, 32947, 15)
-	if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart) ~= 1 then
+	if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.MahrdisTreasure) < 1 then
 		player:teleportTo(fromPosition, true)
 		fromPosition:sendMagicEffect(CONST_ME_TELEPORT)
 	else

@@ -20,6 +20,16 @@ function Player.getCookiesDelivered(self)
 	return amount
 end
 
+function Player.getVengothMarkCount(self)
+	local count = 0
+	for _, storage in pairs(Storage.Quest.U8_4.BloodBrothers.MapMarks) do
+		if self:getStorageValue(storage) == 1 then
+			count = count + 1
+		end
+	end
+	return count
+end
+
 function Player.checkGnomeRank(self)
 	local points = self:getStorageValue(Storage.Quest.U9_60.BigfootsBurden.Rank)
 	local questProgress = self:getStorageValue(Storage.Quest.U9_60.BigfootsBurden.QuestLine)

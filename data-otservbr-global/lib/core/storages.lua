@@ -1130,6 +1130,16 @@ Storage = {
 				Mission03 = 41910,
 				Mission04 = 41911,
 				VengothAccess = 41912,
+				MapMarks = {
+					BottomlessPit = 41913,
+					BoneCircle = 41914,
+					HauntedRuin = 41915,
+					LonelyGrave = 41916,
+					BurningTrees = 41917,
+					OldShrine = 41918,
+					CastleGarden = 41919,
+					CastleEntrance = 41920,
+				},
 			},
 			InServiceOfYalahar = {
 				TheWayToYalahar = 41950,

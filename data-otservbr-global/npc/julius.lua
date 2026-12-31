@@ -110,6 +110,12 @@ local function creatureSayCallback(npc, creature, type, message)
 				"Mark them on my map and come back once you have found at least five remarkable places on Vengoth. Can you do that for me?",
 			}, npc, creature)
 			npcHandler:setTopic(playerId, 12)
+		elseif player:getStorageValue(BloodBrothers.Mission04) == 1 then
+			npcHandler:say("Are you back with a useful map of Vengoth?", npc, creature)
+			npcHandler:setTopic(playerId, 13)
+		elseif player:getStorageValue(BloodBrothers.Mission04) == 2 then
+			npcHandler:say("I'm still thinking. Come back later.", npc, creature)
+			npcHandler:setTopic(playerId, 0)
 		end
 	elseif message == "yes" then
 		if npcHandler:getTopic(playerId) == 1 then
@@ -150,11 +156,44 @@ local function creatureSayCallback(npc, creature, type, message)
 			player:setStorageValue(Storage.Quest.U8_4.BloodBrothers.Mission04, 1)
 			player:setStorageValue(Storage.Quest.U8_4.BloodBrothers.VengothAccess, 1)
 			npcHandler:setTopic(playerId, 0)
+		elseif npcHandler:getTopic(playerId) == 13 and player:getStorageValue(BloodBrothers.Mission04) == 1 then
+			npcHandler:setTopic(playerId, 0)
+			local count = player:getVengothMarkCount()
+			if player:getItemCount(8200) == 0 then
+				npcHandler:say("You don't have my map with you. If you lost it, ask me for a new {map}.", npc, creature)
+			elseif count < 5 then
+				npcHandler:say("I need at least five places marked on the map.", npc, creature)
+			elseif player:getStorageValue(BloodBrothers.MapMarks.CastleEntrance) ~= 1 then
+				npcHandler:say("You still need to mark the castle entrance.", npc, creature)
+			elseif not player:removeItem(8200, 1, -1, true, true) then
+				npcHandler:say("Put my map in your backpack first.", npc, creature)
+			else
+				player:setStorageValue(BloodBrothers.Mission04, 2)
+				local numbers = { [5] = "five", [6] = "six", [7] = "seven", [8] = "eight" }
+				local bonus = ""
+				if count > 5 then
+					player:addExperience((count - 5) * 2500, true)
+					bonus = " I'll grant you a little bonus for that."
+				end
+				npcHandler:say("Well done, you even marked " .. numbers[count] .. " places!" .. bonus .. " Come back later and ask me about your next mission. I have to think.", npc, creature)
+			end
+		end
+	elseif MsgContains(message, "map") and player:getStorageValue(BloodBrothers.Mission04) == 1 then
+		npcHandler:setTopic(playerId, 0)
+		if player:getItemCount(8200) > 0 then
+			npcHandler:say("You already have my map.", npc, creature)
+		elseif player:addItem(8200, 1, false) then
+			npcHandler:say("Here is another map. Take good care of it!", npc, creature)
+		else
+			npcHandler:say("Make some room in your backpack first.", npc, creature)
 		end
 	elseif MsgContains(message, "garlic bread") or message == "no" then
 		if npcHandler:getTopic(playerId) == 2 then
 			npcHandler:say("Well, you need to mix flour with holy water and use that dough on garlic to create a special dough. Bake it like normal bread, but I guarantee that no vampire can eat that. Are you following me?", npc, creature)
 			npcHandler:setTopic(playerId, 3)
+		elseif npcHandler:getTopic(playerId) == 13 then
+			npcHandler:say("Come back when your map is ready.", npc, creature)
+			npcHandler:setTopic(playerId, 0)
 		elseif npcHandler:getTopic(playerId) == 8 then
 			if
 				player:getStorageValue(Storage.Quest.U8_4.BloodBrothers.Cookies.Serafin) == 2

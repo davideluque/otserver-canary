@@ -44,9 +44,15 @@ local quest = {
 			storageId = Storage.Quest.U8_4.BloodBrothers.Mission04,
 			missionId = 10436,
 			startValue = 1,
-			endValue = 1,
+			endValue = 2,
 			states = {
-				[1] = "Your task is to find someone to bring you to Vengoth. Explore the island and use Julius' map whenever you find an unusual spot to mark it. Mark at least 5 spots including the castle and report back.",
+				[1] = function(player)
+					return string.format(
+						"Find someone to bring you to Vengoth. Use Julius' map to mark at least five unusual places, including the castle entrance, and report back. Places marked: %d/8",
+						player:getVengothMarkCount()
+					)
+				end,
+				[2] = "You have mapped Vengoth and reported back to Julius.",
 			},
 		},
 	},

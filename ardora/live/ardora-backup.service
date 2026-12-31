@@ -4,5 +4,5 @@ After=mariadb.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/ardora backup daily
+ExecStart=/usr/local/sbin/ardora backup auto
 Nice=15

@@ -1,8 +1,8 @@
 [Unit]
-Description=Ardora backup every day, after the game's own save
+Description=Ardora backup every hour; the one of 06:30 comes after the game's own save and restart
 
 [Timer]
-OnCalendar=*-*-* 06:30:00 UTC
+OnCalendar=*-*-* *:30:00 UTC
 Persistent=true
 
 [Install]

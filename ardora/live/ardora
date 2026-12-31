@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 022
 root=/srv/ardora backups=/var/backups/ardora
+recent=6 days=14 # how many of the hourly backups stay: the newest ones, and the last one of each day
 copy_key=/var/lib/ardora-copy/.ssh/authorized_keys # the other computer that may fetch backups
 report_to=/etc/ardora/report-to
 map_url=https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm
@@ -21,7 +22,7 @@ usage: sudo ardora <command>
   signup on | off                                  may friends make their own account on the website
   new-bots <list> <output>                         accounts for the bots, see their guide
   bot-passwords <output> <account> [...]           new passwords for bots that came along, written only to that file
-  backup                                           a backup now
+  backup                                           a backup now. It is put back as a test, too
   backups                                          the backups that are there
   newest-backup                                    writes the newest one out, to keep it on another computer; refuses one that is too old
   problems                                         says what is wrong, and nothing if all is well (shown when you log in)
@@ -32,11 +33,22 @@ usage: sudo ardora <command>
   move-in <folder>                                 everything from the trial server, made there with "ardora/server.sh move-out". All passwords become new
   backup-login <public key> | off                  adds a login for another computer that can only fetch the newest backup
   contents                                         every table with its rows and a checksum, to compare two machines
-  update <version> <sha256>                        download, check and start a new version; goes back by itself if it does not start
-  go-back                                          return to the version before the last update
+  update <version> <sha256> [<file> <sha256>]      download, check and start a new version; goes back by itself if it does not start.
+                                                   The file is a new Discover list. Without one, the list you have comes along
+  go-back                                          return to the version before the last update, with its Discover list
 U
 }
+echo() { builtin echo "$@" 2>/dev/null || true; } # a lost connection must not end anything half way. Into a file: builtin echo
 stop() { echo "STOPPED: $*" >&2; exit 1; }
+work='' wake='' # a folder to throw away at the end; and "yes" while the game is stopped although nothing was changed yet
+at_the_end() {
+  local code=$?; set +e; trap '' HUP INT TERM PIPE; [ -z "$work" ] || rm -rf "$work"
+  [ -z "$wake" ] || { echo "starting the game again" >&2; start_game >&2; start_signup >&2; }
+  exit $code
+}
+trap at_the_end EXIT # a second signal must not disturb the end
+trap 'trap "" HUP INT TERM PIPE; exit 129' HUP; trap 'trap "" HUP INT TERM PIPE; exit 130' INT; trap 'trap "" HUP INT TERM PIPE; exit 143' TERM
+no_return() { wake=''; trap '' HUP INT TERM PIPE; } # from here on it goes on to its end, whatever happens to the connection
 [ "$(id -u)" = 0 ] || stop "use sudo"
 api() { curl -s -m 5 "http://127.0.0.1:7180$1"; }
 port_open() { bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null; }
@@ -59,17 +71,39 @@ signup_state() {
 }
 # Always last: an account made earlier would be lost if the update went back. And the game must run without it.
 start_signup() { systemctl restart ardora-signup || echo "the game runs, but nobody can make an account on the website: sudo journalctl -u ardora-signup"; }
+stop_game() { case $(systemctl is-active ardora || true) in active | activating) wake=yes ;; esac; systemctl stop ardora ardora-signup; } # a game that ran starts again if it ends before no_return
+restart_api() { systemctl restart ardora-api || echo "the dashboard gets no news: sudo journalctl -u ardora-api"; } # the game does not need it
 start_game() { systemctl reset-failed ardora 2>/dev/null || true; systemctl start ardora && wait_online; }
-alone() { exec 9>/run/ardora.lock; flock -w 900 9 || stop "another backup, restore or update is still running"; }
+alone() { exec 9>/run/ardora.lock; flock -w 900 9 || stop "another backup, restore or update is still running"; rm -f $backups/*.part $backups/*.again; } # half files, from one that was cut off
 db_version() { local v; v=$(mariadb -N ardora -e "SELECT value FROM server_config WHERE config='db_version'") && [ -n "$v" ] && echo "$v"; }
 whole() { # a finished backup: the two tables that matter most, and the last line
   gzip -t "$1" 2>/dev/null && [ "$(gunzip -c "$1" | grep -aoE '^(CREATE TABLE `(accounts|players)`|-- Dump completed)' | cut -d' ' -f3 | xargs)" = '`accounts` `players` completed' ]
 }
-dump() { # the file's name is in $saved. Never inside $( ): there, a failure would go unseen
+saying() { gunzip -c "$1" | grep -av '^-- '; } # without the lines that hold the time and the name of the database
+prove() { # puts a backup into ardora_try: what comes out of there must be the same, line by line
+  local same=yes; try_out "$1"
+  mariadb-dump --single-transaction --routines --triggers ardora_try | gzip >"$1.again" || same=no
+  cmp -s <(saying "$1") <(saying "$1.again") || same=no
+  rm -f "$1.again"; mariadb -e "DROP DATABASE ardora_try"; [ $same = yes ]
+}
+dump() { # the file's name is in $saved. Never inside $( ): there, a failure would go unseen. With "proven" set, it counts only when it could be put back
   umask 077; saved=$backups/$1-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
-  mariadb-dump --single-transaction --routines --triggers "${2:-ardora}" | gzip >"$saved.part" || stop "the backup failed. Nothing was changed"
-  whole "$saved.part" || stop "the backup is not complete. Nothing was changed"
-  mv "$saved.part" "$saved"; umask 022
+  mariadb-dump --single-transaction --routines --triggers "${2:-ardora}" | gzip >"$saved.part" || { rm -f "$saved.part"; stop "the backup failed. Nothing was changed"; }
+  whole "$saved.part" || { rm -f "$saved.part"; stop "the backup is not complete. Nothing was changed"; }
+  if [ -n "${proven:-}" ] && ! (prove "$saved.part"); then
+    rm -f $backups/unproven-*; mv "$saved.part" "$backups/unproven-$(basename "$saved" .sql.gz).gz" # to be looked at; it does not count as a backup
+    stop "the backup could not be put back as a test. The ones before it are still there. Nothing else was changed"
+  fi
+  sync "$saved.part"; mv "$saved.part" "$saved"; sync $backups; umask 022 # really on the disk before anything goes on
+}
+thin() { # only what the timer made since this rule is there; the names hold the time
+  local file day seen='' n=0
+  for file in $(ls -r $backups/auto-[0-9]*T[0-9]*Z.sql.gz); do
+    gzip -t "$file" 2>/dev/null || continue # a damaged one takes nobody's place
+    n=$((n + 1)) day=${file##*/auto-}; day=${day%%T*}
+    if [[ " $seen " != *" $day "* ]]; then seen+=" $day"; [ "$(wc -w <<<"$seen")" -gt $days ] || continue; fi
+    [ $n -le $recent ] || rm -- "$file"
+  done
 }
 newest_backup() { ls -t $backups/*.sql.gz 2>/dev/null | head -1 || true; }
 hours() { echo $(( ($(date +%s) - $(stat -c %Y "$1")) / 3600 )); } # since a file was written
@@ -103,6 +137,20 @@ unpack() { # a release from an unpacked package, with the map
   chmod -R u=rwX,go=rX "$root/releases/.new"; mv "$root/releases/.new" "$root/releases/$version"
   echo "version $version is in $root/releases"
 }
+discover=data-otservbr-global/scripts/ardora/discovery # the owner's own list of places and quests. It is in no package and in no public place
+read_discover() { # checks the file with a new list and unpacks it in $work, before anything is touched
+  [[ $2 =~ ^[0-9a-f]{64}$ ]] || stop "the Discover file needs its sha256 behind it. Nothing was changed"
+  mkdir "$work/list"; cp -- "$1" "$work/list.tar.gz" || stop "the Discover file cannot be read. Nothing was changed"
+  echo "$2  $work/list.tar.gz" | sha256sum -c --quiet || stop "the Discover file is not the expected one. Nothing was changed"
+  tar -xzf "$work/list.tar.gz" -C "$work/list" --no-same-owner --strip-components=1 || stop "the Discover file cannot be unpacked. Nothing was changed"
+  [ "$(find "$work/list" -mindepth 1 -printf '%y %P\n' | sort | xargs)" = "f data.inc f main.lua" ] || stop "the Discover file must hold main.lua and data.inc, nothing else. Nothing was changed"
+}
+add_discover() { # to the new version: the new list, or else the one that is in use
+  local from=$work/list to=$root/releases/$version/$discover what="the new list"
+  [ -d "$from" ] || { from=$root/current/$discover what="the list you have comes along"; [ -d "$from" ] || return 0; }
+  rm -rf "$to"; install -d -m 750 -g tibia "$to" && install -m 640 -g tibia "$from/main.lua" "$from/data.inc" "$to/" || stop "the Discover list could not be put in its place. Nothing was changed"
+  echo "Discover: $what"
+}
 switch() { ln -sfn "releases/$1" $root/current.next && mv -Tf $root/current.next $root/current; }
 units() {
   install -m 644 $root/current/ardora/live/*.service $root/current/ardora/live/*.timer /etc/systemd/system/ || return 1
@@ -114,7 +162,7 @@ try_out() { # a backup, in the database ardora_try that nothing else uses
   gunzip -c "$1" | mariadb ardora_try && mariadb ardora_try -e "SELECT COUNT(*) FROM players, server_config" >/dev/null || { mariadb -e "DROP DATABASE ardora_try"; stop "$1 cannot be read back. Nothing was changed"; }
 }
 put_back() { # tries the backup in a database of its own first; the caller has saved the current one
-  try_out "$1"
+  try_out "$1"; no_return
   mariadb -e "DROP DATABASE ardora_try; DROP DATABASE IF EXISTS ardora" && mariadb <$root/current/ardora/live/database.sql && gunzip -c "$1" | mariadb ardora || stop "putting the backup back failed half way. The state from before is in $saved: sudo ardora restore $saved"
   # From now on the newest backup is this world again, not the one that was just replaced
   (umask 077; cp "$1" "$backups/restored-$(date -u +%Y%m%dT%H%M%SZ).sql.gz") || echo "make a backup soon: sudo ardora backup"
@@ -153,16 +201,17 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
   signup)
     case ${1:-} in on) open=yes ;; off) open=no ;; *) stop "say on or off" ;; esac
     [ -e /etc/ardora/signup.conf ] || install -m 644 $root/current/ardora/live/signup.conf /etc/ardora/signup.conf
-    grep -qE '^\s*open\s*=' /etc/ardora/signup.conf || echo "open = no" >>/etc/ardora/signup.conf
+    grep -qE '^\s*open\s*=' /etc/ardora/signup.conf || builtin echo "open = no" >>/etc/ardora/signup.conf
     sed -i -E "s/^\s*open\s*=.*/open = $open/" /etc/ardora/signup.conf; signup_state ;;
   new-account | new-character | new-password | lock) people "$cmd" "$@" ;;
   new-bots) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$2"; fi ;;
   bot-passwords) people "$cmd" "$@"; if id otbots >/dev/null 2>&1; then chown otbots: "$1"; fi ;;
   backup)
+    [[ ${1:-manual} =~ ^[a-z][a-z-]*$ && ${1:-} != auto-* && ${1:-} != unproven* ]] || stop "a name for a backup has only small letters and -, and does not begin with auto- or unproven"
     alone
     if [ "${1:-}" = first ]; then for file in $backups/*.sql.gz; do ! whole "$file" || { echo "there is a complete backup already: $file"; exit 0; }; done; fi
-    dump "${1:-manual}"; echo "$saved"
-    find $backups -name 'daily-*.sql.gz' -mtime +14 -delete; rm -f $backups/*.part ;;
+    proven=yes; dump "${1:-manual}"; echo "$saved"; echo "put back as a test: the same, line by line"
+    [ "${1:-}" != auto ] || thin ;;
   backups) ls -lht $backups ;;
   newest-backup)
     newest=$(newest_backup); [ -n "$newest" ] || stop "there is no backup"
@@ -196,11 +245,11 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
         openssl x509 -in "$cert" -noout -checkend $((14 * 86400)) >/dev/null 2>&1 || echo "ARDORA: a certificate expires within 14 days or cannot be read"
       done
     fi
-    ! systemctl is-failed -q ardora-backup || echo "ARDORA: the last daily backup FAILED: sudo journalctl -u ardora-backup"
+    ! systemctl is-failed -q ardora-backup || echo "ARDORA: the last backup FAILED: sudo journalctl -u ardora-backup"
     newest=$(newest_backup)
     if [ -z "$newest" ]; then echo "ARDORA: there is NO BACKUP: sudo ardora backup"
     elif ! whole "$newest"; then echo "ARDORA: the newest backup is DAMAGED: sudo ardora backup"
-    elif [ "$(hours "$newest")" -ge 26 ]; then echo "ARDORA: the newest backup is $(hours "$newest") hours old: sudo ardora backup"; fi
+    elif [ "$(hours "$newest")" -ge 3 ]; then echo "ARDORA: the newest backup is $(hours "$newest") hours old: sudo ardora backup"; fi
     if [ -e $copy_key ]; then # from the day it was let in, or from its last visit
       last=$copy_key; [ ! -e $backups/last-copy ] || last=$backups/last-copy
       [ "$(hours $last)" -lt 48 ] || echo "ARDORA: no other computer has fetched a backup for $(hours $last) hours"
@@ -219,15 +268,15 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     file=${1:?which backup? See: sudo ardora backups}; [ -e "$file" ] || file=$backups/$file # the name alone is enough
     file=$(realpath -e -- "$file"); whole "$file" || stop "$file is not a complete backup. Nothing was changed"
     alone; tables=$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ardora' AND table_name IN ('accounts','players')") || stop "the database does not answer. Nothing was changed"
-    systemctl stop ardora ardora-signup
+    stop_game
     if [ "$tables" = 2 ]; then
       dump before-restore; echo "saved the current state: $saved"
     else # a restore that failed half way, or lost tables: keep what is left, but it must not stop this one
       saved=$file left=$backups/damaged-$(date -u +%Y%m%dT%H%M%SZ).gz
       (umask 077; mariadb-dump --force ardora 2>/dev/null | gzip >"$left") || true; echo "the database here is damaged. What is left of it: $left"
     fi
-    put_back "$file"; systemctl restart ardora-api
-    [ ! -e $root/before-update ] || echo "restored=$(basename "$file")" >>$root/before-update # go-back must know
+    put_back "$file"; restart_api
+    [ ! -e $root/before-update ] || builtin echo "restored=$(basename "$file")" >>$root/before-update || echo "$root/before-update could not be written: no go-back before the next update, please" # it must know
     if [ "${2:-}" = stopped ]; then [ -n "${moving:-}" ] || echo "the backup is back, the game is still stopped: sudo ardora start"; else start_game; start_signup; fi ;;
   move-in)
     folder=$(realpath -e -- "${1:?folder}"); for file in move.sql.gz move.txt history.sqlite; do [ -s "$folder/$file" ] || stop "$folder does not hold $file"; done
@@ -252,10 +301,11 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
       exit 1
     fi
     database=ardora_try people lock-all; dump moved ardora_try; clean=$saved; mariadb -e "DROP DATABASE ardora_try"; exec 9>&-
+    no_return # from here on to the end; if the next line fails, it starts the game of before again by itself
     moving=yes bash "$0" restore "$clean" stopped; rm -f $root/before-update; systemctl stop ardora-api # go-back must not offer the world from before
     if python3 -I $root/current/ardora/scripts/history.py put "$folder/history.sqlite" /var/lib/ardora-api/api.sqlite /var/lib/ardora/events; then chown -R ardora_api: /var/lib/ardora-api
     else echo "Only the dashboard's history did not come along. Everything in the game did."; fi
-    systemctl start ardora-api; start_game; start_signup
+    restart_api; start_game; start_signup
     echo "the same: all $(grep -vc '^trigger:' "$now") tables, line by line. A backup of it: $clean"
     echo "The game runs. No old password works any more. Now yours: sudo ardora new-password owner" ;;
   backup-login)
@@ -266,10 +316,10 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     [ "$(getent passwd ardora_copy | cut -d: -f6)" = $home ] || stop "this machine already has another user with the name ardora_copy. Nothing was changed"
     usermod -p '*' ardora_copy # no password at all, only the key
     install -d -m 755 $home $home/.ssh # belongs to root: the login cannot change its own rights
-    echo "ardora_copy ALL=(root) NOPASSWD: /usr/local/sbin/ardora newest-backup" >$rule.new; chmod 440 $rule.new; visudo -cqf $rule.new || stop "sudo does not accept the rule"
+    builtin echo "ardora_copy ALL=(root) NOPASSWD: /usr/local/sbin/ardora newest-backup" >$rule.new; chmod 440 $rule.new; visudo -cqf $rule.new || stop "sudo does not accept the rule"
     mv $rule.new $rule; 
     # A second computer is added; "off" takes away all
-    grep -qsF " $key" $copy_key || { rm -f $backups/last-copy; echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >>$copy_key; }
+    grep -qsF " $key" $copy_key || { rm -f $backups/last-copy; builtin echo "restrict,command=\"sudo /usr/local/sbin/ardora newest-backup\" $key" >>$copy_key; }
     echo "the computer with this key can fetch the newest backup as ardora_copy, and do nothing else" ;;
   contents) bash $root/current/ardora/scripts/contents.sh mariadb ardora ;;
   unpack) unpack "$1" ;;
@@ -282,24 +332,27 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     systemctl daemon-reload
     systemctl enable -q apt-daily.timer apt-daily-upgrade.timer
     systemctl restart apt-daily.timer apt-daily-upgrade.timer # forget the random times already picked
-    systemctl enable -q --now ardora-backup.timer ardora-report.timer ;;
+    systemctl enable -q ardora-backup.timer ardora-report.timer
+    systemctl restart ardora-backup.timer ardora-report.timer ;; # the times may be others now
   update)
     version=${1:?version} sha=${2:?sha256 of the package}
     [[ $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || stop "a version looks like 2026.12.25-1"
     [ "$(cut -d' ' -f1 $root/current/version.txt)" != "$version" ] || stop "version $version is already running"
     python3 -I -c 'import argon2' 2>/dev/null || stop "python3-argon2 is missing. Install it: sudo apt-get install python3-argon2. Then update again. Nothing was changed"
-    work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+    work=$(mktemp -d)
+    [ $# -lt 3 ] || read_discover "$3" "${4:-}"
     curl -fL --retry 3 -sS -o "$work/package.tar.gz" "${ARDORA_PACKAGES:-$packages}/live-$version/ardora-$version-$(uname -m).tar.gz"
     echo "$sha  $work/package.tar.gz" | sha256sum -c --quiet || stop "the package is not the expected file. Nothing was changed"
     tar -xzf "$work/package.tar.gz" -C "$work" --no-same-owner; unpack "$work/ardora-$version"
-    alone; pace "$version" check
+    alone; pace "$version" check; add_discover
     old=$(basename "$(readlink $root/current)"); db=$(db_version) || stop "the database does not answer. Nothing was changed"
-    systemctl stop ardora ardora-signup; dump before-update; file=$saved; echo "backup: $file"
-    rm -f /etc/ardora/pace.lua.before-update; printf 'old=%s\nfile=%s\ndb=%s\n' "$old" "$file" "$db" >$root/before-update
-    if pace "$version" && switch "$version" && units && systemctl restart ardora-api && start_game; then
-      start_signup; echo "version $version is running. If something is wrong: sudo ardora go-back"
+    stop_game; proven=yes; dump before-update; file=$saved; echo "backup: $file"
+    rm -f /etc/ardora/pace.lua.before-update; printf 'old=%s\nfile=%s\ndb=%s\n' "$old" "$file" "$db" >$root/before-update; since=$(date +%s); no_return
+    if pace "$version" && switch "$version" && units && restart_api && start_game; then
+      start_signup; journalctl -u ardora --since "@$since" -o cat --no-pager | grep -aF '[Discover]' | tail -3 || true # it only speaks when it is switched off by a fault
+      echo "version $version is running. If something is wrong: sudo ardora go-back"
     else # nobody has played in it: take everything back, also the database, which the new version may have changed
-      echo "it does not start, going back to $old"; exec 9>&-; bash "$root/releases/$version/ardora/live/ardora" go-back --lose-new-data; exit 1
+      echo "it does not start, going back to $old"; exec 9>&-; update_failed=yes bash "$root/releases/$version/ardora/live/ardora" go-back --lose-new-data; exit 1
     fi
     # keep the running version and the one before
     find $root/releases -mindepth 1 -maxdepth 1 ! -name "$version" ! -name "$old" -exec rm -rf {} + ;;
@@ -314,9 +367,15 @@ print("players in the game ", h["players_online"]); print("memory of the game  "
     elif [ "$now" != "$db" ]; then
       stop "the update also changed the database. Going back puts back $older, and loses what was played since. If you want that: sudo ardora go-back --lose-new-data"
     fi
-    systemctl stop ardora ardora-signup; dump before-go-back; echo "saved the current state: $saved"
-    [ "${1:-}" != --lose-new-data ] || put_back "$file"
-    [ ! -e /etc/ardora/pace.lua.before-update ] || cp /etc/ardora/pace.lua.before-update /etc/ardora/pace.lua
-    switch "$old"; units; systemctl restart ardora-api; start_game; start_signup; rm -f $root/before-update; echo "version $old is running" ;;
+    stop_game
+    if [ -n "${update_failed:-}" ]; then # a full disk, for example, must not keep the broken version here. Nobody has played in it
+      wake=''; (dump before-go-back; echo "saved the current state: $saved") || echo "going on without it: the backup from before the update is there"
+    else dump before-go-back; echo "saved the current state: $saved"; fi
+    if [ "${1:-}" != --lose-new-data ]; then :
+    elif [ -n "${update_failed:-}" ] && [ "$now" = "$db" ] && ! (try_out "$file"); then echo "ATTENTION: the backup cannot be put back now (is the disk full?). The old version goes on with the database as it is. Nobody has played in the new one"
+    else put_back "$file"; fi
+    no_return
+    [ ! -e /etc/ardora/pace.lua.before-update ] || cp /etc/ardora/pace.lua.before-update /etc/ardora/pace.lua || echo "/etc/ardora/pace.lua is still the one of the newer version"
+    switch "$old"; units || echo "the services are still those of the newer version"; restart_api; start_game; start_signup; rm -f $root/before-update; echo "version $old is running" ;;
   *) usage; exit 2 ;;
 esac

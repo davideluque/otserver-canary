@@ -135,9 +135,11 @@ check("2 Counterspell", function()
 	meet("chondur")
 	say("counterspell", "yes", "yes")
 	assert(values[isles.TheCounterspell] == 1, "cannot resume at zero")
-	items[4330] = 2
-	say("counterspell", "yes", "yes")
-	assert(values[isles.TheCounterspell] == 2 and items[4330] == 1, "a second yes takes a second chicken")
+	for step, corpse in ipairs({ 4330, 3994, 4095 }) do -- chicken, rat, black sheep
+		items[corpse] = 2
+		say("counterspell", "yes", "yes")
+		assert(values[isles.TheCounterspell] == step + 1 and items[corpse] == 1, "a second yes takes a second corpse")
+	end
 	values[isles.TheCounterspell], items[4330] = 4, 1
 	say("counterspell", "yes", "yes")
 	assert(values[isles.TheCounterspell] == 4 and items[4330] == 1)
@@ -528,7 +530,7 @@ check("18 Collector", function()
 	assert(not rare.onUse(player, crystal, nil, nil, Position(1, 2, 3)))
 	assert(rare.onUse(player, crystal, nil, nil, well), "replacement crystal rejected")
 	assert(position == Position(32017, 31730, 8) and values[sea.Questline] == 8 and values[sea.Mission3] == 2)
-	sample.onUse(player, device, nil, { itemid = 9695 })
+	assert(sample.onUse(player, device, nil, { itemid = 9695 }), "the used collector looks refused")
 	sample.onUse(player, device, nil, { itemid = 9695 })
 	assert(not rare.onUse(player, crystal, nil, nil, well))
 	assert(values[sea.Questline] == 9 and samples == 1 and crystals == 1)

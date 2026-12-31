@@ -68,7 +68,9 @@ local answer = ask(character(8, SKULL_BLACK, 5, many))
 assert(#answer <= 3500, "never more than one message holds")
 equal(100, select(2, answer:gsub(";", ";")), "at most 100 kills")
 text = type(character(9, SKULL_BLACK, 5, many))
-assert(#text < 2000 and text:find("and 80 more", 1, true), text)
+assert(#text < 2000 and text:find("and 280 more", 1, true), text)
+assert(type(character(11, SKULL_RED, 0, {})):find("Your red skull lasts until your fight is over.", 1, true), dialog)
+assert(type(character(12, 0, 0, { { 2, DAY } })):find("Last 24 hours: 1 of 3, the next one runs out in 0 h 1 min", 1, true), dialog)
 
 local curious = character(10, 0, 0, {})
 for _ = 1, 20 do equal("kills 0 0 0 3 0 5 0 10 1 3", ask(curious), "20 in 10 seconds") end

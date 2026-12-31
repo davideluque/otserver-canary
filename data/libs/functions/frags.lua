@@ -5,7 +5,7 @@ local SPANS = {
 	{ name = "7 days", seconds = 7 * DAY, limit = configKeys.WEEK_KILLS_TO_RED },
 	{ name = "30 days", seconds = 30 * DAY, limit = configKeys.MONTH_KILLS_TO_RED },
 }
-local names = {} -- they don't change, and each one costs a query
+local names = {} -- until the next restart, because each one costs a query
 
 local function nameOf(guid)
 	names[guid] = names[guid] or getPlayerNameById(guid) or nil
@@ -28,7 +28,7 @@ function Player.getFrags(self)
 			if ago <= span.seconds then
 				local mine = frags.spans[index]
 				mine.count = mine.count + 1
-				mine.next = math.min(mine.next or span.seconds, span.seconds - ago)
+				mine.next = math.min(mine.next or math.huge, span.seconds - ago + 1)
 			end
 		end
 		if ago <= 30 * DAY then

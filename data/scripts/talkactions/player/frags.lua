@@ -22,14 +22,15 @@ function frags.onSay(player, words, param)
 	local red, black = configManager.getNumber(configKeys.RED_SKULL_DURATION), configManager.getNumber(configKeys.BLACK_SKULL_DURATION)
 	lines[#lines + 1] = string.format("\nReaching one of these brings a red skull for %d %s, twice as many a black skull for %d %s.", red, red == 1 and "day" or "days", black, black == 1 and "day" or "days")
 	if mine.skull == SKULL_RED or mine.skull == SKULL_BLACK then
-		lines[#lines + 1] = string.format("Your %s skull lasts another %s.", mine.skull == SKULL_RED and "red" or "black", duration(mine.seconds))
+		local left = mine.seconds > 0 and "another " .. duration(mine.seconds) or "until your fight is over"
+		lines[#lines + 1] = string.format("Your %s skull lasts %s.", mine.skull == SKULL_RED and "red" or "black", left)
 	end
 	if #mine.kills > 0 then
 		lines[#lines + 1] = ""
 	end
 	for index, kill in ipairs(mine.kills) do
 		if index > SHOWN then
-			lines[#lines + 1] = string.format("and %d more", #mine.kills - SHOWN)
+			lines[#lines + 1] = string.format("and %d more", mine.spans[3].count - SHOWN)
 			break
 		end
 		lines[#lines + 1] = string.format("%s, %s ago", kill.name, duration(kill.ago))

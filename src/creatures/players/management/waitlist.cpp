@@ -85,7 +85,7 @@ bool WaitingList::clientLogin(const std::shared_ptr<Player> &player) const {
 	const std::size_t slot = it->second.second;
 	if ((g_game().getPlayersOnline() + slot) <= maxPlayers) {
 		// should be able to login now
-		info->waitList.erase(it->second.first);
+		(it->second.first->priority ? info->priorityWaitList : info->waitList).erase(it->second.first);
 		info->playerReferences.erase(it);
 		return true;
 	}
@@ -96,7 +96,7 @@ void WaitingList::addPlayerToList(const std::shared_ptr<Player> &player) const {
 	auto it = info->playerReferences.find(player->getGUID());
 	if (it != info->playerReferences.end()) {
 		std::size_t slot;
-		if (player->isPremium()) {
+		if (it->second.first->priority) {
 			slot = std::distance(info->priorityWaitList.begin(), it->second.first) + 1;
 		} else {
 			slot = info->priorityWaitList.size() + std::distance(info->waitList.begin(), it->second.first) + 1;
@@ -106,12 +106,12 @@ void WaitingList::addPlayerToList(const std::shared_ptr<Player> &player) const {
 	} else {
 		std::size_t slot = info->priorityWaitList.size();
 		if (player->isPremium()) {
-			info->priorityWaitList.emplace_back(OTSYS_TIME() + (getTimeout(slot + 1) * 1000), player->getGUID());
+			info->priorityWaitList.emplace_back(OTSYS_TIME() + (getTimeout(slot + 1) * 1000), player->getGUID(), true);
 			auto insertedIt = std::prev(info->priorityWaitList.end());
 			info->playerReferences[player->getGUID()] = { insertedIt, slot + 1 };
 		} else {
 			slot += info->waitList.size();
-			info->waitList.emplace_back(OTSYS_TIME() + (getTimeout(slot + 1) * 1000), player->getGUID());
+			info->waitList.emplace_back(OTSYS_TIME() + (getTimeout(slot + 1) * 1000), player->getGUID(), false);
 			auto insertedIt = std::prev(info->waitList.end());
 			info->playerReferences[player->getGUID()] = { insertedIt, slot + 1 };
 		}
@@ -125,7 +125,7 @@ std::size_t WaitingList::getClientSlot(const std::shared_ptr<Player> &player) co
 	}
 
 	std::size_t slot;
-	if (player->isPremium()) {
+	if (it->second.first->priority) {
 		slot = std::distance(info->priorityWaitList.begin(), it->second.first) + 1;
 	} else {
 		slot = info->priorityWaitList.size() + std::distance(info->waitList.begin(), it->second.first) + 1;

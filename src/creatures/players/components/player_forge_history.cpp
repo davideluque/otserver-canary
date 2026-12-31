@@ -84,11 +84,10 @@ bool PlayerForgeHistory::save() {
 			g_logger().error("Failed to delete forge history entries for player with ID: {}", playerGUID);
 			return false;
 		}
-
-		m_removedHistoryIds.clear();
 	}
 
 	DBInsert insertQuery("INSERT INTO `forge_history` (`player_id`, `action_type`, `description`, `done_at`, `is_success`) VALUES ");
+	insertQuery.upsert({ "done_at" }); // Ardora: when only the answer to a commit was lost, the same lines come again
 
 	for (const auto &history : m_modifiedHistory) {
 		auto row = fmt::format("{}, {}, {}, {}, {}", playerGUID, static_cast<int>(history.actionType), g_database().escapeString(history.description), history.createdAt, history.success ? 1 : 0);
@@ -106,8 +105,11 @@ bool PlayerForgeHistory::save() {
 		return false;
 	}
 
-	m_modifiedHistory.clear();
-
 	benchmark.log("PlayerForgeHistory::save completed");
 	return true;
+}
+
+void PlayerForgeHistory::saved() {
+	m_removedHistoryIds.clear();
+	m_modifiedHistory.clear();
 }

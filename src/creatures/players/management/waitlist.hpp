@@ -14,11 +14,12 @@ class Player;
 struct WaitListInfo;
 
 struct Wait {
-	constexpr Wait(std::size_t initTimeout, uint32_t initPlayerGUID) :
-		timeout(initTimeout), playerGUID(initPlayerGUID) { }
+	constexpr Wait(std::size_t initTimeout, uint32_t initPlayerGUID, bool initPriority) :
+		timeout(initTimeout), playerGUID(initPlayerGUID), priority(initPriority) { }
 
 	std::size_t timeout;
 	uint32_t playerGUID;
+	bool priority; // Ardora: which list it is in; premium can begin or end while the player waits
 };
 
 using WaitList = std::list<Wait>;

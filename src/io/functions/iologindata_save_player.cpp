@@ -854,8 +854,7 @@ bool IOLoginDataSave::savePlayerStorage(const std::shared_ptr<Player> &player) {
 		return false;
 	}
 
-	storage.clearDirty();
-	return true;
+	return true; // Ardora: IOLoginData::savePlayer forgets the changes once they are in the database
 }
 
 void IOLoginDataSave::savePlayerSystems(const std::shared_ptr<Player> &player) {

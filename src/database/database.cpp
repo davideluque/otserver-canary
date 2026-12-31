@@ -185,6 +185,8 @@ bool Database::beginTransaction() {
 	if (!executeQuery("BEGIN")) {
 		return false;
 	}
+	transactionOpen = true;
+	transactionBroken = false;
 	lock.release(); // commit() and rollback() unlock it
 	return true;
 }
@@ -193,6 +195,12 @@ bool Database::rollback() {
 	if (!handle) {
 		g_logger().error("Database not initialized!");
 		return false;
+	}
+
+	transactionOpen = false;
+	if (std::exchange(transactionBroken, false)) {
+		databaseLock.unlock(); // the database has undone it already
+		return true;
 	}
 
 	if (mysql_rollback(handle) != 0) {
@@ -210,6 +218,13 @@ bool Database::commit() {
 		g_logger().error("Database not initialized!");
 		return false;
 	}
+
+	transactionOpen = false;
+	if (std::exchange(transactionBroken, false)) {
+		databaseLock.unlock();
+		return false;
+	}
+
 	if (mysql_commit(handle) != 0) {
 		g_logger().error("Message: {}", mysql_error(handle));
 		databaseLock.unlock();
@@ -224,11 +239,25 @@ bool Database::isRecoverableError(unsigned int error) {
 	return error == CR_SERVER_LOST || error == CR_SERVER_GONE_ERROR || error == CR_CONN_HOST_ERROR || error == 1053 /*ER_SERVER_SHUTDOWN*/ || error == CR_CONNECTION_ERROR;
 }
 
+// Ardora: inside a transaction nothing is sent a second time. After these errors the database has undone what came before, and
+// the statement alone would then stay as half a save.
+bool Database::failedInTransaction() {
+	if (!transactionOpen) {
+		return false;
+	}
+	const auto error = mysql_errno(handle);
+	transactionBroken = isRecoverableError(error) || error == 1927 /*ER_CONNECTION_KILLED*/ || error == 1213 /*ER_LOCK_DEADLOCK*/;
+	return true;
+}
+
 bool Database::retryQuery(std::string_view query, int retries) {
+	if (transactionBroken) {
+		return false;
+	}
 	while (retries > 0 && mysql_query(handle, query.data()) != 0) {
 		g_logger().error("Query: {}", query.substr(0, 256));
 		g_logger().error("MySQL error [{}]: {}", mysql_errno(handle), mysql_error(handle));
-		if (!isRecoverableError(mysql_errno(handle))) {
+		if (failedInTransaction() || !isRecoverableError(mysql_errno(handle))) {
 			return false;
 		}
 		std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -279,11 +308,14 @@ DBResult_ptr Database::storeQuery(std::string_view query, bool &querySucceeded) 
 	measureLock.stop();
 
 	metrics::query_latency measure(query.substr(0, 50));
+	if (transactionBroken) {
+		return nullptr;
+	}
 retry:
 	if (mysql_query(handle, query.data()) != 0) {
 		g_logger().error("Query: {}", query);
 		g_logger().error("Message: {}", mysql_error(handle));
-		if (!isRecoverableError(mysql_errno(handle))) {
+		if (failedInTransaction() || !isRecoverableError(mysql_errno(handle))) {
 			return nullptr;
 		}
 		std::this_thread::sleep_for(std::chrono::seconds(1));

@@ -38,7 +38,7 @@ function gloothHorror.onStepIn(creature, item, position, fromPosition)
 		return true
 	end
 
-	if player:getStorageValue(GlobalStorage.HeroRathleton.AccessTeleport1) < 1 then
+	if player:getStorageValue(Storage.HeroRathleton.AccessTeleport1) < 1 then
 		player:teleportTo(Position(33571, 31947, 15))
 		position:sendMagicEffect(CONST_ME_TELEPORT)
 		player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)

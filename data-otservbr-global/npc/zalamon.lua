@@ -146,7 +146,7 @@ local function creatureSayCallback(npc, creature, type, message)
 			npcHandler:say({
 				"If I'm correct, zze portal in zze chamber beyond zze mechanizzm will lead you to zze great gate. It izz perfectly pozzible, however, zzat you will not be tranzzported directly into zze area. ...",
 				"You will razzer be brought to a plazze clozze by your goal. Where exzzactly, I cannot zzay. ...",
-				"Take all your courage and walk zze pazz zzrough zze portal. At leazzt TRY it - after all, I didn't make you my pupil for nozzing, Kohei. Are you prepared?",
+				"Take all your courage and walk zze pazz zzrough zze portal. At leazzt TRY it - after all, I didn't make you my pupil for nozzing, |PLAYERNAME|. Are you prepared?",
 			}, npc, creature)
 			npcHandler:setTopic(playerId, 13)
 		elseif player:getStorageValue(Storage.Quest.U8_54.ChildrenOfTheRevolution.Questline) == 20 then

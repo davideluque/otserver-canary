@@ -67,7 +67,7 @@ function lava.onStepIn(creature, item, position, fromPosition)
 	if not player then
 		return true
 	end
-	if player:getStorageValue(GlobalStorage.HeroRathleton.AccessTeleport2) < 1 then
+	if player:getStorageValue(Storage.HeroRathleton.AccessTeleport2) < 1 then
 		player:teleportTo(Position(33371, 31955, 15))
 		position:sendMagicEffect(CONST_ME_TELEPORT)
 		player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)

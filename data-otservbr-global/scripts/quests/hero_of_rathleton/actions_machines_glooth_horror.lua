@@ -12,7 +12,7 @@ function heroRathletonGlooth.onUse(player, item, fromPosition, target, toPositio
 		return false
 	end
 
-	if Game.getStorageValue(GlobalStorage.HeroRathleton.DeepTerrorRunning) >= 1 then
+	if Game.getStorageValue(GlobalStorage.HeroRathleton.HorrorRunning) >= 1 then
 		player:say("Impossible to turn on this machine for now!", TALKTYPE_MONSTER_SAY, false, nil, toPosition)
 		return true
 	end

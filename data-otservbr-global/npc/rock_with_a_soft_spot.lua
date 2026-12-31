@@ -1,4 +1,4 @@
-local internalNpcName = "Rock in a Hard Place"
+local internalNpcName = "Rock With A Soft Spot"
 local npcType = Game.createNpcType("Rock With A Soft Spot")
 local npcConfig = {}
 

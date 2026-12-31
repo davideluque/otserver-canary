@@ -123,10 +123,11 @@ local function creatureSayCallback(npc, creature, type, message)
 	elseif MsgContains(message, "scarab cheese") then
 		if player:getStorageValue(Storage.Quest.U8_1.TheTravellingTrader.Mission03) == 1 then
 			npcHandler:say("Let me cover my nose before I get this for you... Would you REALLY like to buy scarab cheese for 100 gold?", npc, creature)
+			npcHandler:setTopic(playerId, 4)
 		elseif player:getStorageValue(Storage.Quest.U8_1.TheTravellingTrader.Mission03) == 2 then
 			npcHandler:say("Oh the last cheese molded? Would you like to buy another one for 100 gold?", npc, creature)
+			npcHandler:setTopic(playerId, 4)
 		end
-		npcHandler:setTopic(playerId, 4)
 	elseif MsgContains(message, "yes") then
 		if npcHandler:getTopic(playerId) == 1 then
 			npcHandler:say({

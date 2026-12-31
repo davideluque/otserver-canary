@@ -20,9 +20,9 @@ function sacrificeSkulls.onStepIn(creature, item, position, fromPosition)
 		end
 	end
 
-	if player:getStorageValue(FirstParadoxAcess) < 1 then
-		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "One of the toxic salt seas in Krailos carries fresh and clean water again. The ogres' water supply is ensured for now")
-		player:setStorageValue(FirstParadoxAcess, 1)
+	if player:getStorageValue(Storage.Quest.U7_24.TheParadoxTower.FirstParadoxAcess) < 1 then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The four skulls open the way to the Paradox Tower.")
+		player:setStorageValue(Storage.Quest.U7_24.TheParadoxTower.FirstParadoxAcess, 1)
 	end
 
 	for i = 1, #positions do

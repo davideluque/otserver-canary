@@ -2,13 +2,16 @@
 local rareCrystal = Action()
 
 function rareCrystal.onUse(player, item, fromPosition, target, toPosition, isHotkey)
-	if player:getStorageValue(Storage.Quest.U8_54.SeaOfLight.Questline) ~= 7 then
+	local progress = player:getStorageValue(Storage.Quest.U8_54.SeaOfLight.Questline)
+	if progress ~= 7 and progress ~= 8 then
 		return false
 	end
 
 	if toPosition == Position(32011, 31709, 7) then
-		player:setStorageValue(Storage.Quest.U8_54.SeaOfLight.Questline, player:getStorageValue(Storage.Quest.U8_54.SeaOfLight.Questline) + 1)
-		player:setStorageValue(Storage.Quest.U8_54.SeaOfLight.Mission3, player:getStorageValue(Storage.Quest.U8_54.SeaOfLight.Mission3) + 1)
+		if progress == 7 then
+			player:setStorageValue(Storage.Quest.U8_54.SeaOfLight.Questline, 8)
+			player:setStorageValue(Storage.Quest.U8_54.SeaOfLight.Mission3, 2)
+		end
 		player:teleportTo({ x = 32017, y = 31730, z = 8 })
 		player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 		item:remove()

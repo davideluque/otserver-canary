@@ -35,6 +35,8 @@ npcConfig.voices = {
 	{ text = "By the way, if you want to look at old hints again, find the 'Help' button near your inventory and select 'Tutorial Hints'." },
 }
 
+local storeTalkCid = {}
+
 -- Npc shop
 npcConfig.shop = {
 	{ itemName = "ham", clientId = 3582, sell = 2, count = 1 },
@@ -46,6 +48,10 @@ npcType.onBuyItem = function(npc, player, itemId, subType, amount, ignore, inBac
 end
 -- On sell npc shop message
 npcType.onSellItem = function(npc, player, itemId, subtype, amount, ignore, name, totalCost)
+	if amount > 0 and (itemId == 3577 or itemId == 3582) and player:getStorageValue(Storage.Quest.U8_2.TheBeginningQuest.CarlosNpcGreetStorage) == 6 then
+		player:setStorageValue(Storage.Quest.U8_2.TheBeginningQuest.CarlosNpcGreetStorage, 7)
+		storeTalkCid[player:getId()] = 7
+	end
 	player:sendTextMessage(MESSAGE_TRADE, string.format("Sold %ix %s for %i gold.", amount, name, totalCost))
 end
 -- On check npc shop message (look item)
@@ -77,8 +83,6 @@ end
 npcType.onCloseChannel = function(npc, creature)
 	npcHandler:onCloseChannel(npc, creature)
 end
-
-local storeTalkCid = {}
 
 local function greetCallback(npc, creature)
 	local player = Player(creature)
@@ -213,9 +217,7 @@ local function creatureSayCallback(npc, creature, type, message)
 			}, npc, creature)
 			player:setStorageValue(Storage.Quest.U8_2.TheBeginningQuest.CarlosQuestLog, 7)
 			player:setStorageValue(Storage.Quest.U8_2.TheBeginningQuest.CarlosNpcGreetStorage, 8)
-			addEvent(function()
-				releasePlayer(npc, creature)
-			end, 5000)
+			storeTalkCid[playerId] = nil
 		end
 	end
 	return true

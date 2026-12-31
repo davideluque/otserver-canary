@@ -6,15 +6,20 @@ function destroyPies.onStepIn(creature, item, position, fromPosition)
 		return true
 	end
 
-	if player:getStorageValue(Storage.Quest.U8_1.WhatAFoolishQuest.PieBoxTimer) > os.time() then
-		player:getStorageValue(Storage.Quest.U8_1.WhatAFoolishQuest.PieBoxTimer, 1)
-	end
-
-	local pieBox = player:getItemById(7484, true)
+	local pieBox = player:getItemById(119, true)
 	if not pieBox then
 		return true
 	end
 
+	if pieBox:getSize() > 0 then
+		player:teleportTo(fromPosition, true)
+		player:sendCancelMessage("Empty the pie box first.")
+		return true
+	end
+
+	if player:getStorageValue(Storage.Quest.U8_1.WhatAFoolishQuest.PieBoxTimer) > os.time() then
+		player:setStorageValue(Storage.Quest.U8_1.WhatAFoolishQuest.PieBoxTimer, 1)
+	end
 	pieBox:transform(3135)
 	player:getPosition():sendMagicEffect(CONST_ME_POFF)
 	player:say("Stand still! These pies are confiscated!", TALKTYPE_MONSTER_SAY, false, player, Position(33189, 31788, 7))

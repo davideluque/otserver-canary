@@ -84,6 +84,9 @@ local function creatureSayCallback(npc, creature, type, message)
 			else
 				npcHandler:say("I fear that will not do. Sorry.", npc, creature)
 			end
+		elseif player:getStorageValue(Storage.Quest.U8_4.BloodBrothers.Mission01) == 2 then
+			npcHandler:say("Have you ever baked {garlic bread}?", npc, creature)
+			npcHandler:setTopic(playerId, 2)
 		elseif player:getStorageValue(Storage.Quest.U8_4.BloodBrothers.Mission01) == 3 then
 			npcHandler:say("Let me check - yes indeed, there's garlic in it. Now eat one, in front of my eyes. Right now! Say '{aaah}' when you've chewed it all down so that I can see you're not hiding it!", npc, creature)
 			npcHandler:setTopic(playerId, 4)

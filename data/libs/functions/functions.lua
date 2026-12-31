@@ -318,15 +318,15 @@ function iterateArea(func, from, to)
 end
 
 function resetFerumbrasAscendantHabitats()
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Corrupted, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Desert, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Dimension, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Grass, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Ice, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Mushroom, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Roshamuul, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.Venom, 0)
-	Game.setStorageValue(GlobalStorage.FerumbrasAscendant.Habitats.AllHabitats, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Corrupted, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Desert, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Dimension, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Grass, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Ice, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Mushroom, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Roshamuul, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.Venom, 0)
+	Game.setStorageValue(Storage.Quest.U10_90.FerumbrasAscension.Habitats.AllHabitats, 0)
 
 	for _, spec in pairs(Game.getSpectators(Position(33629, 32693, 12), false, false, 25, 25, 85, 85)) do
 		if spec:isPlayer() then

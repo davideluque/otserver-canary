@@ -152,11 +152,9 @@ monster.immunities = {
 
 mType.onSpawn = function(monster, spawnPosition)
 	if monster:getType():isRewardBoss() then
-		-- reset global storage state to default / ensure sqm's reset for the next team
-		Game.setStorageValue(GlobalStorage.TheDreamCourts.FacelessBane.Deaths, -1)
-		Game.setStorageValue(GlobalStorage.TheDreamCourts.FacelessBane.StepsOn, -1)
-		Game.setStorageValue(GlobalStorage.TheDreamCourts.FacelessBane.ResetSteps, 1)
-		monster:registerEvent("facelessBaneImmunity")
+		monster:setStorageValue(Storage.Quest.U12_00.TheDreamCourts.BurriedCatedral.FacelessLifes, 0)
+		Game.setStorageValue(Storage.Quest.U12_00.TheDreamCourts.BurriedCatedralGlobal.FacelessTiles, 0)
+		monster:registerEvent("facelessHealth")
 		monster:setReward(true)
 	end
 end

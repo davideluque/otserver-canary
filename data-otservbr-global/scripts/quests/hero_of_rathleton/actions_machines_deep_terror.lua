@@ -12,7 +12,7 @@ function heroRathletonDeep.onUse(player, item, fromPosition, target, toPosition,
 		return false
 	end
 
-	if Game.getStorageValue(GlobalStorage.HeroRathleton.DeepTerrorRunning) >= 1 then
+	if Game.getStorageValue(GlobalStorage.HeroRathleton.DeepRunning) >= 1 then
 		player:say("Impossible to turn on this machine for now!", TALKTYPE_MONSTER_SAY, false, nil, toPosition)
 		return true
 	end

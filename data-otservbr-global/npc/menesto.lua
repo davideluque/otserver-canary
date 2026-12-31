@@ -56,7 +56,7 @@ local function greetCallback(npc, creature)
 	local player = Player(creature)
 	local playerId = player:getId()
 
-	if player:getStorageValue(Storage.Tutorial) < 1 then
+	if player:getStorageValue(Storage.Dawnport.Tutorial) < 1 then
 		npcHandler:say({
 			"Finally, reinforcements - oh but no, you came through the crystal portal, like the others! \z
 					I am ser Menesto, I guard the portal. That beast caught me by surprise, I lost my dagger and had to retreat. ...",

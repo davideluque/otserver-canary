@@ -108,8 +108,14 @@ FocusModule = { new = function() end }
 StdModule = {}
 KeywordHandler = { new = anything }
 CALLBACK_GREET, CALLBACK_MESSAGE_DEFAULT = "greet", "talk"
+MESSAGE_GREET = "greeting"
+local greeting, reply
 NpcHandler = { new = function()
 	local handler = anything()
+	handler.setMessage = function(_, kind, text)
+		if kind == MESSAGE_GREET then greeting = text end
+	end
+	handler.say = function(_, text) reply = text end
 	handler.checkInteraction = function() return focused end
 	handler.getTopic = function() return topic end
 	handler.setTopic = function(_, _, value) topic = value end
@@ -121,6 +127,7 @@ NpcHandler = { new = function()
 end }
 
 local function meet(name)
+	greeting, reply = nil, nil
 	topic, talk, greet, shop, opened = 0, nil, nil, nil, false
 	dofile(root .. "npc/" .. name .. ".lua")
 	assert(talk, name .. " listens")
@@ -154,6 +161,173 @@ local function scripts(path)
 	Action = make
 	return found
 end
+
+new()
+meet("guide_behil")
+assert(greeting:find("|PLAYERNAME|", 1, true), "Behil greets the visitor")
+
+local kilmaresh = quest.U12_20.KilmareshQuest
+meet("moe")
+say("feathers")
+equal(nil, reply, "no feathers before the quest")
+say("ring")
+equal(nil, reply, "no ring before the quest")
+values[kilmaresh.Fourth.Moe] = 1
+say("ring")
+equal(2, values[kilmaresh.Fourth.Moe], "Moe asks for feathers")
+reply = nil
+say("ring")
+equal(nil, reply, "no ring yet")
+player.getItemById = function(_, id, count) return player:getItemCount(id) >= count end
+items[31437] = 10
+say("feathers", "feathers")
+assert(reply:find("already delivered") and items[31437] == 0)
+say("ring")
+equal(nil, items[31306], "Moe needs an hour")
+now = now + 3600
+say("ring", "ring")
+assert(reply:find("anymore") and items[31306] == 1)
+player.getItemById = nil
+
+new()
+values[kilmaresh.Eighth.Narsai] = 1
+meet("narsai")
+say("yes")
+equal(1, values[kilmaresh.Eighth.Narsai], "greeting alone did not offer a mission")
+say("mission", "yes")
+equal(2, values[kilmaresh.Eighth.Narsai], "Narsai accepts after asking")
+
+new()
+local frontier = quest.U8_54.TheNewFrontier
+values[frontier.Questline], values[frontier.Mission05[1]], values[frontier.Mission05.Angus] = 14, 1, 1
+meet("mortimer")
+say("farmine", "bluff")
+equal(1, values[frontier.Mission05[1]], "Mortimer cannot advance Farmine")
+equal(1, values[frontier.Mission05.Angus], "Angus still needs convincing")
+values[frontier.Mission05.AngusKeyword] = 1
+meet("angus")
+say("farmine", "bluff")
+equal(3, values[frontier.Mission05.Angus], "Angus gives credit in Port Hope")
+
+new()
+meet("menesto")
+say("ready")
+meet("menesto")
+equal(2, values[Storage.Dawnport.Tutorial], "Menesto remembers a finished tutorial")
+equal(1, items[3577], "one ration")
+meet("ceiron")
+say("outfit", "faolan", "yes", "yes")
+equal(1, values[Storage.OutfitQuest.DefaultStart], "Ceiron opens the outfit log")
+equal(1, items[4867], "botanist's container")
+
+new()
+local burden = quest.U9_60.BigfootsBurden
+values[burden.QuestLine], values[burden.Test] = 5, 98
+meet("gnomerik")
+topic = 33
+say("result")
+meet("gnomerik")
+say("test")
+equal(98, values[burden.Test], "failed test needs a beer")
+items[15794] = 1
+script("quests/bigfoot_burden/actions_beer").onUse(player, carried(15794))
+say("test")
+equal(0, values[burden.Test], "beer allows a fresh test")
+
+new()
+local display = script("actions/object/golden_outfit_display")
+local statue = { getId = function() return 31509 end, getPosition = player.getPosition }
+function statue:transform(id) self.result = id end
+values[quest.U12_15.GoldenOutfits] = 2
+display.onUse(player, statue)
+equal(nil, statue.result, "incomplete outfit")
+values[quest.U12_15.GoldenOutfits] = 3
+display.onUse(player, statue)
+equal(31500, statue.result, "full outfit")
+
+do
+	local world = {}
+	Game.getStorageValue = function(key) return world[assert(key)] or -1 end
+	Game.setStorageValue = function(key, value) world[assert(key)] = value end
+	addEvent = function() end
+	local hero = "quests/hero_of_rathleton/"
+	local keys = GlobalStorage.HeroRathleton
+	for i, room in ipairs({
+		{ "glooth_horror", keys.SecondMachines, Position(33561, 31954, 15) },
+		{ "lava", keys.FourthMachines, Position(33552, 32049, 15) },
+		{ "professor_maxxen", keys.ThirdMachines, Position(33711, 32052, 15) },
+	}) do
+		new()
+		world[room[2]] = 8
+		local enter = script(hero .. "movements_" .. room[1]).onStepIn
+		enter(player, {}, Position(1, 1, 1))
+		assert(position ~= room[3], "needs the pipe")
+		meet("strange_pipe" .. i)
+		enter(player, {}, Position(1, 1, 1))
+		equal(room[3], position, "pipe opens " .. room[1])
+	end
+	for _, machine in ipairs({
+		{ "deep_terror", keys.DeepRunning, keys.FirstMachines },
+		{ "glooth_horror", keys.HorrorRunning, keys.SecondMachines },
+	}) do
+		local use = script(hero .. "actions_machines_" .. machine[1]).onUse
+		local item = { itemid = 21743, transform = function(self, id) self.itemid = id end }
+		world[machine[2]], world[machine[3]] = 1, 0
+		use(player, item)
+		equal(21743, item.itemid, "busy room")
+		world[machine[2]] = 0
+		use(player, item)
+		equal(1, world[machine[3]], "free room")
+	end
+	new()
+	local shortcut = script(hero .. "movements_fast_way").onStepIn
+	local pad = { actionid = 24869 }
+	shortcut(player, pad, { y = 1, sendMagicEffect = function() end })
+	assert(position ~= Position(33740, 31940, 15))
+	script(hero .. "actions_reward").onUse(player)
+	shortcut(player, pad, { y = 1, sendMagicEffect = function() end })
+	equal(Position(33740, 31940, 15), position, "Maxxen's chest opens the shortcut")
+
+	local boss, kind = anything(), anything()
+	local court = quest.U12_00.TheDreamCourts
+	local tiles = court.BurriedCatedralGlobal.FacelessTiles
+	world[tiles] = 4
+	Game.createMonsterType = function() return kind end
+	dofile(root .. "monster/quests/the_dream_courts/bosses/faceless_bane.lua")
+	boss.getName = function() return "Faceless Bane" end
+	boss.registerEvent = function(self, name) self.shield = name end
+	boss.unregisterEvent = function(self, name) if self.shield == name then self.shield = false end end
+	boss.setStorageValue = player.setStorageValue
+	Game.getSpectators = function() return { boss } end
+	kind.onSpawn(boss)
+	equal(0, values[court.BurriedCatedral.FacelessLifes], "new boss lives")
+	equal(0, world[tiles], "no steps from the last team")
+	equal("facelessHealth", boss.shield, "boss starts protected")
+	local step = script("quests/the_dream_courts_quest/movements_facelessTiles").onStepIn
+	for i = 1, 6 do step(player, anything()) end
+	equal(false, boss.shield, "tiles remove protection")
+
+	local spawn = Game.createMonster
+	local sparks = 0
+	Game.createMonster = function(name)
+		equal("Spark of Destruction", name, "World Devourer spark")
+		sparks = sparks + 1
+	end
+	script("quests/heart_of_destruction/actions_final_lever")
+	sparkSpawnCount = 4
+	sparkDevourerSpawn()
+	equal(4, sparks, "four replacement sparks")
+	Game.createMonster = spawn
+	Game.createMonsterType, Game.getStorageValue, Game.setStorageValue, Game.getSpectators, addEvent = nil, nil, nil, nil, nil
+end
+
+new()
+local foolish = quest.U8_1.WhatAFoolishQuest
+values[foolish.Questline] = 19
+Game.createItem = function() end
+assert(script("quests/what_a_foolish_quest/action_cat_basket").onUse(player, nil, nil, nil, Position(32314, 31746, 9)))
+equal(1, values[foolish.CatBasket], "basket still works if Kitty cannot spawn")
+Game.createItem = nil
 
 -- Santiago lets somebody who already has the club come back with the legs.
 local start = quest.U8_2.TheBeginningQuest

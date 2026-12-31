@@ -1810,6 +1810,7 @@ Storage = {
 					Health = 43902,
 				},
 				Mouthpiece = 43903,
+				NeedsBeer = 43904,
 			},
 			DevovorgasEssenceMiniWorldChange = {},
 			SpiderNestMiniWorldChange = {},

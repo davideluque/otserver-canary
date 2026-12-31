@@ -62,7 +62,6 @@ end
 local function creatureSayCallback(npc, creature, type, message)
 	local player = Player(creature)
 	local playerId = player:getId()
-	local mission = Storage.Quest.U8_2.TrollSabotage
 	if not npcHandler:checkInteraction(npc, creature) then
 		return false
 	end

@@ -190,7 +190,7 @@ local function creatureSayCallback(npc, creature, type, message)
 				"So our {Jack} here was in fact... a completely different person. Now, now... don't get upset, there was no chance for me to warn you earlier! ...",
 				"And it wasn't all that bad, was it? Heh... I mean... everyone needs a change in life now and then! And he can still come here if he likes to! ...",
 				"Or wait - erm... better not tell him where exactly I live, I have some kind of presentiment concerning that whole affair... yes, we should just leave everything as it is now, indeed we should. ...",
-				"Anyway you did a great job and I thank you for... putting your hands into my fire Player... once again.",
+				"Anyway you did a great job and I thank you for... putting your hands into my fire |PLAYERNAME|... once again.",
 			}, npc, creature)
 			player:addExperience(6000, true)
 			player:setStorageValue(Storage.Quest.U8_7.JackFutureQuest.QuestLine, 10)

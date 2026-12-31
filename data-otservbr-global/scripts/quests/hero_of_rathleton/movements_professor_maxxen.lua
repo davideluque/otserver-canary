@@ -53,7 +53,7 @@ function professorMaxxen.onStepIn(creature, item, position, fromPosition)
 		return true
 	end
 
-	if player:getStorageValue(GlobalStorage.HeroRathleton.AccessTeleport3) < 1 then
+	if player:getStorageValue(Storage.HeroRathleton.AccessTeleport3) < 1 then
 		player:teleportTo(Position(33661, 32058, 15))
 		position:sendMagicEffect(CONST_ME_TELEPORT)
 		player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)

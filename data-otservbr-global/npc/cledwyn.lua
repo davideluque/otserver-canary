@@ -214,7 +214,7 @@ local function creatureSayCallback(npc, creature, type, message)
 	return true
 end
 
-npcHandler:setMessage(MESSAGE_GREET, "Blessings, Player! How may I be of service? Do you wish to trade some {token}s, or would you like some {information} or {talk}? Should I {enchant} certain items for you?")
+npcHandler:setMessage(MESSAGE_GREET, "Blessings, |PLAYERNAME|! How may I be of service? Do you wish to trade some {token}s, or would you like some {information} or {talk}? Should I {enchant} certain items for you?")
 npcHandler:setCallback(CALLBACK_MESSAGE_DEFAULT, creatureSayCallback)
 -- Dialogue keywords the NPC answers on the official server
 keywordHandler:addKeyword({ "cledwyn" }, StdModule.say, { npcHandler = npcHandler, text = "Named after my grandfather. He was a gifted jeweller. Lost in the field looking for rare stones, alas." })

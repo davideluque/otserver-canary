@@ -103,7 +103,7 @@ local function creatureSayCallback(npc, creature, type, message)
 					"Fascinating, let me see. ...",
 					"Amazing! I will transfer this to our spirit chamber right about - now! ...",
 					"Alright, the device is holding it. The magical barrier should be able to contain nearly 20 times the current load. That's a complete success! Spectulus, are you seeing this? We did it! ...",
-					"Well, you did! You really helped us pulling this off. Thank you Lord Stalks! ...",
+					"Well, you did! You really helped us pulling this off. Thank you |PLAYERNAME|! ...",
 					"I doubt we will have much time to hunt for new specimens ourselves in the near future. If you like, you can continue helping us by finding and capturing more and different ghosts. Just talk to me to receive a new task.",
 				}, npc, creature)
 				player:setStorageValue(Storage.Quest.U8_7.SpiritHunters.Mission01, 4)

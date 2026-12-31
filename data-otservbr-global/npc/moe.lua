@@ -83,7 +83,7 @@ local function creatureSayCallback(npc, creature, type, message)
 			else
 				npcHandler:say("If you bring me ten sphinx feathers, I will steal this ring for you.", npc, creature)
 			end
-		else
+		elseif player:getStorageValue(Storage.Quest.U12_20.KilmareshQuest.Fourth.Moe) == 3 then
 			npcHandler:say("You already delivered the feathers. Be patient while I steal the ring.", npc, creature)
 		end
 	elseif MsgContains(message, "ring") then
@@ -99,7 +99,7 @@ local function creatureSayCallback(npc, creature, type, message)
 		elseif player:getStorageValue(Storage.Quest.U12_20.KilmareshQuest.Fourth.Moe) == 1 then
 			npcHandler:say("I guess I could do this, yes. But I have to impose a condition. If you bring me ten sphinx feathers I will steal this ring for you.", npc, creature)
 			player:setStorageValue(Storage.Quest.U12_20.KilmareshQuest.Fourth.Moe, 2)
-		else
+		elseif player:getStorageValue(Storage.Quest.U12_20.KilmareshQuest.Fourth.Moe) >= 4 then
 			npcHandler:say("You don't need this ring anymore.", npc, creature)
 		end
 	elseif MsgContains(message, "lyre") then

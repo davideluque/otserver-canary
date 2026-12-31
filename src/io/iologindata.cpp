@@ -212,6 +212,9 @@ bool IOLoginData::savePlayer(const std::shared_ptr<Player> &player) {
 
 		if (!success) {
 			g_logger().error("[{}] Error occurred saving player", __FUNCTION__);
+		} else if (!player->isOffline()) {
+			player->forgeHistory().saved();
+			player->storage().clearDirty();
 		}
 
 		return success;

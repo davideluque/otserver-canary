@@ -49,6 +49,7 @@ public:
 
 	bool load();
 	bool save();
+	void saved(); // Ardora: only once the whole save is in the database
 
 private:
 	std::vector<ForgeHistory> m_history;

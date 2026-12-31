@@ -9,6 +9,7 @@ target_sources(
             player_speeds_test.cpp
             reward_iteration_test.cpp
             skull_day_test.cpp
+            waiting_list_test.cpp
 )
 
 add_subdirectory(components)

@@ -82,10 +82,14 @@ private:
 	bool commit();
 
 	static bool isRecoverableError(unsigned int error);
+	bool failedInTransaction();
 
 	MYSQL* handle = nullptr;
 	mutable std::recursive_mutex databaseLock;
 	uint64_t maxPacketSize = 1048576;
+	// Ardora: both belong to whoever holds databaseLock
+	bool transactionOpen = false;
+	bool transactionBroken = false;
 
 	friend class DBTransaction;
 };
@@ -235,52 +239,47 @@ public:
 	static bool executeWithinTransaction(const Func &callback)
 		requires std::invocable<Func>
 	{
-		DBTransaction transaction;
-		try {
-			if (!transaction.begin()) {
-				g_logger().error("[{}] Failed to begin transaction", __FUNCTION__);
-				return false;
-			}
-
-			const bool result = callback();
-
-			if (!transaction.commit()) {
-				return false;
-			}
-
-			return result;
-		} catch (const std::exception &exception) {
-			transaction.rollback();
-			g_logger().error("[{}] Error occurred during transaction, error: {}", __FUNCTION__, exception.what());
-			return false;
-		}
+		return run(callback, false);
 	}
 
 	template <typename Func>
 	static bool executeWithinTransactionRollbackOnFailure(const Func &callback)
 		requires std::invocable<Func>
 	{
-		DBTransaction transaction;
-		try {
-			if (!transaction.begin()) {
-				g_logger().error("[{}] Failed to begin transaction", __FUNCTION__);
-				return false;
-			}
-
-			if (!callback()) {
-				transaction.rollback();
-				return false;
-			}
-
-			return transaction.commit();
-		} catch (const std::exception &exception) {
-			transaction.rollback();
-			g_logger().error("[{}] Error occurred during transaction, error: {}", __FUNCTION__, exception.what());
-			return false;
-		}
+		return run(callback, true);
 	}
 
 private:
+	// Ardora: the database undoes a transaction whose connection breaks. Then it runs once more, as a whole; so a callback
+	// must not change anything in memory that a second run needs.
+	template <typename Func>
+	static bool run(const Func &callback, bool rollbackOnFailure) {
+		for (int attempt = 1;; ++attempt) {
+			DBTransaction transaction;
+			try {
+				if (!transaction.begin()) {
+					g_logger().error("[{}] Failed to begin transaction", __FUNCTION__);
+					return false;
+				}
+
+				const bool result = callback();
+				if (!result && rollbackOnFailure) {
+					transaction.rollback();
+				} else if (transaction.commit()) {
+					return result;
+				}
+			} catch (const std::exception &exception) {
+				transaction.rollback();
+				g_logger().error("[{}] Error occurred during transaction, error: {}", __FUNCTION__, exception.what());
+			}
+
+			if (!transaction.broken || attempt == 2) {
+				return false;
+			}
+			g_logger().warn("The connection to the database broke in the middle of a transaction. Running it again as a whole.");
+		}
+	}
+
 	bool begin() {
 		// Ensure that the transaction has not already been started
 		if (state != STATE_NO_START) {
@@ -308,6 +307,7 @@ private:
 		try {
 			// Rollback the transaction
 			state = STATE_NO_START;
+			broken = Database::getInstance().transactionBroken;
 			Database::getInstance().rollback();
 		} catch (const std::exception &exception) {
 			// An error occurred while rolling back the transaction
@@ -325,6 +325,7 @@ private:
 		try {
 			// Commit the transaction
 			state = STATE_COMMIT;
+			broken = Database::getInstance().transactionBroken;
 			if (!Database::getInstance().commit()) {
 				state = STATE_NO_START;
 				g_logger().error("[{}] Commit returned false", __FUNCTION__);
@@ -351,6 +352,7 @@ private:
 	}
 
 	TransactionStates_t state = STATE_NO_START;
+	bool broken = false;
 };
 
 class DatabaseException : public std::exception {

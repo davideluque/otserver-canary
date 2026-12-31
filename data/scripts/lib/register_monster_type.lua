@@ -11,16 +11,32 @@ setmetatable(registerMonsterType, {
 })
 
 MonsterType.register = function(self, mask)
-	return registerMonsterType(self, mask)
+	local name = self:name()
+	local own, hazard, reward = MonsterTypeOwnSpawn[name], mask.name, mask.flags and mask.flags.rewardBoss
+	MonsterTypeOwnSpawn[name] = nil
+	registerMonsterType(self, mask)
+	if not hazard and not reward then
+		return
+	end
+
+	-- A type has one spawn event: the monster's own one stays, the reward and the hazard come on top
+	self:eventType(MONSTERS_EVENT_ON_SPAWN)
+	self:onSpawn(function(monster, spawnPosition)
+		if hazard then
+			HazardMonster.onSpawn(monster, spawnPosition)
+		end
+		if reward then
+			monster:setReward(true)
+		end
+		if own then
+			own(monster, spawnPosition)
+		end
+	end)
 end
 
 registerMonsterType.name = function(mtype, mask)
 	if mask.name then
 		mtype:name(mask.name)
-		-- Try register hazard monsters
-		mtype.onSpawn = function(monster, spawnPosition)
-			HazardMonster.onSpawn(monster, spawnPosition)
-		end
 	end
 end
 registerMonsterType.description = function(mtype, mask)
@@ -198,9 +214,6 @@ registerMonsterType.flags = function(mtype, mask)
 		end
 		if mask.flags.rewardBoss then
 			mtype:isRewardBoss(mask.flags.rewardBoss)
-			mtype.onSpawn = function(monster, spawnPosition)
-				monster:setReward(true)
-			end
 		end
 		if mask.flags.familiar then
 			mtype:familiar(mask.flags.familiar)

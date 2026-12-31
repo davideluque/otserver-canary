@@ -268,6 +268,7 @@ do
 end
 
 -- Monsters revscriptsys
+MonsterTypeOwnSpawn = {} -- until the type is registered, which adds the reward and the hazard
 do
 	local function MonsterTypeNewIndex(self, key, value)
 		if key == "onThink" then
@@ -295,6 +296,7 @@ do
 			self:onPlayerAttack(value)
 			return
 		elseif key == "onSpawn" then
+			MonsterTypeOwnSpawn[self:name()] = value
 			self:eventType(MONSTERS_EVENT_ON_SPAWN)
 			self:onSpawn(value)
 			return

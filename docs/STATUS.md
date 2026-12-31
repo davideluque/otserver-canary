@@ -66,8 +66,8 @@ Where things stand and what comes next. The rules and traps for working here are
 | Raids choose their places without looking at every square | `zones.lua`, `encounters.lua` | A big raid stopped the game for over a second (#143) |
 | No messages about the daily reward for 8.60 clients | `daily_reward.lua` | They have none to collect (#144) |
 | Old quests can be finished, and none pays twice | many small places in `data-otservbr-global`; `tests/lua/test_ardora_quest_steps.lua` and its neighbours check them | One mistake, a lost item or another player ended them for good (#146, #151, #152, #155, #164, #165, #171, #172) |
-| No script asks for storages or monsters that don't exist | `storages.lua` and many scripts, checked by `test_ardora_missing_names.lua` | They did nothing, or stopped with an error (#169) |
-| The save goes one character at a time while the game goes on, and never leaves half a save | `save_interval.lua`, `save_manager.cpp`, `database.cpp`, `iomapserialize.cpp`, `iologindata_save_player.cpp` | It stopped the game for everybody at once (#154), and a broken connection to the database lost things (#168) |
+| Scripts no longer ask for storages or monsters that don't exist, but for a few known ones | `storages.lua` and many scripts, checked by `test_ardora_missing_names.lua` | They did nothing, or stopped with an error (#169) |
+| The save every 15 minutes goes one character at a time while the game goes on, and no character is saved only half | `save_interval.lua`, `save_manager.cpp`, `database.cpp`, `iomapserialize.cpp`, `iologindata_save_player.cpp` | It stopped the game for everybody at once (#154), and a broken connection to the database lost things (#168) |
 | The waiting list lets the right player in | `waitlist.cpp` | Premium players were taken off the wrong list (#168) |
 | A dead character leaves the party when nobody comes back | `player.cpp`, `protocolgame.cpp` | It stayed in the party and stopped the shared experience (#148) |
 | An NPC answers when it is greeted a second time | `data/npclib/npc_system` | After a reload of the page nobody answered (#149) |

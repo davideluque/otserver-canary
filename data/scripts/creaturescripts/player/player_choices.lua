@@ -1,4 +1,4 @@
--- Ardora: keeps a player's hotkeys and other choices, so they are the same on every device. docs/ardora/canary-profile.md has the messages.
+-- Ardora: keeps a player's hotkeys and other choices, so they are the same on every device, and shows their unjustified kills. docs/ardora/canary-profile.md has the messages.
 -- The client asks first, always; whoever doesn't ask hears nothing of this. The character is the one that is logged in, never one that the client names.
 local MESSAGE = 70 -- our number inside the 0x32 message
 local GREATEST = 3500 -- bytes; the server closes a connection that sends more than 4096 at once
@@ -124,6 +124,7 @@ local function sendAll(player)
 	answer(player, "can loot-nearby") -- the message 0x8F of an 8.60 client
 	answer(player, "can loot-list") -- the part "loot"
 	answer(player, "can items") -- the server itself answers "items", see ProtocolGame::sendItemCounts
+	answer(player, "can kills")
 	answer(player, "end " .. player:getVocation():getBaseId())
 end
 
@@ -155,6 +156,27 @@ local function save(player, part, base, text)
 	return string.format("saved %s %.0f", part, number)
 end
 
+-- "kills <skull> <seconds> <day> <limit> <week> <limit> <month> <limit> <days of a red skull> <days of a black one>", then ";<seconds ago>:<name>" for each kill
+local function kills(player)
+	local mine = player:getFrags()
+	local numbers = { "kills", mine.skull, mine.seconds }
+	for _, span in ipairs(mine.spans) do
+		numbers[#numbers + 1] = span.count
+		numbers[#numbers + 1] = span.limit
+	end
+	numbers[#numbers + 1] = configManager.getNumber(configKeys.RED_SKULL_DURATION)
+	numbers[#numbers + 1] = configManager.getNumber(configKeys.BLACK_SKULL_DURATION)
+	local text = table.concat(numbers, " ")
+	for _, kill in ipairs(mine.kills) do
+		local more = string.format(";%d:%s", kill.ago, kill.name)
+		if #text + #more > GREATEST then
+			break
+		end
+		text = text .. more
+	end
+	return text
+end
+
 local choices = CreatureEvent("PlayerChoices")
 
 function choices.onExtendedOpcode(player, message, text)
@@ -165,6 +187,10 @@ function choices.onExtendedOpcode(player, message, text)
 		if not tooMuch(player, ASKING) then
 			sendAll(player)
 		end
+		return
+	end
+	if text == "kills" then
+		answer(player, tooMuch(player, 1) and "kills later" or kills(player))
 		return
 	end
 	local part, number, value = text:match("^put (%S+) (%d+) (.*)$")

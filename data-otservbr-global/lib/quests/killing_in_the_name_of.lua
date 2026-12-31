@@ -48,7 +48,7 @@ tasks = {
 			norepeatable = true,
 			premium = false,
 			creatures = {
-				"muglex clan footman ",
+				"muglex clan footman",
 			},
 			rewards = {
 				{ type = "storage", value = { 17525, 1 } },
@@ -62,7 +62,7 @@ tasks = {
 			norepeatable = true,
 			premium = false,
 			creatures = {
-				"minotaur bruisers",
+				"minotaur bruiser",
 			},
 			rewards = {
 				{ type = "storage", value = { 17526, 1 } },

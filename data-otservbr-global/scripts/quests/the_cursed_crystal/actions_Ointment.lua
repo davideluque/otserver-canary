@@ -13,11 +13,13 @@ function theCursedOintment.onUse(player, item, frompos, item2, topos)
 			item2:remove(1)
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You unpetrify a banshee's scream near the evil crystal, your ears protected by wax. Thus the baleful artefact is destroyed.")
 			local stone = Tile(TCC_PILLARPETRIFIED):getItemById(10797)
-			doSendMagicEffect(stone:getPosition(), CONST_ME_POFF)
-			stone:transform(10870)
-			addEvent(function()
-				stone:transform(10797)
-			end, 5000)
+			if stone then -- not there for five seconds after somebody else has destroyed it
+				doSendMagicEffect(stone:getPosition(), CONST_ME_POFF)
+				stone:transform(10870)
+				addEvent(function()
+					stone:transform(10797)
+				end, 5000)
+			end
 		end
 		return
 		-- The dream courts quest: not ready

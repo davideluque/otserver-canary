@@ -104,6 +104,7 @@ local function creatureSayCallback(npc, creature, type, message)
 		player:setStorageValue(Storage.Quest.U10_70.TheCursedCrystal.MedusaOil, -1)
 		player:setStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SheetOfPaper, -1)
 		player:setStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell, -1)
+		player:setStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Time, -1) -- once, not with every word
 	end
 
 	if MsgContains(message, "mission") and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe) < 0 and npcHandler:getTopic(playerId) < 1 then

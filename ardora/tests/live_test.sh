@@ -52,11 +52,12 @@ step "the hourly report and the night window"
 systemd=yes; [ "$(ps -o comm= -p 1)" = systemd ] || { systemd=no; echo "NOT CHECKED HERE: no systemd runs in this container. The next lines read the installed files, nothing puts the limits and the order in force"; }
 timers() {
   local unit time file calendar key
-  for unit in ardora-report.timer apt-daily.timer apt-daily-upgrade.timer; do
+  for unit in ardora-backup.timer ardora-report.timer apt-daily.timer apt-daily-upgrade.timer; do
     expect "$unit after a reboot" enabled "$(systemctl is-enabled "$unit")"
     expect "$unit now" active "$(systemctl is-active "$unit")"
     file=/etc/systemd/system/$unit.d/90-ardora.conf
     case $unit in
+      ardora-backup.timer) time='*:30'; file=/etc/systemd/system/$unit ;;
       ardora-report.timer) time='*:20'; file=/etc/systemd/system/$unit ;;
       apt-daily.timer) time=06:35 ;;
       apt-daily-upgrade.timer) time=06:45 ;;
@@ -66,7 +67,7 @@ timers() {
     [ "$systemd" = yes ] || continue
     TZ=UTC LC_ALL=C systemctl list-timers --full --no-legend --no-pager "$unit" >"$work/next"
     [[ $(awk '{print substr($3, 1, 5)}' "$work/next") == $time ]] || fail "$unit is not due at $time UTC"
-    [ "$unit" != ardora-report.timer ] || continue
+    [[ $unit != ardora-* ]] || continue
     expect "one time only" 1 "$(systemctl show -P TimersCalendar "$unit" | grep -o OnCalendar= | wc -l)"
     expect "no random delay" 0 "$(systemctl show -P RandomizedDelayUSec "$unit")"
     expect "no catching up" no "$(systemctl show -P Persistent "$unit")"
@@ -252,6 +253,8 @@ ardora restore "$good"; expect "playing after the restore" "Anna Bell was in the
 gunzip -c "$good" >/tmp/whole.sql; head -c $(($(stat -c %s /tmp/whole.sql) / 2)) /tmp/whole.sql | gzip >/root/cut.sql.gz; refused "a cut-off backup" "not a complete backup" ardora restore /root/cut.sql.gz
 expect "the newest backup is this world again" "" "$(cmp "$good" "$(ls -t /var/backups/ardora/*.gz | head -1)" 2>&1)"
 one "DELETE FROM accounts WHERE name='anna'"; (cd /; ardora restore "$(basename "$good")" >/dev/null); expect "playing after a restore by the name alone" "Anna Bell was in the world" "$(plays)"
+{ gunzip -c "$good" | grep -av '^-- Dump completed'; echo 'INSERT INTO nowhere VALUES (1);'; echo '-- Dump completed'; } | gzip >/root/unreadable.sql.gz
+refused "a file that cannot be read back" "cannot be read back" ardora restore /root/unreadable.sql.gz; expect "the game goes on after that" "Anna Bell was in the world" "$(plays)"
 systemctl stop mariadb; refused "a restore without the database" "does not answer" ardora restore "$good"; systemctl start mariadb; ardora start
 expect "the game goes on" active "$(systemctl is-active ardora)"
 systemctl stop ardora; one "SET FOREIGN_KEY_CHECKS=0; DROP TABLE players"; ardora restore "$good" >/dev/null; expect "playing after a restore over a damaged database" "Anna Bell was in the world" "$(plays)"
@@ -260,13 +263,14 @@ expect "what was left is kept" 1 "$(gunzip -c /var/backups/ardora/damaged-*.gz |
 step "a failed backup is noticed"
 seen() { run-parts /etc/update-motd.d 2>/dev/null | grep ARDORA | grep -v 'MB of memory available' || true; } # what the owner sees at login; that one has its own test
 expect "at login when all is well" "" "$(seen)"
-mv /usr/bin/mariadb-dump /usr/bin/mariadb-dump.away; refused "a daily backup that cannot work" "failed" systemctl start ardora-backup; mv /usr/bin/mariadb-dump.away /usr/bin/mariadb-dump
-expect "at login after that" 1 "$(seen | grep -c 'daily backup FAILED')"
+mv /usr/bin/mariadb-dump /usr/bin/mariadb-dump.away; refused "an hourly backup that cannot work" "failed" systemctl start ardora-backup; mv /usr/bin/mariadb-dump.away /usr/bin/mariadb-dump
+expect "at login after that" 1 "$(seen | grep -c 'last backup FAILED')"
 systemctl start ardora-backup; expect "at login after a good one" "" "$(seen)"
 cp "$good" /root/good.gz; mkdir /root/away; mv /var/backups/ardora/*.gz /root/away/
 expect "without any backup" 1 "$(seen | grep -c 'NO BACKUP')"; refused "fetching none" "no backup" ardora newest-backup
 cp /root/cut.sql.gz /var/backups/ardora/manual-1.sql.gz; expect "with a damaged one" 1 "$(seen | grep -c 'DAMAGED')"; refused "fetching a damaged one" "not complete" ardora newest-backup
-cp /root/good.gz /var/backups/ardora/manual-1.sql.gz; touch -d '3 days ago' /var/backups/ardora/manual-1.sql.gz
+cp /root/good.gz /var/backups/ardora/manual-1.sql.gz; touch -d '2 hours ago' /var/backups/ardora/manual-1.sql.gz; expect "with one from two hours ago" "" "$(seen)"
+touch -d '3 hours ago' /var/backups/ardora/manual-1.sql.gz; expect "with one from three hours ago" 1 "$(seen | grep -c 'hours old')"; touch -d '3 days ago' /var/backups/ardora/manual-1.sql.gz
 expect "with an old one" 1 "$(seen | grep -c 'hours old')"; refused "fetching an old one" "hours old" ardora newest-backup
 mv /root/away/*.gz /var/backups/ardora/
 
@@ -348,19 +352,35 @@ step "update and going back"
 refused "a package with a wrong sum" "not the expected file" ardora update $second "$(printf '0%.0s' {1..64})"; expect "version" "$first" "$(running)"
 argon=$(python3 -I -c 'import argon2; print(*argon2.__path__)'); mv "$argon" "$argon.away"
 refused "an update without python3-argon2" "apt-get install python3-argon2" ardora update $second "$(sum $second)"; mv "$argon.away" "$argon"
+list() { mkdir "$work/list-$1"; echo "logger.info('Discover list $1')" >"$work/list-$1/main.lua"; echo "return {}" >"$work/list-$1/data.inc"; }
+pack_list() { tar -C "$work" -czf "$work/list-$1.tar.gz" "list-$1"; sha256sum "$work/list-$1.tar.gz" | cut -d' ' -f1; }
+list one; list two; list more; touch "$work/list-more/third.lua"; lists=/srv/ardora/releases; place=data-otservbr-global/scripts/ardora/discovery
+two=$(pack_list two) more=$(pack_list more)
+refused "a Discover file without its sum" "needs its sha256" ardora update $second "$(sum $second)" "$work/list-two.tar.gz"
+refused "a Discover file with a wrong sum" "not the expected one" ardora update $second "$(sum $second)" "$work/list-two.tar.gz" "$more"
+refused "a Discover file with more in it" "nothing else" ardora update $second "$(sum $second)" "$work/list-more.tar.gz" "$more"
 expect "version" "$first" "$(running)"; expect "nothing of the new version" no "$([ -e /srv/ardora/releases/$second ] && echo yes || echo no)"
 remove_timers() {
   systemctl disable -q --now ardora-report.timer
   rm /etc/systemd/system/apt-daily{,-upgrade}.timer.d/90-ardora.conf /etc/apt/apt.conf.d/zz-ardora
 }
 remove_timers
-ardora update $second "$(sum $second)"; timers; expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"
+install -d -m 750 -g tibia "$lists/$first/$place"; install -m 640 -g tibia "$work"/list-one/* "$lists/$first/$place/" # the version before has a list too
+mv /usr/bin/mariadb-dump /usr/bin/mariadb-dump.away; refused "an update without a backup" "the backup failed" ardora update $second "$(sum $second)"; mv /usr/bin/mariadb-dump.away /usr/bin/mariadb-dump
+expect "the game goes on after that" "$first active" "$(running) $(systemctl is-active ardora)"; expect "playing after that" "Anna Bell was in the world" "$(plays)"
+heard() { journalctl -u ardora -o cat --no-pager | grep -c "Discover list $1" || true; } # how often the game has read it
+n=$(heard two); ardora update $second "$(sum $second)" "$work/list-two.tar.gz" "$two"; timers
+expect "the new list, for nobody but the game" "750 root tibia 640 root tibia 640 root tibia" "$(cd "$lists/$second/$place"; stat -c '%a %U %G' . data.inc main.lua | xargs)"
+expect "the game reads it" $((n + 1)) "$(heard two)"
+ expect "version" $second "$(running)"; expect "playing in the new version" "Anna Bell was in the world" "$(plays)"
 was=$(grep ^db= /srv/ardora/before-update); sed -i 's/^db=.*/db=0/' /srv/ardora/before-update # as if the update had changed the database
 ardora restore "$good" stopped >/dev/null; refused "going back after a restore, without a word about it" "NOT the backup you put back" ardora go-back
 refused "older data without a clear yes" "nothing was changed" ardora go-back --lose-new-data <<<"no"; sed -i "s/^db=.*/$was/" /srv/ardora/before-update
-ardora go-back; expect "version" "$first" "$(running)"; expect "playing in the old version" "Anna Bell was in the world" "$(plays)"
+n=$(heard one); ardora go-back; expect "the list from before" $((n + 1)) "$(heard one)"
+expect "version" "$first" "$(running)"; expect "playing in the old version" "Anna Bell was in the world" "$(plays)"
 refused "an update that does not start" "going back to $first" ardora update $broken "$(sum $broken)"
 expect "it had really been tried" yes "$([ -d /srv/ardora/releases/$broken ] && echo yes)"
+expect "without a new list the old one comes along" "" "$(diff -r "$lists/$first/$place" "$lists/$broken/$place" 2>&1)"
 expect "the newest backup after it is this world" "" "$(cmp "$(ls -t /var/backups/ardora/*.sql.gz | head -1)" "$(ls -t /var/backups/ardora/before-update-*.gz | head -1)" 2>&1)"
 expect "version after an update that does not start" "$first" "$(running)"; expect "playing after it" "Anna Bell was in the world" "$(plays)"
 

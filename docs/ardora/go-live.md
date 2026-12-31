@@ -222,7 +222,7 @@ If all this works, Ardora is online.
 
 ## 8. A copy of the backup on another computer
 
-Do this in the first days. The server makes a backup every day and keeps 14 days, but a broken disk takes them all. Another computer that is always on (Linux; a Mac is not tested) fetches the newest one every day.
+Do this in the first days. The server makes a backup every hour, but a broken disk takes them all. Another computer that is always on (Linux; a Mac is not tested) fetches the newest one every day.
 
 **On the other computer,** make a key only for this:
 
@@ -311,7 +311,8 @@ It needs a web address of its own. Follow [its guide](https://github.com/davidel
 | Stop, start, restart | `sudo ardora stop`, `sudo ardora start`, `sudo ardora restart` |
 | See what went wrong | `sudo ardora logs` |
 | Update | `sudo ardora update VERSION SHA256`. It makes a backup first, and goes back by itself if the new version does not start |
-| Undo an update | `sudo ardora go-back`. If it says that the update also changed the database, going back would lose what was played since |
+| Update with a new Discover list | `sudo ardora update VERSION SHA256 FILE SHA256_OF_THE_FILE`. Without a file, the list you have comes along. A server older than 2026.12.31-2 does not know this yet: unpack the new package there and run the same with `sudo bash ardora-VERSION/ardora/live/ardora update ...` |
+| Undo an update | `sudo ardora go-back`. The Discover list from before comes back too. If it says that the update also changed the database, going back would lose what was played since |
 | Put a backup back | `sudo ardora backups`, then `sudo ardora restore FILE`. It saves the current state first |
 | Update the website | [its guide](https://github.com/davideluque/otclient-web/blob/main/docs/hosting.md#update) |
 
@@ -326,7 +327,9 @@ sudo ARDORA_PACKAGES=file://$HOME/packages ardora update VERSION SHA256
 
 If you go back to a version without that timer, pause the check of step 9: that version sends no reports.
 
-**Every night, in UTC:** the game warns the players, saves and restarts at 06:05. The backup runs at 06:30. Ubuntu installs its updates at 06:45 and reboots at once if it must, even if you are logged in.
+**Every night, in UTC:** the game warns the players, saves and restarts at 06:05. Ubuntu installs its updates at 06:45 and reboots at once if it must, even if you are logged in.
+
+**Every hour, at half past:** a backup. It is put back as a test, in a database of its own, and what comes out must be the same, line by line. Of these backups, `auto-...`, the newest 6 stay and the last one of each of 14 days. The server never deletes any other backup: neither the ones you make yourself, nor those from before an update or a restore, nor the older `daily-...` ones. A backup that fails, or none for 3 hours, is reported when you log in and in `sudo ardora status`.
 
 **Memory:** the game may use 2.5 GB. At that limit it is ended and starts again, and up to 15 minutes of play can be lost. In the first weeks, look at `sudo ardora status` now and then shortly before 06:00 UTC: it warns before the limit. Never build anything on this machine.
 

@@ -107,13 +107,14 @@ local function creatureSayCallback(npc, creature, type, message)
 	end
 
 	if MsgContains(message, "documents") then
-		if player:getStorageValue(Storage.Quest.U8_2.TheThievesGuildQuest.Mission04) == 2 then
+		local mission = player:getStorageValue(Storage.Quest.U8_2.TheThievesGuildQuest.Mission04)
+		if mission == 2 then
 			player:setStorageValue(Storage.Quest.U8_2.TheThievesGuildQuest.Mission04, 3)
 			npcHandler:say({
 				"You need some forged documents? But I will only forge something for a friend. ...",
 				"The nomads at the northern oasis killed someone dear to me. Go and kill at least one of them, then we talk about your document.",
 			}, npc, creature)
-		elseif player:getStorageValue(Storage.Quest.U8_2.TheThievesGuildQuest.RewardOasis) == 1 then
+		elseif mission == 4 then
 			npcHandler:say("The slayer of my enemies is my friend! For a mere 1000 gold I will create the documents you need. Are you interested?", npc, creature)
 			npcHandler:setTopic(playerId, 1)
 		end

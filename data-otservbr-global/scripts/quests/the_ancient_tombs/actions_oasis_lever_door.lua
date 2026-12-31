@@ -30,6 +30,8 @@ function theAncientOasisLever.onUse(player, item, fromPosition, target, toPositi
 		Game.createItem(3595, 1, hatPosition)
 
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You found the carrot! The door is open!")
+		-- Ardora: the open door lets only those through who have the storage of its action id
+		player:setStorageValue(12107, 1)
 		item:transform(2773)
 		addEvent(revertCarrotAndLever, 4 * 1000, toPosition, hatPosition)
 

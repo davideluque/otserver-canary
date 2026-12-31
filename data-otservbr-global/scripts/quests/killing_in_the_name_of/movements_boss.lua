@@ -181,7 +181,7 @@ local bosses = {
 		teleportPosition = { x = 33286, y = 31112, z = 8 },
 		playerPosition = Position(33269, 31046, 9),
 		bossPosition = Position(33274, 31037, 9),
-		centerPosition = Position(33088, 31012, 8),
+		centerPosition = Position(33272, 31042, 9),
 		rangeX = 11,
 		rangeY = 11,
 		flamePosition = Position(0, 0, 0),
@@ -236,7 +236,7 @@ local bosses = {
 		teleportPosition = { x = 33251, y = 31719, z = 14 },
 		playerPosition = Position(33259, 31694, 15),
 		bossPosition = Position(33257, 31705, 15),
-		centerPosition = Position(33259, 31670, 15),
+		centerPosition = Position(33258, 31700, 15),
 		rangeX = 5,
 		rangeY = 7,
 		flamePosition = Position(33259, 31689, 15),
@@ -313,7 +313,7 @@ local bosses = {
 		teleportPosition = { x = 32877, y = 32583, z = 7 },
 		playerPosition = Position(32888, 32580, 4),
 		bossPosition = Position(32888, 32586, 4),
-		centerPosition = Position(32748, 32293, 10),
+		centerPosition = Position(32887, 32583, 4),
 		rangeX = 8,
 		rangeY = 7,
 		flamePosition = Position(33076, 31029, 11),
@@ -324,9 +324,9 @@ local bosses = {
 		teleportPosition = { x = 32769, y = 32290, z = 10 },
 		playerPosition = Position(32748, 32287, 10),
 		bossPosition = Position(32747, 32294, 10),
-		centerPosition = Position(32887, 32583, 4),
+		centerPosition = Position(32748, 32293, 10),
 		rangeX = 6,
-		rangeY = 5,
+		rangeY = 6,
 		flamePosition = Position(33076, 31029, 12),
 	},
 	{
@@ -346,7 +346,7 @@ local bosses = {
 		teleportPosition = { x = 32450, y = 31988, z = 9 },
 		playerPosition = Position(32458, 31994, 9),
 		bossPosition = Position(32458, 32005, 9),
-		centerPosition = Position(32450, 31400, 9),
+		centerPosition = Position(32458, 31999, 9),
 		rangeX = 5,
 		rangeY = 8,
 		flamePosition = Position(33070, 31029, 12),
@@ -358,7 +358,7 @@ local bosses = {
 		playerPosition = Position(31976, 32896, 0),
 		bossPosition = Position(31983, 32897, 0),
 		centerPosition = Position(31982, 32897, 0),
-		rangeX = 5,
+		rangeX = 6,
 		rangeY = 8,
 		flamePosition = Position(31987, 32896, 0),
 	},
@@ -387,6 +387,7 @@ local bosses = {
 }
 
 local boss = MoveEvent()
+local timers = {} -- for each room, the end of the ten minutes of whoever was in last
 
 function boss.onStepIn(creature, item, position, fromPosition)
 	local player = creature:getPlayer()
@@ -400,20 +401,25 @@ function boss.onStepIn(creature, item, position, fromPosition)
 				player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 				return true
 			end
+			-- The room is empty of players: the time of the one before ends now, not in the middle of this fight
+			if timers[a] then
+				stopEvent(timers[a])
+				timers[a] = nil
+				clearBossRoom(nil, bosses[a].centerPosition, false, bosses[a].rangeX, bosses[a].rangeY, fromPosition)
+			end
+			local bossName = bosses[a].bossName
+			if type(bossName) == "table" then
+				bossName = bossName[math.random(#bossName)]
+			end
+			local monster = Game.createMonster(bossName, bosses[a].bossPosition)
+			if not monster then -- the chance is not used up
+				player:teleportTo(fromPosition)
+				return true
+			end
 			player:setStorageValue(bosses[a].storage, 2)
 			player:teleportTo(bosses[a].playerPosition)
 			bosses[a].playerPosition:sendMagicEffect(CONST_ME_TELEPORT)
-			local monster
-			if player:getPosition() == Position({ x = 31978, y = 32853, z = 1 }) then
-				local randomBoss = math.random(4)
-				monster = Game.createMonster(bosses[a].bossName[randomBoss], bosses[a].bossPosition)
-			else
-				monster = Game.createMonster(bosses[a].bossName, bosses[a].bossPosition)
-			end
-			if not monster then
-				return true
-			end
-			addEvent(clearBossRoom, 60 * 10 * 1000, player.uid, bosses[a].centerPosition, false, bosses[a].rangeX, bosses[a].rangeY, fromPosition)
+			timers[a] = addEvent(clearBossRoom, 60 * 10 * 1000, player.uid, bosses[a].centerPosition, false, bosses[a].rangeX, bosses[a].rangeY, fromPosition)
 			player:say("You have ten minutes to kill and loot this boss. Otherwise you will lose that chance and will be kicked out.", TALKTYPE_MONSTER_SAY)
 		end
 	end

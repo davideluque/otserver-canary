@@ -142,20 +142,24 @@ local function creatureSayCallback(npc, creature, type, message)
 	elseif MsgContains(message, "reward") then
 		if player:getStorageValue(Storage.Quest.U8_0.TheIceIslands.Questline) == 41 then
 			npcHandler:say("Take this. It might suit your Nordic outfit fine. ", npc, creature)
-			player:addOutfitAddon(252, 1)
-			player:addOutfitAddon(251, 1)
+			if player:getStorageValue(Storage.Quest.U8_0.TheIceIslands.NorsemanOutfit) < 2 then
+				player:addOutfitAddon(252, 1)
+				player:addOutfitAddon(251, 1)
+			end
 			player:getPosition():sendMagicEffect(CONST_ME_MAGIC_BLUE)
 			player:setStorageValue(Storage.Quest.U8_0.TheIceIslands.Questline, 42)
 			player:setStorageValue(Storage.Quest.U8_0.TheIceIslands.NorsemanOutfit, 2) -- Questlog Norseman Outfit Quest
-			npcHandler:setTopic(playerId, 3)
+			npcHandler:setTopic(playerId, 0)
 		elseif player:getStorageValue(Storage.Quest.U8_0.TheIceIslands.Questline) == 43 then
-			player:addOutfitAddon(252, 2)
-			player:addOutfitAddon(251, 2)
+			if player:getStorageValue(Storage.Quest.U8_0.TheIceIslands.NorsemanOutfit) < 3 then
+				player:addOutfitAddon(252, 2)
+				player:addOutfitAddon(251, 2)
+			end
 			player:getPosition():sendMagicEffect(CONST_ME_MAGIC_BLUE)
 			npcHandler:say("Take this. It might suit your Nordic outfit fine. From now on we only can give you 2000 gold pieces for each shard. ", npc, creature)
 			player:setStorageValue(Storage.Quest.U8_0.TheIceIslands.Questline, 44)
 			player:setStorageValue(Storage.Quest.U8_0.TheIceIslands.NorsemanOutfit, 3) -- Questlog Norseman Outfit Quest
-			npcHandler:setTopic(playerId, 4)
+			npcHandler:setTopic(playerId, 0)
 		end
 	elseif MsgContains(message, "tylaf") then
 		if player:getStorageValue(Storage.Quest.U8_0.TheIceIslands.Questline) == 36 then

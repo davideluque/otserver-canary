@@ -52,6 +52,7 @@ npcType.onCloseChannel = function(npc, creature)
 	npcHandler:onCloseChannel(npc, creature)
 end
 
+local shaman = Storage.Quest.U7_8.ShamanOutfits
 local function handleAddonMessages(npcHandler, npc, creature, message, playerId)
 	local player = Player(creature)
 
@@ -60,7 +61,7 @@ local function handleAddonMessages(npcHandler, npc, creature, message, playerId)
 			if player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell) >= 4 and player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.ADjinnInLove) >= 5 and player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.ReputationInSabrehaven) >= 10 and player:getStorageValue(Storage.Quest.U7_8.ShamanOutfits.AddonStaffMask) < 1 then
 				npcHandler:say("The time has come, my child. I sense great spiritual wisdom in you and I shall grant you a sign of your progress, if you can fulfil my task.", npc, creature)
 				npcHandler:setTopic(playerId, 1)
-			elseif player:hasOutfit(158, 2) or player:hasOutfit(154, 2) and not (player:hasOutfit(158, 1) or player:hasOutfit(154, 1)) then
+			elseif (player:hasOutfit(158, 2) or player:hasOutfit(154, 2)) and player:getStorageValue(shaman.MissionMask) < 1 and not (player:hasOutfit(158, 1) or player:hasOutfit(154, 1)) then
 				npcHandler:say("You have successfully passed the first task. If you can fulfil my second task, I will grant you a mask like the one I wear. Will you listen to the requirements?", npc, creature)
 				npcHandler:setTopic(playerId, 3)
 			end
@@ -82,15 +83,15 @@ local function handleAddonMessages(npcHandler, npc, creature, message, playerId)
 		player:setStorageValue(Storage.Quest.U7_8.ShamanOutfits.MissionStaff, 1)
 		npcHandler:setTopic(playerId, 0)
 		return true
-	elseif MsgContains(message, "dworc voodoo doll") or MsgContains(message, "mandrake") then
+	elseif player:getStorageValue(shaman.MissionStaff) == 1 and (MsgContains(message, "dworc voodoo doll") or MsgContains(message, "mandrake")) then
 		npcHandler:say("Have you gathered the mandrake and the 5 voodoo dolls from the dworcs?", npc, creature)
 		npcHandler:setTopic(playerId, 5)
 		return true
-	elseif MsgContains(message, "tribal masks") or MsgContains(message, "banana staff") then
+	elseif player:getStorageValue(shaman.MissionMask) == 1 and (MsgContains(message, "tribal masks") or MsgContains(message, "banana staff")) and not (player:hasOutfit(158, 1) or player:hasOutfit(154, 1)) then
 		npcHandler:say("Have you gathered the 5 tribal masks and the 5 banana staves?", npc, creature)
 		npcHandler:setTopic(playerId, 6)
 		return true
-	elseif MsgContains(message, "yes") and npcHandler:getTopic(playerId) == 5 then
+	elseif MsgContains(message, "yes") and npcHandler:getTopic(playerId) == 5 and player:getStorageValue(shaman.MissionStaff) == 1 then
 		if player:getItemCount(3002) >= 5 and player:getItemCount(5014) >= 1 then
 			player:removeItem(3002, 5)
 			player:removeItem(5014, 1)
@@ -106,7 +107,7 @@ local function handleAddonMessages(npcHandler, npc, creature, message, playerId)
 		end
 		npcHandler:setTopic(playerId, 0)
 		return true
-	elseif MsgContains(message, "yes") and npcHandler:getTopic(playerId) == 6 then
+	elseif MsgContains(message, "yes") and npcHandler:getTopic(playerId) == 6 and player:getStorageValue(shaman.MissionMask) == 1 then
 		if player:getItemCount(3348) >= 5 and player:getItemCount(3403) >= 5 then
 			player:removeItem(3348, 5)
 			player:removeItem(3403, 5)
@@ -204,6 +205,7 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 			player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 1)
 			npcHandler:setTopic(playerId, 0)
 		elseif npcHandler:getTopic(playerId) == 11 then
+			npcHandler:setTopic(playerId, 0) -- another "yes" takes nothing more
 			if player:getItemCount(4330) > 0 then
 				player:removeItem(4330, 1)
 				player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 2)
@@ -213,8 +215,8 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 				npcHandler:say("You don't have the necessary items.", npc, creature)
 				return true
 			end
-			npcHandler:setTopic(playerId, 0)
 		elseif npcHandler:getTopic(playerId) == 12 then
+			npcHandler:setTopic(playerId, 0) -- another "yes" takes nothing more
 			if player:getItemCount(3994) > 0 then
 				player:removeItem(3994, 1)
 				player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 3)
@@ -224,8 +226,8 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 				npcHandler:say("You don't have the necessary items.", npc, creature)
 				return true
 			end
-			npcHandler:setTopic(playerId, 0)
 		elseif npcHandler:getTopic(playerId) == 13 then
+			npcHandler:setTopic(playerId, 0) -- another "yes" takes nothing more
 			if player:getItemCount(4095) > 0 then
 				player:removeItem(4095, 1)
 				player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 4)
@@ -235,7 +237,6 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 				npcHandler:say("You don't have the necessary items.", npc, creature)
 				return true
 			end
-			npcHandler:setTopic(playerId, 0)
 		end
 	elseif MsgContains(message, "stake") then
 		if player:getStorageValue(Storage.Quest.U7_8.FriendsAndTraders.TheBlessedStake) == 11 then
@@ -264,7 +265,7 @@ local function handleOtherMessages(npcHandler, npc, creature, message, playerId)
 		if player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.DragahsSpellbook) == -1 then
 			npcHandler:say("You should not talk about things you don't know anything about.", npc, creature)
 			return true
-		elseif player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell) == -1 then
+		elseif player:getStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell) < 1 then
 			npcHandler:say("You mean, you are interested in a counterspell to cross the energy barrier on Goroma?", npc, creature)
 			player:setStorageValue(Storage.Quest.U7_8.TheShatteredIsles.TheCounterspell, 0)
 			npcHandler:setTopic(playerId, 9)

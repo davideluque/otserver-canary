@@ -65,20 +65,29 @@ function explorerSocietyFindings.onUse(player, item, fromPosition, target, toPos
 	if not uniqueItem then
 		return true
 	end
-	if player:getStorageValue(item.uid) >= 1 then
-		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The " .. getItemName(uniqueItem.itemId) .. " is empty.")
+	if player:getStorageValue(uniqueItem.storageMission) ~= uniqueItem.storageMissionValue - 1 then -- only while the mission runs
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "It is empty.")
 		return true
 	end
-	if player:getStorageValue(uniqueItem.storageMission) ~= uniqueItem.storageMissionValue then
-		player:addItem(uniqueItem.rewardItemId, 1)
+
+	if player:getStorageValue(item.uid) >= 1 then
+		-- An early find can still count once assigned, but only while carrying it.
+		if player:getItemCount(uniqueItem.rewardItemId) == 0 then
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "It is empty.")
+			return true
+		end
+	else
+		if not player:addItem(uniqueItem.rewardItemId, 1) then
+			return true
+		end
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have found a " .. getItemName(uniqueItem.rewardItemId) .. ".")
 		player:setStorageValue(item.uid, 1)
-		player:setStorageValue(uniqueItem.storageMission, uniqueItem.storageMissionValue)
-		if uniqueItem.storageQuestlineValue > 0 then
-			player:setStorageValue(Storage.Quest.U7_6.ExplorerSociety.QuestLine, uniqueItem.storageQuestlineValue)
-		end
-		return true
 	end
+	player:setStorageValue(uniqueItem.storageMission, uniqueItem.storageMissionValue)
+	if uniqueItem.storageQuestlineValue > 0 and player:getStorageValue(Storage.Quest.U7_6.ExplorerSociety.TheAstralPortals) < 56 then -- never back once all is done
+		player:setStorageValue(Storage.Quest.U7_6.ExplorerSociety.QuestLine, uniqueItem.storageQuestlineValue)
+	end
+	return true
 end
 
 for index, value in pairs(UniqueTable) do

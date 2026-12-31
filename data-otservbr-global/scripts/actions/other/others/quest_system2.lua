@@ -364,7 +364,7 @@ function questSystem2.onUse(player, item, fromPosition, target, toPosition, isHo
 		return true
 	end
 
-	if (useItem.time and player:getStorageValue(useItem.storage) > os.time()) or player:getStorageValue(useItem.storage) ~= (useItem.formerValue or -1) then
+	if (useItem.time and player:getStorageValue(useItem.storage) > os.time()) or (not useItem.time and player:getStorageValue(useItem.storage) ~= (useItem.formerValue or -1)) then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The " .. ItemType(item.itemid):getName() .. " is empty.")
 		return true
 	end

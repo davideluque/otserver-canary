@@ -74,6 +74,8 @@ cursedMiscItem:register()
 local TCC_SKELETON_PAPER_POS = Position(31974, 32907, 8)
 local TCC_SKELETON_BELL_POS = Position(32031, 32914, 8)
 
+local lastBlood = {} -- by player: whoever loses the blood gets more, but not at once
+
 local theCursedMiscAction = Action()
 
 function theCursedMiscAction.onUse(player, item, fromPosition, target, toPosition, isHotkey)
@@ -98,12 +100,14 @@ function theCursedMiscAction.onUse(player, item, fromPosition, target, toPositio
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The pile of bones is empty.")
 		end
 	elseif item.actionid == 40002 and item.itemid == 21572 then
-		if player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe) < 1 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SheetOfPaper) > 0 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell) > 0 then
+		local progress = player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe)
+		if progress < 3 and os.time() - (lastBlood[player:getId()] or 0) > 10 * 60 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SheetOfPaper) > 0 and player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.SmallCrystalBell) > 0 then
 			if player:getStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Time) < os.time() then
 				player:addItem(21504, 1)
 				item:getPosition():sendMagicEffect(CONST_ME_MAGIC_RED)
 				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You take some blood out of the hollow crystal. Hopefully it is actually a medusa's blood.")
-				player:setStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe, 1)
+				player:setStorageValue(Storage.Quest.U10_70.TheCursedCrystal.Oneeyedjoe, math.max(progress, 1))
+				lastBlood[player:getId()] = os.time()
 			end
 		end
 	end

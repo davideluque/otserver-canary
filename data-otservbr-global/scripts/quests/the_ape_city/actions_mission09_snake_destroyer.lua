@@ -10,6 +10,15 @@ local amphoraStorages = {
 local cooldownStorage = Storage.Quest.U7_6.TheApeCity.TheLargeAmphorasCooldown
 local cooldownTime = 5 * 60
 
+-- An item with a unique id never decays by itself
+local function repairJar(position)
+	local tile = Tile(position)
+	local jar = tile and tile:getItemById(4996)
+	if jar then
+		jar:transform(4995)
+	end
+end
+
 function theApeMiss9.onUse(player, item, fromPosition, target, toPosition, isHotkey)
 	local uid = target:getUniqueId()
 	local itemId = target.itemid
@@ -25,6 +34,7 @@ function theApeMiss9.onUse(player, item, fromPosition, target, toPosition, isHot
 		player:setStorageValue(storage, 1)
 
 		target:transform(4996)
+		addEvent(repairJar, cooldownTime * 1000, target:getPosition())
 
 		local allUsed = true
 		for _, s in pairs(amphoraStorages) do

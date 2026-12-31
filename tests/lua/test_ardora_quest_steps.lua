@@ -547,5 +547,53 @@ check("19 Rahemos' door", function()
 	assert(values[12107] == 1, "the open door sends the player back")
 end)
 
+check("20 Ape City's jars", function()
+	local hammer = script("quests/the_ape_city/actions_mission09_snake_destroyer")
+	local later
+	addEvent = function(run, delay, ...)
+		local args = { ... }
+		assert(delay == 300000)
+		later = function() run(unpack(args)) end
+	end
+	local place = Position(32800, 32500, 11)
+	local jar = { itemid = 4995, getUniqueId = function() return 40092 end, getPosition = function() return place end }
+	jar.transform = function(self, id) self.itemid = id end
+	jar.decay = function() end -- the server never lets an item with a unique id decay
+	Tile = function(pos) return { getItemById = function(_, id) if pos == place and jar.itemid == id then return jar end end } end
+	assert(hammer.onUse(player, {}, nil, jar, place) and jar.itemid == 4996)
+	assert(later, "a broken jar stays broken for everybody")
+	later()
+	assert(jar.itemid == 4995)
+	jar = { itemid = 1 }
+	later() -- nothing there to repair
+end)
+
+check("21 Cursed Crystal", function()
+	local crystal = quest.U10_70.TheCursedCrystal
+	local _, bones = script("quests/the_cursed_crystal/actions_Misc")
+	local hollow = { actionid = 40002, itemid = 21572, getPosition = function() return Position(1, 1, 7) end }
+	bones.onUse(player, hollow)
+	assert(not items[21504], "blood without the bell")
+	values[crystal.Oneeyedjoe], values[crystal.SheetOfPaper], values[crystal.SmallCrystalBell] = 2, 1, 1
+	bones.onUse(player, hollow)
+	assert(items[21504] == 1 and values[crystal.Oneeyedjoe] == 2, "wax before blood ends the quest")
+	bones.onUse(player, hollow)
+	assert(items[21504] == 1, "blood without a pause")
+	items[21504], now = nil, now + 601
+	bones.onUse(player, hollow)
+	assert(items[21504] == 1, "lost blood ends the quest")
+	values[crystal.Oneeyedjoe], now = 0, now + 601
+	bones.onUse(player, hollow)
+	assert(values[crystal.Oneeyedjoe] == 1)
+	values[crystal.Oneeyedjoe], items[21504], now = 3, nil, now + 601
+	bones.onUse(player, hollow)
+	assert(not items[21504], "blood after the crystal is destroyed")
+end)
+
+check("22 Names of the hunting tasks", function()
+	local source = assert(io.open(root .. "lib/quests/killing_in_the_name_of.lua")):read("*a")
+	assert(source:find('"muglex clan footman"', 1, true) and source:find('"minotaur bruiser"', 1, true), "kills don't count")
+end)
+
 assert(failed == 0, failed .. " of " .. total .. " quest step checks failed")
 print("quest steps: " .. total .. " ok")

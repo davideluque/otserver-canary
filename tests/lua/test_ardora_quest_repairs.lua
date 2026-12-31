@@ -672,4 +672,6 @@ equal(0, #errors, "no error after logout")
 SayEvent(11, 1, "Hello!")
 assert(#errors == 1 and errors[1]:find("Npc parameter"), "a missing NPC still matters")
 
+-- The healing rock in Gray Beach had the banker rock's name.
+assert(read("data-otservbr-global/npc/rock_with_a_soft_spot.lua"):find('^local internalNpcName = "Rock With A Soft Spot"\n'), "the healing rock's own name")
 print("quest repairs: ok")

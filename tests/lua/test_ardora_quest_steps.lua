@@ -509,5 +509,16 @@ check("18 Collector", function()
 	assert(values[sea.Questline] == 9 and samples == 1 and crystals == 1)
 end)
 
+check("19 Rahemos' door", function()
+	local lever = script("quests/the_ancient_tombs/actions_oasis_lever_door")
+	local random = math.random
+	math.random = function() return 1 end
+	Tile = function() return { getItemById = function() end } end
+	addEvent, Game.createItem = function() end, function() end
+	lever.onUse(player, { itemid = 2772, transform = function() end }, nil, nil, Position(33122, 32764, 14))
+	math.random = random
+	assert(values[12107] == 1, "the open door sends the player back")
+end)
+
 assert(failed == 0, failed .. " of " .. total .. " quest step checks failed")
 print("quest steps: " .. total .. " ok")

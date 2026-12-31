@@ -595,4 +595,81 @@ for name, word in pairs({ atrad = "addon", emperor_rehal = "nokmir" }) do
 	assert(topic > 0, name .. " listens in a conversation")
 end
 
+-- Jack sends the player to Zelos, including somebody sent there before the door was fixed.
+dofile("data/libs/tables/doors.lua")
+dofile("data/scripts/actions/doors/quest_door.lua")
+local grave = quest.U12_20.GraveDanger
+local zelos = grave.Bosses.KingZelos
+local room = QuestDoorAction[zelos.Room].itemPos[1]
+assert(room.x == 32173 and room.y == 31922 and room.z == 8)
+local function useDoor(id, aid, pos)
+	local gate = { itemid = id, actionid = aid, getPosition = anything }
+	function gate:transform(newId) self.itemid = newId end
+	event.onUse(player, gate, nil, nil, pos)
+	return position == pos
+end
+new()
+player.getLevel = function() return 250 end
+meet("jack_springer")
+say("late", "report", "ultimate", "threat")
+equal(nil, values[zelos.Room], "the graves come first")
+values[grave.Graves.Progress] = 12
+say("report", "ultimate")
+equal(nil, values[zelos.Room], "wait for the threat")
+assert(not useDoor(6260, zelos.Room, room))
+say("threat")
+equal(1, values[grave.Stage], "sent to Zelos")
+equal(2, values[grave.Questline], "last mission")
+equal(1, values[zelos.Room], "Jack opens the door")
+assert(useDoor(6260, zelos.Room, room))
+values[zelos.Room] = nil
+meet("jack_springer")
+say("late", "report")
+equal(1, values[zelos.Room], "Jack's reminder opens the door too")
+values[zelos.Room], values[zelos.Killed] = nil, 1
+say("report")
+equal(nil, values[zelos.Room], "no reminder after Zelos")
+
+-- The last two gates need the level on both the gate and the ground in World mode.
+dofile(root .. "startup/tables/door_level.lua")
+dofile("data/scripts/actions/doors/level_door.lua")
+local layer = read(root .. "world/systems/door_level.layer.json")
+local objects = assert(layer:match('"objects"%s*:%s*(%b[])'))
+local seen, gates = {}, {}
+for object in objects:gmatch("%b{}") do
+	local id = assert(object:match('"id"%s*:%s*"([^"]+)"'))
+	assert(not seen[id], "duplicate door " .. id)
+	seen[id] = true
+	if object:match('"aid"%s*:%s*1250%f[%D]') then
+		gates[#gates + 1] = object:gsub("%s", "")
+	end
+end
+for i, pos in ipairs({ Position(32094, 31945, 13), Position(32114, 31998, 13) }) do
+	local slot = i + 3
+	local entry = assert(LevelDoorAction[1250].itemPos[slot], "missing level gate " .. pos.x)
+	assert(LevelDoorAction[1250].itemId == false and Position(entry) == pos)
+	for j, part in ipairs({ "item", "ground" }) do
+		local object = assert(gates[2 * (slot - 1) + j], "missing World " .. part)
+		local hex = assert(object:match('"id":"legacy%.leveldooraction%.1250%.(%x+)"'))
+		local selector = string.format('"itemId":%d,"part":"%s","position":{"x":%d,"y":%d,"z":13}', j == 1 and 30038 or 29022, part, pos.x, pos.y)
+		assert(#hex == 12 and object:find(selector, 1, true), selector)
+	end
+	new()
+	for _, level in ipairs({ 249, 250 }) do
+		player.getLevel = function() return level end
+		equal(level == 250, useDoor(30038, 1250, pos), "gate at level " .. level)
+	end
+end
+
+-- A player can leave while the NPC's reply is waiting.
+local errors = {}
+logger = { error = function(message) errors[#errors + 1] = message end }
+Npc = setmetatable({}, { __call = function(_, id) if id == 10 then return npc end end })
+dofile("data/npclib/npc.lua")
+Player = function() return nil end
+SayEvent(10, 1, "Hello!")
+equal(0, #errors, "no error after logout")
+SayEvent(11, 1, "Hello!")
+assert(#errors == 1 and errors[1]:find("Npc parameter"), "a missing NPC still matters")
+
 print("quest repairs: ok")

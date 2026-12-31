@@ -177,6 +177,7 @@ local function creatureSayCallback(npc, creature, type, message)
 				end
 			else
 				npcHandler:say("You need to travel to the isle of the kings and end this threat before they raise king Zelos!", npc, creature)
+				player:setStorageValue(Storage.Quest.U12_20.GraveDanger.Bosses.KingZelos.Room, 1)
 			end
 		end
 	elseif MsgContains(message, "ultimate") and npcHandler:getTopic(playerId) == 3 then
@@ -196,6 +197,7 @@ local function creatureSayCallback(npc, creature, type, message)
 		}, npc, creature)
 		player:setStorageValue(Storage.Quest.U12_20.GraveDanger.Stage, 1)
 		player:setStorageValue(Storage.Quest.U12_20.GraveDanger.Questline, 2)
+		player:setStorageValue(Storage.Quest.U12_20.GraveDanger.Bosses.KingZelos.Room, 1)
 	end
 
 	return true

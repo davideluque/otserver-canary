@@ -1,3 +1,4 @@
+local distillingMachines = { [5468] = 5512, [5469] = 5513 }
 local createSugarOat = Action()
 
 function createSugarOat.onUse(cid, item, fromPosition, itemEx, toPosition, isHotkey)
@@ -12,6 +13,10 @@ function createSugarOat.onUse(cid, item, fromPosition, itemEx, toPosition, isHot
 		toPosition:sendMagicEffect(CONST_ME_MAGIC_BLUE)
 		Item(item.uid):remove(1)
 		Item(itemEx.uid):remove(1)
+	elseif distillingMachines[itemEx.itemid] then
+		itemEx:transform(distillingMachines[itemEx.itemid])
+		itemEx:decay()
+		item:remove(1)
 	end
 	return true
 end

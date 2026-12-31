@@ -3,7 +3,7 @@
   "datapack": "data-otservbr-global",
   "migration": "migration-230b58e139dae15c4335",
   "mapSha256": "0069eb0378c901455304eb8066588d94cb8054ecaecc5690c9427a44276fccb7",
-  "objects": 3930,
+  "objects": 3934,
   "declarations": [
     {
       "file": "startup/tables/chest.lua",
@@ -4064,7 +4064,7 @@
       "table": "LevelDoorAction",
       "key": "1250",
       "occurrence": 1,
-      "fingerprint": "cc479e92315e8ec6fb2a442f7128d3ff604ab347fd38fcb5ffa6edf7405d3e07",
+      "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1",
       "status": "converted",
       "implicitConsumers": 0
     },

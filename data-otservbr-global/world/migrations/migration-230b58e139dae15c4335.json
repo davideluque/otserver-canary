@@ -21,7 +21,7 @@
     },
     {
       "file": "../../startup/tables/door_level.lua",
-      "sha256": "fceda5f3ce381324b5c88e7104bdd4f6eba6afec7ab2e5b9e1bcafd646f56bd1"
+      "sha256": "40c2acaa4d624fb03dcebdd5e599a0dd8d3687c7a635615036a6c60f0764c9ec"
     },
     {
       "file": "../../startup/tables/door_quest.lua",
@@ -8680,7 +8680,7 @@
         "table": "LevelDoorAction",
         "key": "1250",
         "declaration": 1,
-        "fingerprint": "cc479e92315e8ec6fb2a442f7128d3ff604ab347fd38fcb5ffa6edf7405d3e07"
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
       },
       "occurrence": "1.topDown",
       "object": "legacy.leveldooraction.1250.5561cc293e32",
@@ -8694,7 +8694,7 @@
         "table": "LevelDoorAction",
         "key": "1250",
         "declaration": 1,
-        "fingerprint": "cc479e92315e8ec6fb2a442f7128d3ff604ab347fd38fcb5ffa6edf7405d3e07"
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
       },
       "occurrence": "1.ground",
       "object": "legacy.leveldooraction.1250.d121a798c0f6",
@@ -8708,7 +8708,7 @@
         "table": "LevelDoorAction",
         "key": "1250",
         "declaration": 1,
-        "fingerprint": "cc479e92315e8ec6fb2a442f7128d3ff604ab347fd38fcb5ffa6edf7405d3e07"
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
       },
       "occurrence": "2.topDown",
       "object": "legacy.leveldooraction.1250.ba5d38c2a540",
@@ -8722,7 +8722,7 @@
         "table": "LevelDoorAction",
         "key": "1250",
         "declaration": 1,
-        "fingerprint": "cc479e92315e8ec6fb2a442f7128d3ff604ab347fd38fcb5ffa6edf7405d3e07"
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
       },
       "occurrence": "2.ground",
       "object": "legacy.leveldooraction.1250.ec5cca16c22f",
@@ -8736,7 +8736,7 @@
         "table": "LevelDoorAction",
         "key": "1250",
         "declaration": 1,
-        "fingerprint": "cc479e92315e8ec6fb2a442f7128d3ff604ab347fd38fcb5ffa6edf7405d3e07"
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
       },
       "occurrence": "3.topDown",
       "object": "legacy.leveldooraction.1250.f82806265a44",
@@ -8750,10 +8750,66 @@
         "table": "LevelDoorAction",
         "key": "1250",
         "declaration": 1,
-        "fingerprint": "cc479e92315e8ec6fb2a442f7128d3ff604ab347fd38fcb5ffa6edf7405d3e07"
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
       },
       "occurrence": "3.ground",
       "object": "legacy.leveldooraction.1250.57c51b26f2fe",
+      "responsibilities": [
+        "attributes.aid"
+      ]
+    },
+    {
+      "source": {
+        "file": "../../startup/tables/door_level.lua",
+        "table": "LevelDoorAction",
+        "key": "1250",
+        "declaration": 1,
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
+      },
+      "occurrence": "4.topDown",
+      "object": "legacy.leveldooraction.1250.53fbd6c4a60a",
+      "responsibilities": [
+        "attributes.aid"
+      ]
+    },
+    {
+      "source": {
+        "file": "../../startup/tables/door_level.lua",
+        "table": "LevelDoorAction",
+        "key": "1250",
+        "declaration": 1,
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
+      },
+      "occurrence": "4.ground",
+      "object": "legacy.leveldooraction.1250.6b8f072583d2",
+      "responsibilities": [
+        "attributes.aid"
+      ]
+    },
+    {
+      "source": {
+        "file": "../../startup/tables/door_level.lua",
+        "table": "LevelDoorAction",
+        "key": "1250",
+        "declaration": 1,
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
+      },
+      "occurrence": "5.topDown",
+      "object": "legacy.leveldooraction.1250.c57da7a6e134",
+      "responsibilities": [
+        "attributes.aid"
+      ]
+    },
+    {
+      "source": {
+        "file": "../../startup/tables/door_level.lua",
+        "table": "LevelDoorAction",
+        "key": "1250",
+        "declaration": 1,
+        "fingerprint": "948fd25276534c903b492bd8c00d6ebf5e9251cc12d05361bcba9986bf21e1b1"
+      },
+      "occurrence": "5.ground",
+      "object": "legacy.leveldooraction.1250.875924e8f014",
       "responsibilities": [
         "attributes.aid"
       ]

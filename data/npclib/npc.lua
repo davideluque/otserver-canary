@@ -85,7 +85,7 @@ function SayEvent(npcId, playerId, messageDelayed, npcHandler, textType)
 
 	local player = Player(playerId)
 	if not player then
-		return logger.error("[{} NpcHandler:say] - Player parameter for npc '{}' is missing, nil or not found", npc:getName(), npc:getName())
+		return
 	end
 
 	local parseInfo = {
